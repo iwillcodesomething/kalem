@@ -95,6 +95,17 @@ class HarfBankasi(val ad: String, val onay: Onay) {
         sayfaSayisi++
     }
 
+    /**
+     * Bir yazılışı profilden çıkarır (kullanıcı "bunu kötü yazmışım" dediğinde). [sira] 0'dan başlar.
+     * Karakterin son yazılışı çıkarılamaz; o zaman false döner.
+     */
+    fun cikar(c: Char, sira: Int): Boolean {
+        val l = glifler[c] ?: return false
+        if (sira !in l.indices || l.size <= 1) return false
+        l.removeAt(sira)
+        return true
+    }
+
     val karakterSayisi get() = glifler.size
     val glifSayisi get() = glifler.values.sumOf { it.size }
 

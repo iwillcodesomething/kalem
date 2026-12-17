@@ -68,3 +68,14 @@ tasks.register<JavaExec>("capraz") {
     maxHeapSize = "2g"
     args((project.findProperty("dizin") as String?) ?: "/tmp/kalem-capraz")
 }
+
+// Harf kalitesi tanısı (V2.1): ./gradlew :core:kalite -Pfoto=gercek-ornekler/sayfa.jpg
+tasks.register<JavaExec>("kalite") {
+    group = "kalem"
+    description = "Bir örnek sayfa fotoğrafında hangi yazılışların otomatik ayrıldığını yazar"
+    classpath = sourceSets["test"].runtimeClasspath
+    mainClass.set("kalem.cekirdek.KaliteTaniKt")
+    systemProperty("java.awt.headless", "true")
+    maxHeapSize = "2g"
+    args(rootProject.file((project.findProperty("foto") as String?) ?: "gercek-ornekler/ekrem-1.jpg").path)
+}

@@ -32,6 +32,11 @@ class YaziAyari(
      * oradan alınır; [harfAraligi], [kelimeAraligi], [satirAraligi] yalnızca öğrenilemeyenler için kullanılır.
      */
     val stilKullan: Boolean = true,
+    /**
+     * Bir harfin kardeşlerinden açıkça ayrılan (parçası eksik, boyu ya da tabanı çok farklı) yazılışları
+     * kullanılmaz (V2.1, docs/KARARLAR.md K-18). Kapalıyken profildeki tüm yazılışlar kullanılır.
+     */
+    val enIyiYazilislar: Boolean = true,
 ) {
     companion object {
         const val MAVI = 0xFF1F3A8A.toInt()
@@ -82,6 +87,7 @@ object Yazici {
         val satirYuk = (st?.satirAraligi ?: ayar.satirAraligi) * xh
         val kullanilabilir = ayar.sayfaEni - 2 * kenar
         val eksik = LinkedHashSet<Char>()
+        val glifler: Map<Char, List<Glif>> = if (ayar.enIyiYazilislar) Kalite.kullanilacaklar(banka) else banka.glifler
         val yedek = LinkedHashSet<Char>()
         val sonSecim = HashMap<Char, Int>()
 
@@ -93,18 +99,18 @@ object Yazici {
         }
 
         fun glifSec(c: Char): Pair<Glif?, Float> {
-            var liste = banka.glifler[c]
+            var liste = glifler[c]
             var ekOlcek = 1f
             if (liste.isNullOrEmpty()) {
                 val y = YEDEK[c]
-                if (y != null && !banka.glifler[y].isNullOrEmpty()) {
-                    liste = banka.glifler[y]; yedek.add(c)
-                } else if (c.isLetter() && c.isUpperCase() && !banka.glifler[c.lowercaseChar()].isNullOrEmpty()) {
-                    liste = banka.glifler[c.lowercaseChar()]; ekOlcek = 1.35f; yedek.add(c)
-                } else if (c == 'İ' && !banka.glifler['i'].isNullOrEmpty()) {
-                    liste = banka.glifler['i']; ekOlcek = 1.35f; yedek.add(c)
-                } else if (c.isLetter() && c.isLowerCase() && !banka.glifler[c.uppercaseChar()].isNullOrEmpty()) {
-                    liste = banka.glifler[c.uppercaseChar()]; ekOlcek = 0.75f; yedek.add(c)
+                if (y != null && !glifler[y].isNullOrEmpty()) {
+                    liste = glifler[y]; yedek.add(c)
+                } else if (c.isLetter() && c.isUpperCase() && !glifler[c.lowercaseChar()].isNullOrEmpty()) {
+                    liste = glifler[c.lowercaseChar()]; ekOlcek = 1.35f; yedek.add(c)
+                } else if (c == 'İ' && !glifler['i'].isNullOrEmpty()) {
+                    liste = glifler['i']; ekOlcek = 1.35f; yedek.add(c)
+                } else if (c.isLetter() && c.isLowerCase() && !glifler[c.uppercaseChar()].isNullOrEmpty()) {
+                    liste = glifler[c.uppercaseChar()]; ekOlcek = 0.75f; yedek.add(c)
                 } else {
                     eksik.add(c); return null to 1f
                 }

@@ -225,4 +225,46 @@ class CekirdekTest {
         assertTrue(StilKarsilastirma.ortalamaFark(v2) < StilKarsilastirma.ortalamaFark(v1),
             "V2 ${StilKarsilastirma.ortalamaFark(v2)} V1 ${StilKarsilastirma.ortalamaFark(v1)}")
     }
+
+    @Test
+    fun kaliteBozukYazilisiAyirirTemizSayfadaNeredeyseHicAyirmaz() {
+        // Temiz sayfa: altı yazarda ayrılan yazılış oranı küçük olmalı (doğal fark bozukluk sayılmamalı).
+        var ayrilan = 0
+        var toplam = 0
+        for ((i, y) in Sahte.YAZARLAR.withIndex()) {
+            val (b, _) = Sahte.banka(y, Sahte.sayfa(y, OrnekMetin.METIN, 40L + i, Sahte.Bozulma.HAFIF), OrnekMetin.METIN)
+            for (d in Kalite.degerlendir(b).values) { toplam += d.size; ayrilan += d.count { !it.kullan } }
+        }
+        assertTrue(ayrilan * 100 <= toplam * 3, "temiz sayfalarda ayrılan $ayrilan / $toplam")
+
+        // Bozuk yazılışlar: noktası kesilmiş i, yarı boyda a, satırdan yukarı kaymış e.
+        val (b, _) = kalam
+        fun bozuk(g: Glif, alfa: ByteArray = g.alfa, tabanY: Float = g.tabanY, xy: Float = g.xYukseklik) =
+            Glif(g.karakter, g.en, g.boy, alfa, tabanY, xy, g.sayfa)
+        val i0 = b.glifler['i']!![0]
+        val k = Kalite.murekkepKutusu(i0)
+        val noktasiz = i0.alfa.copyOf()
+        // En üstteki parçayı (nokta) sil: gövdenin üstüne kadar olan satırlar.
+        val govdeUstu = (k[1] until k[3]).first { y -> (0 until i0.en).count { x -> (i0.alfa[y * i0.en + x].toInt() and 255) > 25 } == 0 }
+        for (y in 0..govdeUstu) for (x in 0 until i0.en) noktasiz[y * i0.en + x] = 0
+        val kucukA = b.glifler['a']!![0].let { bozuk(it, xy = it.xYukseklik * 2f) }
+        val kaymisE = b.glifler['e']!![0].let { bozuk(it, tabanY = it.tabanY - 0.8f * it.xYukseklik) }
+        val test = HarfBankasi("t", b.onay)
+        for ((c, l) in b.glifler) for (g in l) test.ekle(g)
+        test.glifler['i']!![0] = bozuk(i0, alfa = noktasiz)
+        test.glifler['a']!![0] = kucukA
+        test.glifler['e']!![0] = kaymisE
+        val d = Kalite.degerlendir(test)
+        assertEquals(listOf(Kalite.Sorun.PARCA), d['i']!![0].sorunlar)
+        assertEquals(listOf(Kalite.Sorun.BOY), d['a']!![0].sorunlar)
+        assertEquals(listOf(Kalite.Sorun.TABAN), d['e']!![0].sorunlar)
+        val k2 = Kalite.kullanilacaklar(test)
+        assertTrue(kucukA !in k2['a']!! && kaymisE !in k2['e']!! && k2['a']!!.size == b.glifler['a']!!.size - 1)
+
+        // Elle çıkarma: son yazılış çıkarılamaz.
+        assertTrue(test.cikar('a', 0))
+        assertEquals(b.glifler['a']!!.size - 1, test.glifler['a']!!.size)
+        while (test.glifler['a']!!.size > 1) assertTrue(test.cikar('a', 0))
+        assertFalse(test.cikar('a', 0))
+    }
 }

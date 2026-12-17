@@ -69,6 +69,9 @@ object Ayristirici {
         val egikKesimli get() = u0 > Float.NEGATIVE_INFINITY || u1 < Float.POSITIVE_INFINITY
         /** Bağlantıya göre dağıtılmış pikseller (V3); varsa eğik kesim yerine bu kullanılır. */
         var ozel: Set<Int>? = null
+        /** Bitişik yazıda komşu harfle bağ noktaları (işlenen görüntü koordinatı). */
+        var giris: BagNoktasi? = null
+        var cikis: BagNoktasi? = null
 
         fun icerir(x: Int, y: Int, harita: EtiketHaritasi, etiketler: Set<Int>): Boolean {
             if (x < kesX0 || x > kesX1 || x < 0 || y < 0 || x >= harita.en || y >= harita.boy) return false
@@ -369,6 +372,7 @@ object Ayristirici {
             val g = Grup(parcalar)
             g.egik = sonuc.egik; g.yRef = sonuc.yRef; g.u0 = d.u0; g.u1 = d.u1
             d.pikseller?.let { g.ozel = it.toHashSet() }
+            g.giris = d.giris; g.cikis = d.cikis
             g.buyuk = true
             g.guncelle(harita)
             g
@@ -676,6 +680,7 @@ object Ayristirici {
             val a = ((1f - n[x, y]) / koyuluk).coerceIn(0f, 1f)
             alfa[yy * gen + xx] = (a * 255f).roundToInt().toByte()
         }
-        return Glif(c, gen, gboy, alfa, taban - gy0, xy, 0)
+        fun yerel(b: BagNoktasi?) = b?.let { BagNoktasi(it.x - gx0, it.y - gy0, it.kalinlik) }
+        return Glif(c, gen, gboy, alfa, taban - gy0, xy, 0, yerel(g.giris), yerel(g.cikis))
     }
 }

@@ -273,4 +273,35 @@ class CekirdekTest {
         while (test.glifler['a']!!.size > 1) assertTrue(test.cikar('a', 0))
         assertFalse(test.cikar('a', 0))
     }
+
+    @Test
+    fun bitisikYaziBolunurVeBaglarlaYazilir() {
+        // V3: bitişik yazı tipiyle "elle yazılmış" sayfa; harfler bölünür, bağ noktaları öğrenilir ve geri yazılır.
+        val s = SahteBitisik.sayfa("DancingScript", OrnekMetin.DOGAL, 100L)
+        val olcum = SahteBitisik.olc(s)
+        assertTrue(olcum.dogru >= 0.85f * olcum.toplam, "doğru bölünen ${olcum.dogru}/${olcum.toplam}")
+        val a = Ayristirici.ayristir(GriGoruntu.argbden(s.goruntu.width, s.goruntu.height, Sahte.argb(s.goruntu)), s.metin)
+        val b = HarfBankasi("d", Onay(OnayTuru.ORNEK_YAZI_TIPI, "DancingScript", 0))
+        b.ekle(a)
+        val hepsi = b.glifler.values.flatten()
+        val bagli = hepsi.count { it.giris != null || it.cikis != null }
+        assertTrue(bagli >= hepsi.size * 3 / 4, "bağ noktalı $bagli/${hepsi.size}")
+        // Sürüm 3 profil: bağ noktaları ve stil korunur.
+        val o = ByteArrayOutputStream(); b.yaz(o)
+        val g = HarfBankasi.oku(ByteArrayInputStream(o.toByteArray()))
+        val o2 = ByteArrayOutputStream(); g.yaz(o2)
+        assertTrue(o.toByteArray().contentEquals(o2.toByteArray()))
+        assertNotNull(g.stil)
+        assertEquals(bagli, g.glifler.values.flatten().count { it.giris != null || it.cikis != null })
+        // Bağlı yazım, bağsız yazımdan daha az ayrık parça üretir (harfler birbirine bağlanır).
+        fun parca(k: HarfBankasi): Int {
+            val r = Yazici.yaz(k, "annem bahçede kitap okudu", YaziAyari(damga = false, stilKullan = false))
+            val gri = GriGoruntu.argbden(r.goruntu.en, r.goruntu.boy, r.goruntu.piksel)
+            val m = BooleanArray(gri.en * gri.boy) { gri.v[it] < 0.6f }
+            return Bilesenler.bul(m, gri.en, gri.boy).bilesenler.count { it.alan >= 20 }
+        }
+        val bagsiz = HarfBankasi("d", b.onay).also { k -> for (x in hepsi) k.ekle(Glif(x.karakter, x.en, x.boy, x.alfa, x.tabanY, x.xYukseklik, x.sayfa)) }
+        val pb = parca(b); val ps = parca(bagsiz)
+        assertTrue(pb < ps, "bağlı $pb parça, bağsız $ps parça")
+    }
 }

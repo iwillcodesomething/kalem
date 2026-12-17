@@ -242,6 +242,7 @@ object SahteBitisik {
 /** Bitişik yazı ölçümü: ./gradlew :core:bitisik  (sonuç: core/build/bitisik/) */
 fun main(args: Array<String>) {
     val dizin = java.io.File(args.getOrElse(0) { "build/bitisik" }).apply { mkdirs() }
+    if (System.getenv("KALEM_YAZ") != null) { yazmaDenemesi(dizin); return }
     val metinler = listOf(OrnekMetin.DOGAL, OrnekMetin.DENEME_METNI)
     val satirlar = StringBuilder("| Yazı tipi | Doğru bölünen harf | Bağ payı olmadan | Eşlenen satır |\n|---|---|---|---|\n")
     var top = 0; var dog = 0; var katiTop = 0
@@ -283,4 +284,35 @@ fun main(args: Array<String>) {
     satirlar.append("| **Toplam** | $dd/$dt (%.1f%%) |\n".format(100f * dd / dt))
     println("DENETİM: $dd/$dt (%.1f%%)".format(100f * dd / dt))
     java.io.File(dizin, "bitisik.md").writeText(satirlar.toString())
+}
+
+/**
+ * Bitişik yazma denemesi (V3): ayar metinlerinin sayfalarından profil çıkarır, denetim metnini o profille yazar.
+ * Çıktı: <yazı tipi>-yazi.png (bağlı) ve <yazı tipi>-yazi-bagsiz.png (bağ noktaları silinmiş, karşılaştırma için).
+ */
+fun yazmaDenemesi(dizin: java.io.File) {
+    val secili = System.getenv("KALEM_YAZAR")
+    for (y in SahteBitisik.YAZARLAR.filter { secili == null || it == secili }) {
+        val b = HarfBankasi(y, Onay(OnayTuru.ORNEK_YAZI_TIPI, y, 0))
+        for ((mi, m) in listOf(OrnekMetin.DOGAL, OrnekMetin.DENEME_METNI).withIndex()) {
+            val img = SahteBitisik.sayfa(y, m, 100L + mi).goruntu
+            b.ekle(Ayristirici.ayristir(GriGoruntu.argbden(img.width, img.height, Sahte.argb(img)), m))
+        }
+        val hepsi = b.glifler.values.flatten()
+        val bagli = hepsi.count { it.giris != null || it.cikis != null }
+        val bagsiz = HarfBankasi(y, b.onay).also { k ->
+            for (g in hepsi) k.ekle(Glif(g.karakter, g.en, g.boy, g.alfa, g.tabanY, g.xYukseklik, g.sayfa)); k.stil = b.stil
+        }
+        val metin = SahteBitisik.DENETIM.lines().take(3).joinToString("\n")
+        for ((ad, banka) in listOf("yazi" to b, "yazi-bagsiz" to bagsiz)) {
+            val r = Yazici.yaz(banka, metin, YaziAyari(sayfaEni = 1500, xYukseklik = 28f, damga = false, tohum = 3L))
+            val im = java.awt.image.BufferedImage(r.goruntu.en, r.goruntu.boy, java.awt.image.BufferedImage.TYPE_INT_RGB)
+            im.setRGB(0, 0, r.goruntu.en, r.goruntu.boy, r.goruntu.piksel, 0, r.goruntu.en)
+            javax.imageio.ImageIO.write(im, "png", java.io.File(dizin, "$y-$ad.png"))
+        }
+        println("$y: ${hepsi.size} yazılış, bağ noktalı $bagli")
+        if (System.getenv("KALEM_AYRINTI") != null) for (c in "nem") for (g in b.glifler[c].orEmpty().take(3)) {
+            println("  $c en=${g.en} boy=${g.boy} mk=${g.murekkepAraligi} koyu=${g.koyuAralik} giris=${g.giris?.let { "%.1f,%.1f k%.1f".format(it.x, it.y, it.kalinlik) }} cikis=${g.cikis?.let { "%.1f,%.1f k%.1f".format(it.x, it.y, it.kalinlik) }} taban=${g.tabanY} xy=${g.xYukseklik}")
+        }
+    }
 }

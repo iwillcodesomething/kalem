@@ -49,6 +49,9 @@ object Bitisik {
     class Dilim(val ilk: Int, val son: Int, val u0: Float, val u1: Float, val genislik: Float) {
         /** Bağlantıya göre yeniden dağıtılmış pikseller (y·en + x); null ise eğik dilim kuralı geçerli. */
         var pikseller: IntArray? = null
+        /** Komşu harfle bağ çizgisinin kesildiği yer (V3): soldaki harften giriş, sağdakine çıkış. */
+        var giris: BagNoktasi? = null
+        var cikis: BagNoktasi? = null
     }
 
     /** Bölme sonucu: eğik koordinat u = x − [egik]·([yRef] − y). [olcek]: bir genişlik biriminin piksel karşılığı. */
@@ -378,6 +381,12 @@ object Bitisik {
                 disari / max(1f, xh) * 4f + r.size / max(1f, 0.1f * xh)
             }
             for (k in bag) silindi[k] = true
+            // Bağın ortası iki harfin birleşme noktasıdır: soldakinin çıkışı, sağdakinin girişi.
+            val bx = bag.sumOf { xs[idx[it]] }.toFloat() / bag.size
+            val by = bag.sumOf { ys[idx[it]] }.toFloat() / bag.size
+            val nokta = BagNoktasi(bx, by, min(bag.size.toFloat(), 0.25f * xh))
+            parca[t - 1].cikis = nokta
+            parca[t].giris = nokta
         }
         // Kalan mürekkebin bağlı parçaları (8-komşuluk, özgün x,y düzleminde).
         val parcaNo = IntArray(idx.size) { -1 }

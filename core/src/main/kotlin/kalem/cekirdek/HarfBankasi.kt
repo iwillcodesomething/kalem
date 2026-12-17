@@ -21,6 +21,10 @@ class Glif(
     val tabanY: Float,
     val xYukseklik: Float,
     val sayfa: Int,
+    /** Bitişik yazıdan kesildiyse soldaki harfle bağın girdiği nokta (glif pikseli, V3). */
+    val giris: BagNoktasi? = null,
+    /** Bitişik yazıdan kesildiyse sağdaki harfe bağın çıktığı nokta (glif pikseli, V3). */
+    val cikis: BagNoktasi? = null,
 ) {
     init {
         require(alfa.size == en * boy)
@@ -61,6 +65,9 @@ class Glif(
     }
 }
 
+/** Bitişik yazıda iki harfin birleştiği nokta ve oradaki kalem kalınlığı (piksel). */
+class BagNoktasi(val x: Float, val y: Float, val kalinlik: Float)
+
 enum class OnayTuru { KENDI_YAZIM, IZINLI_BASKASI, ORNEK_YAZI_TIPI }
 
 /** Profili oluşturan kişinin beyanı. Uygulama, onay alınmadan profil kaydetmez. */
@@ -91,7 +98,7 @@ class HarfBankasi(val ad: String, val onay: Onay) {
 
     fun ekle(liste: List<Glif>) {
         val sayfa = sayfaSayisi
-        for (g in liste) ekle(Glif(g.karakter, g.en, g.boy, g.alfa, g.tabanY, g.xYukseklik, sayfa))
+        for (g in liste) ekle(Glif(g.karakter, g.en, g.boy, g.alfa, g.tabanY, g.xYukseklik, sayfa, g.giris, g.cikis))
         sayfaSayisi++
     }
 
@@ -116,13 +123,14 @@ class HarfBankasi(val ad: String, val onay: Onay) {
         val o = DataOutputStream(cikis)
         val st = stil
         o.writeInt(SIHIR)
-        o.writeInt(if (st == null) 1 else SURUM)
+        val hepsi = glifler.values.flatten()
+        val bagli = hepsi.any { it.giris != null || it.cikis != null }
+        o.writeInt(if (bagli) 3 else if (st == null) 1 else 2)
         o.writeUTF(ad)
         o.writeUTF(onay.tur.name)
         o.writeUTF(onay.kisi)
         o.writeLong(onay.zaman)
         o.writeInt(sayfaSayisi)
-        val hepsi = glifler.values.flatten()
         o.writeInt(hepsi.size)
         for (g in hepsi) {
             o.writeChar(g.karakter.code)
@@ -133,25 +141,35 @@ class HarfBankasi(val ad: String, val onay: Onay) {
             o.writeShort(g.sayfa)
             o.write(g.alfa)
         }
-        if (st != null) st.yaz(o)
+        if (bagli) {
+            o.writeBoolean(st != null)
+            if (st != null) st.yaz(o)
+            for (g in hepsi) for (b in listOf(g.giris, g.cikis)) {
+                o.writeBoolean(b != null)
+                if (b != null) { o.writeFloat(b.x); o.writeFloat(b.y); o.writeFloat(b.kalinlik) }
+            }
+        } else if (st != null) st.yaz(o)
         o.flush()
     }
 
     companion object {
         private const val SIHIR = 0x4B4C4D31 // "KLM1"
-        /** 1: yalnızca harfler. 2: harflerin ardından [Stil]. Stilsiz profil hâlâ sürüm 1 yazılır. */
-        private const val SURUM = 2
+        /**
+         * 1: yalnızca harfler. 2: harflerin ardından [Stil]. 3 (V3): harfler, stil var mı + [Stil], sonra her
+         * yazılış için giriş/çıkış bağ noktaları. Bağ noktası yoksa eski sürümler yazılır (eski uygulamalar okusun).
+         */
 
         fun oku(giris: InputStream): HarfBankasi {
             val i = DataInputStream(giris)
             require(i.readInt() == SIHIR) { "Bu bir Kalem profil dosyası değil" }
             val surum = i.readInt()
-            require(surum == 1 || surum == 2) { "Desteklenmeyen profil sürümü: $surum" }
+            require(surum in 1..3) { "Desteklenmeyen profil sürümü: $surum" }
             val ad = i.readUTF()
             val onay = Onay(OnayTuru.valueOf(i.readUTF()), i.readUTF(), i.readLong())
             val b = HarfBankasi(ad, onay)
             b.sayfaSayisi = i.readInt()
             val n = i.readInt()
+            val sirali = ArrayList<Glif>(n)
             repeat(n) {
                 val c = i.readChar()
                 val en = i.readShort().toInt()
@@ -161,9 +179,19 @@ class HarfBankasi(val ad: String, val onay: Onay) {
                 val sayfa = i.readShort().toInt()
                 val alfa = ByteArray(en * boy)
                 i.readFully(alfa)
-                b.ekle(Glif(c, en, boy, alfa, taban, xy, sayfa))
+                sirali.add(Glif(c, en, boy, alfa, taban, xy, sayfa))
             }
-            if (surum >= 2) b.stil = Stil.oku(i)
+            if (surum == 2) b.stil = Stil.oku(i)
+            if (surum == 3) {
+                if (i.readBoolean()) b.stil = Stil.oku(i)
+                fun bag(): BagNoktasi? = if (i.readBoolean()) BagNoktasi(i.readFloat(), i.readFloat(), i.readFloat()) else null
+                for (k in sirali.indices) {
+                    val g = sirali[k]
+                    val gi = bag(); val ci = bag()
+                    sirali[k] = Glif(g.karakter, g.en, g.boy, g.alfa, g.tabanY, g.xYukseklik, g.sayfa, gi, ci)
+                }
+            }
+            for (g in sirali) b.ekle(g)
             return b
         }
     }

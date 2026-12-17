@@ -45,10 +45,13 @@ aralığını öğretir.
 1. Kâğıdın ışık farkı düzeltilir, mürekkep Sauvola eşiklemesiyle ayrılır, satır eğimi düzeltilir.
 2. Değen pikseller parça olur; i, ö, ğ, ş gibi harflerin nokta ve işaretleri ana gövdeye eklenir.
 3. Parçalar satırlara, satırlar metne eşlenir; sayı tutmazsa yakın parçalar birleştirilir ya da geniş parça bölünür.
+   Satır bitişik yazılmışsa (parça sayısı harf sayısından azsa) kelimeler yatıklığa göre eğik kesimlerle harflere
+   bölünür; harfler arası bağın kesildiği noktalar saklanır (V3).
 4. Her harf, kenar yumuşaklığı korunarak kesilir ve taban çizgisine göre konumu saklanır.
 5. Yazarken her harf için senin yazılışlarından biri seçilir (aynısı art arda gelmez). Noktası kesilmiş, boyu ya
    da yeri kardeşlerinden çok farklı yazılışlar kullanılmaz (V2.1). Boyut, eğim,
-   taban çizgisi ve mürekkep baskısında küçük doğal oynamalar eklenir.
+   taban çizgisi ve mürekkep baskısında küçük doğal oynamalar eklenir. Profil bitişik yazıdan çıktıysa harfler
+   bağ noktalarından kısa bir bağ çizgisiyle birleştirilir (V3).
 
 ## Kurallar
 
@@ -68,14 +71,17 @@ Kötüye kullanım riskine karşı ([docs/ETIK.md](docs/ETIK.md)):
 - Örnek sayfadan harf çıkarma: hafif fotoğraf bozulmasında satırların %98'i eşlendi, harflerin %99'u doğru karaktere atandı.
 - Üretilen yazı, yazar tanıma testinde **6 yazarın 6'sında** doğru yazara atandı (ortalama benzerlik 0,96; en yakın başka yazar 0,71).
 - Damga ham PNG'de, JPEG (kalite 60–85) ve kırpmada bulundu; yarı boyuta küçültmede kayboldu.
+- Bitişik yazı (V3, 6 bitişik yazı tipi): harflerin %92'si doğru bölündü, ayarlarda hiç kullanılmamış metinde %91
+  (V2.1'de %27). Gerçekten bitişik dört yazı tipinde ≈ %88–90.
 
 Gerçek el yazısında harfler her seferinde daha farklıdır; bu ölçüm iyimserdir. Gerçek kâğıt ve telefon
 kamerasıyla sonuç henüz ölçülmedi ([docs/S25-DENEME.md](docs/S25-DENEME.md)).
 
-## Sınırlar (V0)
+## Sınırlar
 
-- Bitişik (harfleri birbirine bağlı) el yazısı desteklenmiyor; harflerin ayrık yazılması gerekiyor.
-- Harf çiftleri arasındaki bağlar ve kişiye özgü harf aralığı öğrenilmiyor.
+- Bitişik yazı yalnızca deneme yazı tipleriyle ölçüldü; gerçek bir kişinin bitişik sayfasında henüz denenmedi.
+  `t` çizgisi, büyük harf süsleri ve `g/ğ` halkası en sık bölme hataları.
+- Bağ çizgisi öğrenilen noktalar arasında düz bir eğridir; kişinin bağ biçimi (uzun kuyruk, döngü) taklit edilmiyor.
 - Profilde olmayan karakterler benzeriyle (Ğ yerine G gibi) yazılır ya da boş bırakılır; uygulama bunu söyler.
 
 Sonraki adımlar: [docs/YOL-HARITASI.md](docs/YOL-HARITASI.md).

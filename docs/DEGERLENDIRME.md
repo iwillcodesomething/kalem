@@ -112,3 +112,38 @@ Bir harfin en az üç yazılışı varsa kardeşlerinden açıkça ayrılan yaz�
   yazılışı kendisi çıkarabilir. Bir harften ne kadar çok yazılış olursa (doğal sayfa, ek sayfalar) otomatik
   seçim o kadar güvenilir olur; beş ve üstünde biçim farkı da hesaba katılır.
 
+## Bitişik yazı (V3)
+
+Gerçek bitişik el yazısı örneğimiz henüz yok; ölçüm 6 açık lisanslı bitişik yazı tipiyle çizilmiş, gölgeli ve
+gürültülü sayfalarla yapıldı (`./gradlew :core:bitisik`, yöntem ve doğru sayılma ölçütü K-19'da). V2.1'de bu
+sayfalarda doğru bölünen harf **%27,5** idi; gerçekten bitişik yazı tiplerinde %0.
+
+| Yazı tipi | Doğru bölünen harf | Bağ payı olmadan | Eşlenen satır |
+|---|---|---|---|
+| DancingScript | 313/341 (92%) | 91% | 9/9 |
+| GreatVibes | 300/341 (88%) | 82% | 9/9 |
+| Allura | 327/341 (96%) | 92% | 9/9 |
+| Sacramento | 280/341 (82%) | 60% | 9/9 |
+| KaushanScript | 330/341 (97%) | 97% | 9/9 |
+| Courgette | 341/341 (100%) | 100% | 9/9 |
+| **Toplam** | 1891/2046 (92.4%) | 87.0% | |
+
+Denetim metni (yöntem ayarlanırken hiç kullanılmadı):
+
+| Yazı tipi | Doğru bölünen harf |
+|---|---|
+| DancingScript | 211/225 (94%) |
+| GreatVibes | 179/225 (80%) |
+| Allura | 218/225 (97%) |
+| Sacramento | 183/225 (81%) |
+| KaushanScript | 215/225 (96%) |
+| Courgette | 225/225 (100%) |
+| **Toplam** | 1231/1350 (91.2%) |
+
+- "Bağ payı olmadan" sütunu, iki harf arasındaki bağ çizgisinin hangi harfe verildiğini de hata sayan katı ölçüdür.
+- Kaushan Script ve Courgette'te harflerin çoğu zaten ayrık. Gerçekten bitişik dört yazı tipinin ortalaması ayar
+  metninde ≈ %89,5, denetim metninde ≈ %88.
+- Ekrem'in (ayrık yazılmış) S25+ sayfası V3'te de 142/142; V2.1 ile aynı.
+- Bağlı yazma: DancingScript sayfasından çıkarılan profilde 341 yazılıştan ~310'u bağ noktası taşıyor; aynı profil
+  bağ noktaları silinerek yazıldığında harfler ayrı ayrı, V3'te bağ çizgileriyle birleşik çıkıyor
+  ([örnek](ornekler/v3-bitisik.jpg)). Bu, gerçek bir kişinin bitişik yazısıyla kör test değildir.

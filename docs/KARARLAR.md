@@ -205,3 +205,39 @@ CI'da aynı durumun açık lisanslı benzeri ("kareli defter" testi) çalışır
   boşluğu farklıysa bu, oynama sayılmamalı). Tek sayfalı profilde sonuç değişmez.
 - Kotlin ve Python aynı kararları verir (çapraz denetim: 844 yazılışta farklı karar 0, benzerlik bit bit aynı).
 
+## K-19 — V3: bitişik yazıyı harflere bölme ve bağlı yazma (18 Aralık 2026)
+
+- İstek (Ekrem): bitişik yazıdan da okusun, çıktı bitişik yazılabilsin.
+- **Ne zaman devreye girer:** bir satırda bulunan ayrık parça sayısı o satırın harf sayısından azsa satır bitişik
+  sayılır ve `Bitisik` ile bölünür; değilse V2.1'in yolu aynen çalışır (ayrık yazılmış sayfaların sonucu değişmez).
+- **Yöntem (model yok, kural ve dinamik programlama):**
+  - Satırın yazı bandı (küçük harf gövdesi) satır yoğunluğundan, yatıklığı sütunlardaki kesintisiz dikey çizgi
+    uzunluklarını en çoğa çıkaran kaydırmadan bulunur. Kesimler bu eğik eksende yapılır.
+  - Her kelime parçasında aday kesim yerleri: sütundaki mürekkebin az olduğu (bağ çizgisi), tek koşulu ve bant
+    içinde kalan yerler; ayrıca düzenli yedek adaylar.
+  - Harf genişliği önbilgisi: 12 açık lisanslı yazı tipinden her harfin ortanca göreli genişliği. Satırda önce bu
+    önbilgiyle bölünür, sonra yazarın kendi harf genişlikleri öğrenilip (0,6–1,6 kat sınırıyla) bir tur daha bölünür.
+  - `i j ö ü ğ İ Ö Ü Ğ` noktaları ve `ç ş` çengelleri çapa olarak kullanılır: işaretli harf, ayrı küçük parçanın
+    altına/üstüne denk gelmeli.
+  - Satırın tamamı tek bir dinamik programlamayla çözülür (parça atlama, bir parçadan birkaç harf, kopuk yazılmış
+    bir harfin birkaç parçası).
+  - Eğik kesim bir harfin kuyruğunu komşusuna verebileceği için kesim yerindeki bağ koşusu silinir, kalan mürekkebin
+    bağlı parçaları en çok hangi harfteyse oraya verilir.
+- **Bağ noktaları:** silinen bağ koşusunun ortası, soldaki harfin çıkışı ve sağdakinin girişidir; kalınlığıyla
+  birlikte yazılışa kaydedilir. Harfin kutusu dışına düşen ya da tek piksellik (güvenilmez) noktalar yok sayılır.
+- **Profil sürüm 3:** bağ noktası taşıyan yazılış varsa `.klm` sürüm 3 yazılır (harfler, stil var mı + stil, sonra her
+  yazılışın giriş/çıkış noktası). Bağ noktası yoksa eskisi gibi sürüm 1/2 yazılır; yeni uygulama eski profilleri okur.
+- **Bağlı yazma:** bir kelimede önceki harfin bağı hangi yükseklikte çıkıyorsa girişi o yüksekliğe en yakın yazılış
+  seçilir, harf oraya dizilir ve aradaki boşluk yumuşak, harfle aynı kalınlık ve tonda kısa bir çizgiyle kapanır.
+  Yükseklik farkı 0,45 x yüksekliğinden büyükse bağlanmaz. Noktalama hiç bağlanmaz. Ayrık yazılmış profillerin
+  çıktısı bayt bayt aynı kalır.
+- **Ölçüm:** gerçek bitişik el yazısı örneğimiz olmadığı için deneme 6 açık lisanslı bitişik yazı tipiyle çizilmiş,
+  gölgeli ve gürültülü sayfalarla yapıldı (`./gradlew :core:bitisik`). Doğru sayılma: harfin kesilen pikselleri
+  gerçek pikselleriyle en az %70 örtüşüyor (IoU). Bağ çizgisinin iki harfe de ait sayılabileceği, aynı parçada komşu
+  harfe 0,25 x yüksekliğinden yakın pikseller ölçüme katılmaz; bu pay olmadan da sonuç verilir. Yöntem ayarlanırken
+  hiç kullanılmamış ayrı bir denetim metniyle de ölçüldü. Sonuçlar DEGERLENDIRME.md'de.
+- **Dürüst not:** Kaushan Script ve Courgette'te harflerin çoğu zaten ayrık; gerçekten bitişik dört yazı tipinin
+  ortalaması ayar metninde ≈ %89,5, denetim metninde ≈ %88. Bilinen hatalar: `t` çizgisi, büyük harf süsleri (Y, A),
+  `g/ğ` halkası, çok ince yazıda dar `i/l` kayması. Gerçek bir kişinin bitişik sayfasında henüz denenmedi.
+- Python becerisi aynı algoritmayı taşır; çapraz denetimde bitişik deneme sayfasının profili iki tarafta bayt bayt aynı
+  (209/209 kesim), çizimler en çok 1 ton farklı.

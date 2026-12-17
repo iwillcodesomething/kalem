@@ -94,4 +94,5 @@ APK'yı GitHub Actions derler, emülatörde sınar ve Releases'a koyar (`.github
 ## Lisans
 
 Kod: GNU AGPL-3.0 ([LICENSE](LICENSE)). Yazı tipleri (Kalam, Caveat, Patrick Hand, Indie Flower,
-Architects Daughter, Shadows Into Light): SIL Open Font License 1.1, lisans metinleri yanlarında.
+Architects Daughter, Shadows Into Light; bitişik yazı ölçümü için Dancing Script, Great Vibes, Allura,
+Sacramento, Kaushan Script, Courgette): SIL Open Font License 1.1, lisans metinleri yanlarında.

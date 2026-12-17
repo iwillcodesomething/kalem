@@ -133,7 +133,7 @@ def ayristir(giris: GriGoruntu, metin: str) -> AyristirmaSonucu:
     ort_alan = float(alanlar[len(alanlar) // 2])
     buyuk_mu = [p.alan >= 0.3 * ort_alan for p in parcalar]
     boylar = sorted(p.boy for p, b in zip(parcalar, buyuk_mu) if b)
-    h = max(4.0, float(boylar[len(boylar) // 2]))
+    h = max(float(boylar[len(boylar) // 2]), _yazi_boyu(parcalar))
 
     N = len(parcalar)
     X0 = np.array([p.x0 for p in parcalar])
@@ -213,6 +213,18 @@ def ayristir(giris: GriGoruntu, metin: str) -> AyristirmaSonucu:
             satirlar.append([])
         satirlar[-1].append(g)
         onceki_my = g.my
+    # Bitişik yazıda aynı satırın kelimelerinin ortası inen/çıkan harflere göre oynar; dikeyde büyük ölçüde
+    # örtüşen ardışık iki küme aynı satırdır (V3).
+    i = 0
+    while i < len(satirlar) - 1:
+        a, b = satirlar[i], satirlar[i + 1]
+        au, aa = min(g.y0 for g in a), max(g.y1 for g in a)
+        bu, ba = min(g.y0 for g in b), max(g.y1 for g in b)
+        if min(aa, ba) - max(au, bu) >= F32(0.5) * F32(min(aa - au, ba - bu)):
+            a.extend(b)
+            del satirlar[i + 1]
+        else:
+            i += 1
     bantlar = [(float(sorted(g.y0 for g in s)[len(s) // 2]), float(sorted(g.y1 for g in s)[len(s) // 2])) for s in satirlar]
     for g in gruplar:
         if g.buyuk:
@@ -230,7 +242,9 @@ def ayristir(giris: GriGoruntu, metin: str) -> AyristirmaSonucu:
         s.sort(key=lambda g: g.mx)
 
     # --- 3) Satırları metinle eşle (dinamik programlama) ---
-    eslesme = satir_esle([len(s) for s in satirlar], [len(b) for b in beklenenler])
+    # Bitişik yazıda satırın parça sayısı harf sayısına değil kelime sayısına yakındır (V3).
+    kelime_sayilari = [1 + sum(l) for l in kelime_baslari]
+    eslesme = satir_esle([len(s) for s in satirlar], [len(b) for b in beklenenler], kelime_sayilari)
 
     # Mürekkep koyuluğu: yalnızca yazı parçalarının piksellerinden 15. yüzdelik (kablo, gölge ölçüyü bozmasın).
     yazi_maskesi = _yalnizca(harita, parcalar).reshape(-1)[::2]
@@ -368,7 +382,7 @@ def metin_parcalari(harita: EtiketHaritasi, m: np.ndarray, kalinlik: float) -> l
     ince = [b for b in adaylar if min(b.en, b.boy) <= 4 * kalinlik or dolu[b.etiket] <= 0.12 * b.alan]
     if len(ince) < 3:
         return ince
-    h = max(4.0, float(sorted(b.boy for b in ince)[len(ince) // 2]))
+    h = _yazi_boyu(ince)
     # Yakınlık kümeleri: yatayda 3h, dikeyde 2.5h'den yakın parçalar aynı kümede.
     sirali = sorted(ince, key=lambda b: b.x0)
     uf = BirlesimBul(len(sirali))
@@ -469,7 +483,20 @@ def taban_dogrusu(noktalar, h: float):
     return uydur(temiz) or ilk
 
 
-def satir_esle(bulunan: list[int], beklenen: list[int]) -> list[int]:
+def _yazi_boyu(p: list[Bilesen]) -> float:
+    """Yazı boyu: parça boylarının ortancası, ama nokta ve şapka gibi küçük işaretler sayılmadan (alanı, parçaların
+    dörtte üçünden büyük olanın onda birinden az olanlar). Bitişik yazıda parçaların çoğu noktadır (V3)."""
+    if not p:
+        return 4.0
+    alanlar = sorted(b.alan for b in p)
+    esik = F32(0.1) * F32(alanlar[(len(alanlar) * 3) // 4])
+    boylar = sorted(b.boy for b in p if F32(b.alan) >= esik)
+    if not boylar:
+        return 4.0
+    return max(4.0, float(boylar[len(boylar) // 2]))
+
+
+def satir_esle(bulunan: list[int], beklenen: list[int], kelimeler: list[int] | None = None) -> list[int]:
     """Bulunan satır sayılarını beklenen satır uzunluklarına sıralı olarak eşler. Sonuç: beklenen -> bulunan (ya da -1)."""
     a, b = len(bulunan), len(beklenen)
     sonsuz = 1e300
@@ -484,7 +511,13 @@ def satir_esle(bulunan: list[int], beklenen: list[int]) -> list[int]:
             en, yol = sonsuz, 0
             if i > 0 and j > 0:
                 e = float(beklenen[j - 1])
-                c = d[i - 1][j - 1] + min(2.5, abs(bulunan[i - 1] - e) / max(1.0, e) * 3.0)
+                fark = abs(bulunan[i - 1] - e) / max(1.0, e)
+                if kelimeler is not None:
+                    # Bitişik: her kelime (ve ayrı noktalama) bir parça; birkaç kopukluk olabilir.
+                    k = float(kelimeler[j - 1])
+                    if k <= bulunan[i - 1] < e:
+                        fark = min(fark, 0.5 * (bulunan[i - 1] - k) / max(1.0, e))
+                c = d[i - 1][j - 1] + min(2.5, fark * 3.0)
                 if c < en:
                     en, yol = c, 1
             if i > 0 and d[i - 1][j] + atla_bulunan < en:

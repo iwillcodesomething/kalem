@@ -155,10 +155,11 @@ object Goruntuler {
     fun bitmap(g: RenkliGoruntu): Bitmap = Bitmap.createBitmap(g.piksel, g.en, g.boy, Bitmap.Config.ARGB_8888)
 
     /** PNG olarak kodlar ve içine "yapay üretim" metin kaydını ekler. */
-    fun etiketliPng(b: Bitmap): ByteArray {
+    /** PNG'ye çevirir; [kayit] açıksa "yapay üretim" metin kaydını da ekler. */
+    fun etiketliPng(b: Bitmap, kayit: Boolean = true): ByteArray {
         val o = ByteArrayOutputStream()
         b.compress(Bitmap.CompressFormat.PNG, 100, o)
-        return PngMetin.ekle(o.toByteArray())
+        return if (kayit) PngMetin.ekle(o.toByteArray()) else o.toByteArray()
     }
 
     /** Glifi küçük önizleme görüntüsüne çevirir. */

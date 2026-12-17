@@ -41,7 +41,7 @@ sealed class Ekran {
     data object Bilgi : Ekran()
 }
 
-class YaziCiktisi(val bitmap: Bitmap, val png: ByteArray, val eksikler: Set<Char>, val yedekler: Set<Char>)
+class YaziCiktisi(val bitmap: Bitmap, val png: ByteArray, val eksikler: Set<Char>, val yedekler: Set<Char>, val damgali: Boolean)
 
 class DamgaRaporu(val pngKaydi: String?, val guc: Double, val bulundu: Boolean, val boyut: String)
 
@@ -76,6 +76,16 @@ class KalemModel(app: Application) : AndroidViewModel(app) {
     var cizgili by mutableStateOf(false)
     var boyut by mutableStateOf(32f)
     var dogallik by mutableStateOf(1f)
+    private val tercihler = app.getSharedPreferences("kalem", android.content.Context.MODE_PRIVATE)
+
+    /** Görünmez damga ve "yapay üretim" kaydı. Varsayılan açık; kullanıcı Yaz ekranından kapatabilir (K-14). */
+    var damgaAcik by mutableStateOf(tercihler.getBoolean("damga", true))
+        private set
+
+    fun damgaAyarla(acik: Boolean) {
+        damgaAcik = acik
+        tercihler.edit().putBoolean("damga", acik).apply()
+    }
     private var tohum = Random.nextLong()
 
     // --- Damga ---
@@ -226,7 +236,7 @@ class KalemModel(app: Application) : AndroidViewModel(app) {
             kagit = if (cizgili) Kagit.CIZGILI else Kagit.DUZ,
             dogallik = dogallik,
             tohum = tohum,
-            damga = true,
+            damga = damgaAcik,
         )
         val metin = yaziMetni
         calis("Yazılıyor…") {
@@ -234,7 +244,7 @@ class KalemModel(app: Application) : AndroidViewModel(app) {
                 val banka = depo.yukle(profilId)
                 val s = Yazici.yaz(banka, metin, ayar)
                 val bmp = Goruntuler.bitmap(s.goruntu)
-                YaziCiktisi(bmp, Goruntuler.etiketliPng(bmp), s.eksikler, s.yedekler)
+                YaziCiktisi(bmp, Goruntuler.etiketliPng(bmp, ayar.damga), s.eksikler, s.yedekler, ayar.damga)
             }
         }
     }

@@ -83,9 +83,12 @@ object Fotograf {
         val enBuyuk = harita.bilesenler.maxByOrNull { it.alan } ?: return null
         val oran = enBuyuk.alan.toFloat() / (en * boy)
         if (oran < 0.12f) return null
-        // Kâğıt kareye dokunmuyorsa kesilir; her kenara değiyorsa kâğıt zaten ekranı doldurmuştur.
-        val kenaraDegen = listOf(enBuyuk.x0 <= 1, enBuyuk.y0 <= 1, enBuyuk.x1 >= en - 2, enBuyuk.y1 >= boy - 2).count { it }
-        if (kenaraDegen >= 3) return null
+        // Yalnızca kâğıdın dört köşesi de karede görünüyorsa perspektif düzeltilir. Kâğıt karenin bir kenarına
+        // değiyorsa (kesik çekilmiş, üstünde kablo ya da el var, ekranı dolduruyor) köşeler güvenilmezdir:
+        // yanlış köşeyle düzeltmek satırları eğip bükeceği için hiç dokunulmaz.
+        val pay = max(2, max(en, boy) / 100)
+        val kenaraDegen = listOf(enBuyuk.x0 <= pay, enBuyuk.y0 <= pay, enBuyuk.x1 >= en - 1 - pay, enBuyuk.y1 >= boy - 1 - pay).count { it }
+        if (kenaraDegen > 0) return null
         // Karşıtlık: kâğıt çevresinden belirgin açık değilse kesme.
         var icTop = 0.0; var icSay = 0; var disTop = 0.0; var disSay = 0
         for (i in 0 until en * boy) {
@@ -109,7 +112,7 @@ object Fotograf {
         val k = listOf(sx, su, sa, sl).map { (x, y) -> x.toFloat() to y.toFloat() }
         val dortgenAlan = alan(k)
         // Bölge dörtgene benzemiyorsa (ör. kâğıdın bir kısmı gölgede) kesme.
-        if (dortgenAlan < enBuyuk.alan * 0.85f || dortgenAlan > enBuyuk.alan * 1.25f) return null
+        if (dortgenAlan < enBuyuk.alan * 0.9f || dortgenAlan > enBuyuk.alan * 1.15f) return null
         val ust = mesafe(k[0], k[1]); val alt = mesafe(k[3], k[2])
         val sol = mesafe(k[0], k[3]); val sag = mesafe(k[1], k[2])
         if (min(ust, alt) < en * 0.2f || min(sol, sag) < boy * 0.2f) return null

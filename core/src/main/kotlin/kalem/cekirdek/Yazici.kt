@@ -25,7 +25,7 @@ class YaziAyari(
     val kelimeAraligi: Float = 0.8f,
     val satirAraligi: Float = 3.4f,
     val tohum: Long = 1L,
-    /** Görünmez damga. Kapatılması yalnızca testler içindir; uygulama her zaman açık kullanır. */
+    /** Görünmez damga. Varsayılan açık; kullanıcı ayardan kapatabilir (docs/KARARLAR.md K-14). */
     val damga: Boolean = true,
 ) {
     companion object {

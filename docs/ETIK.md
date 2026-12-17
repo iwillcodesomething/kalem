@@ -16,14 +16,16 @@ kuralları kodda uygular. Bu kurallar kaldırılarak yapılan çatallar (fork) b
   yerine kullanılabileceği için reddedilir.
 - Kalem bitişik yazı ve imza biçimi üretmez.
 
-## 3. Her çıktı işaretli
+## 3. Çıktılar varsayılan olarak işaretli
 
 - **Görünmez damga:** sayfaya 64×64 piksellik, gözle görülmeyen (±4/255) bir desen eklenir. JPEG
   sıkıştırma (kalite 60'a kadar ölçüldü) ve kırpmadan sonra da bulunur. Küçültülmüş görselde kaybolur;
   bu bir sınırdır (DEGERLENDIRME.md).
 - **PNG kaydı:** dosyaya "Kalem ile yapay üretilmiştir" metin kaydı yazılır.
 - **Damga denetle** ekranı, herhangi bir görselin Kalem çıktısı olup olmadığını söyler.
-- Damga, dağıtılan APK'da kapatılamaz (yalnızca ölçüm testinde kapatılır).
+- Damga ve PNG kaydı varsayılan olarak açıktır. Ekrem'in kararıyla (KARARLAR K-14) bir ayardır: APK'da Yaz
+  ekranındaki **Görünmez damga** anahtarı, becerideki `--damgasiz` bayrağı. Kapatan kişi, çıktının gerçek el
+  yazısı sanılabileceğini bilerek kapatır; imza engeli ve izin adımı ise kapatılamaz.
 
 ## 4. Gizlilik
 

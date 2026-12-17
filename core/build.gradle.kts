@@ -42,3 +42,18 @@ tasks.register<JavaExec>("degerlendir") {
     maxHeapSize = "2g"
     args(layout.buildDirectory.dir("degerlendirme").get().asFile.path)
 }
+
+// Gerçek fotoğraf tanısı: ./gradlew :core:tani -Pfoto=gercek-ornekler/sayfa.jpg  (sonuç: core/build/tani/)
+tasks.register<JavaExec>("tani") {
+    group = "kalem"
+    description = "Bir örnek sayfa fotoğrafından kesilen harfleri ve atanan karakterleri gösterir"
+    classpath = sourceSets["test"].runtimeClasspath
+    mainClass.set("kalem.cekirdek.TaniKt")
+    systemProperty("java.awt.headless", "true")
+    systemProperty("kalem.tani", "1")
+    maxHeapSize = "2g"
+    args(
+        rootProject.file((project.findProperty("foto") as String?) ?: "gercek-ornekler/sayfa.jpg").path,
+        layout.buildDirectory.dir("tani").get().asFile.path,
+    )
+}

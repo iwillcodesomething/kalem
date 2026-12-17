@@ -10,7 +10,10 @@ import java.io.ByteArrayOutputStream
 import javax.imageio.IIOImage
 import javax.imageio.ImageIO
 import javax.imageio.ImageWriteParam
+import kotlin.math.abs
 import kotlin.math.cos
+import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlin.random.Random
@@ -151,6 +154,47 @@ object Sahte {
             val gg = (g * isik * 0.97f + n).toInt().coerceIn(0, 255)
             val bb = (b * isik * 0.88f + n).toInt().coerceIn(0, 255)
             img.setRGB(x, y, (rr shl 16) or (gg shl 8) or bb)
+        }
+        return jpeg(img, 0.85f)
+    }
+
+    /**
+     * Kareli defter sayfasının ekranı dolduran fotoğrafı: açık kare çizgileri, solda spiral delikleri,
+     * sağ boşlukta siyah bir kablo, bazı harflerde soluk kalem izi, köşeden gölge. Kâğıt kadrajın
+     * kenarlarına değer (perspektif düzeltmesi yapılmamalı).
+     */
+    fun kareliDefterFotografi(sayfa: BufferedImage, tohum: Long): BufferedImage {
+        val rnd = Random(tohum)
+        val pay = (sayfa.width * 0.10f).toInt()
+        val en = sayfa.width + pay
+        val boy = sayfa.height
+        val kaynak = argb(sayfa)
+        val kare = max(12, sayfa.width / 40)
+        val img = BufferedImage(en, boy, BufferedImage.TYPE_INT_RGB)
+        // Soluk yazılmış bölgeler: rastgele birkaç yatay şerit.
+        val solukSeritler = List(4) { rnd.nextInt(boy) to rnd.nextInt(boy / 30, boy / 12) }
+        for (y in 0 until boy) for (x in 0 until en) {
+            var v = 235f
+            if ((x - pay) % kare == 0 || y % kare == 0) v = 214f
+            val sx = x - pay
+            if (sx in 0 until sayfa.width) {
+                val p = kaynak[y * sayfa.width + sx]
+                val murekkep = 1f - (p and 255) / 255f
+                val soluk = solukSeritler.any { (u, k) -> y in u until u + k && sx % 7 < 4 }
+                val koyuluk = if (soluk) 0.38f else 0.85f
+                v = min(v, 235f * (1f - koyuluk * murekkep))
+            }
+            // Spiral delikleri.
+            val dx = (x - pay * 0.35f) / (pay * 0.18f)
+            val dy = ((y % (kare * 2)) - kare) / (kare * 0.45f)
+            if (dx * dx + dy * dy < 1f) v = 25f
+            // Kablo: sağ boşlukta kıvrılan kalın siyah çizgi.
+            val kx = en * 0.82f + 60f * sin(y / 140f)
+            if (abs(x - kx) < 9f) v = 18f + 10f * abs(x - kx) / 9f
+            val isik = 1f - 0.4f * (x.toFloat() / en) * (y.toFloat() / boy)
+            val n = gauss(rnd) * 4f
+            val g = (v * isik + n).toInt().coerceIn(0, 255)
+            img.setRGB(x, y, (g shl 16) or (g shl 8) or g)
         }
         return jpeg(img, 0.85f)
     }

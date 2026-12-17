@@ -201,6 +201,56 @@ object Islem {
     }
 
     /**
+     * Sauvola + histerezis: soluk kalem çizgileri (koyu bir çizgiye bağlı, kâğıttan belirgin biçimde koyu
+     * pikseller) de mürekkep sayılır. Kareli kâğıdın açık çizgileri bu eşiğin altında kalır.
+     */
+    fun murekkep(g: GriGoruntu, r: Int, zayifFark: Float = 0.08f): BooleanArray {
+        val guclu = sauvola(g, r)
+        val t = toplamTablosu(g.v, g.en, g.boy)
+        val gevsek = BooleanArray(g.en * g.boy)
+        for (y in 0 until g.boy) {
+            val y0 = max(0, y - r); val y1 = min(g.boy - 1, y + r)
+            for (x in 0 until g.en) {
+                val i = y * g.en + x
+                if (guclu[i]) { gevsek[i] = true; continue }
+                val x0 = max(0, x - r); val x1 = min(g.en - 1, x + r)
+                val ort = kutuToplam(t, g.en, x0, y0, x1, y1) / ((x1 - x0 + 1) * (y1 - y0 + 1)).toDouble()
+                val d = g[x, y]
+                gevsek[i] = d < ort * (1 - zayifFark) && d < 0.86f
+            }
+        }
+        // Gevşek eşiğin her bileşeni ayrı değerlendirilir: yalnızca kalem çizgisine benzeyen (küçük, ince,
+        // güçlü mürekkebe bağlı ve onun birkaç katından büyük olmayan) bileşenler tümüyle alınır. Gölge,
+        // kablo ya da spiral deliği gibi geniş koyu alanlarda yalnızca güçlü pikseller kalır.
+        val m = guclu.copyOf()
+        val gorulen = BooleanArray(gevsek.size)
+        val kuyruk = IntArray(gevsek.size)
+        for (bas0 in gevsek.indices) {
+            if (!gevsek[bas0] || gorulen[bas0]) continue
+            var bas = 0; var son = 0
+            kuyruk[son++] = bas0; gorulen[bas0] = true
+            var gucluSay = 0
+            var bx0 = Int.MAX_VALUE; var by0 = Int.MAX_VALUE; var bx1 = -1; var by1 = -1
+            while (bas < son) {
+                val i = kuyruk[bas++]
+                if (guclu[i]) gucluSay++
+                val x = i % g.en; val y = i / g.en
+                bx0 = min(bx0, x); bx1 = max(bx1, x); by0 = min(by0, y); by1 = max(by1, y)
+                for (dy in -1..1) for (dx in -1..1) {
+                    val nx = x + dx; val ny = y + dy
+                    if (nx < 0 || ny < 0 || nx >= g.en || ny >= g.boy) continue
+                    val j = ny * g.en + nx
+                    if (gevsek[j] && !gorulen[j]) { gorulen[j] = true; kuyruk[son++] = j }
+                }
+            }
+            val w = bx1 - bx0 + 1; val h = by1 - by0 + 1
+            val kabul = gucluSay > 0 && son <= 4 * gucluSay && w <= 4 * r && h <= 4 * r && son <= 0.4f * w * h
+            if (kabul) for (k in 0 until son) m[kuyruk[k]] = true
+        }
+        return m
+    }
+
+    /**
      * Satırların eğimini derece olarak bulur: mürekkep noktalarını farklı açılarla
      * yataya izdüşürür, en keskin satır profilini veren açıyı seçer.
      */

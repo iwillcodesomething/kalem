@@ -22,20 +22,36 @@ Harf çıkarma:
 
 | Bozulma | Eşlenen satır | Kesilen harf | Doğru karaktere atanan |
 |---|---|---|---|
-| Yok | 59 / 60 | 842 / 852 | %99,8 |
-| Hafif | 59 / 60 | 842 / 852 | %99,0 |
-| Kaba | 60 / 60 | 852 / 852 | %93,5 |
-| Telefon: masada eğik çekim, lamba | 59 / 60 | 842 / 852 | %95,8 |
-| Telefon: aynısı, loş oda | 59 / 60 | 842 / 852 | %93,8 |
+| Yok | 60 / 60 | 852 / 852 | %99,8 |
+| Hafif | 59 / 60 | 842 / 852 | %99,6 |
+| Kaba | 59 / 60 | 842 / 852 | %91,6 |
+| Telefon: masada eğik çekim, lamba | 59 / 60 | 842 / 852 | %96,0 |
+| Telefon: aynısı, loş oda | 59 / 60 | 842 / 852 | %91,7 |
+| Kareli defter: spiral delik, kablo, soluk kalem | 60 / 60 | 852 / 852 | %99,5 |
+
+"Kaba" ve "loş oda" satırları histerezis eşiği (K-15) eklenince yaklaşık 2 puan düştü; karşılığında soluk
+kalem çizgileri artık kopmuyor ve kareli defter durumu %99,5'e çıktı.
 
 "Telefon" satırlarında sayfa koyu bir masanın üstüne yamuk açıyla, köşesi kararan lamba ışığıyla ve sıcak
 renkle yerleştirilip JPEG yapılır; Kalem önce kâğıdı bulur, perspektifi düzeltir, sonra harfleri keser.
 Emülatörde aynı yol gerçek Android çözücüsüyle de sınanır (EXIF yönü, HDR fotoğraf, siyah kare).
 
-Yazar tanıma: **6 / 6**. Ortalama benzerlik: kendi yazarıyla 0,962, en yakın başka yazarla 0,713.
+Yazar tanıma: **6 / 6**. Ortalama benzerlik: kendi yazarıyla 0,970, en yakın başka yazarla 0,721.
 
 Görünmez damga (eşik 7): ham 31,8; JPEG 85 → 28,1; JPEG 60 → 25,5; kırpılmış 32,0 (hepsi bulundu).
 Yarı boyuta küçültülmüş 3,0 (bulunamadı). Damgasız görseller 3,0–3,4 (yanlış alarm yok).
+
+## Gerçek fotoğraf: Ekrem'in S25+ örnek sayfası (17 Aralık 2026)
+
+Kareli spiral defter, kâğıdın üstünde kablo, kâğıt kadrajın kenarına değiyor, bazı harfler soluk. Fotoğraf
+depoya konmadı; yerelde `./gradlew :core:tani` ile ölçüldü (142 harf bekleniyor):
+
+| Sürüm | Eşlenen satır | Doğru karaktere atanan harf |
+|---|---|---|
+| 0.1.4 | 6 / 10 | 71 / 142 (rakam satırı noktalama sanıldı, 4 satır bulunamadı) |
+| K-15 sonrası | 10 / 10 | 142 / 142 (2 "ö" harfinde iki noktadan biri eksik) |
+
+"Doğru" sayımı kesilen harflerin tek tek gözle denetlenmesiyle yapıldı.
 
 ## Bu ölçüm neyi göstermez
 

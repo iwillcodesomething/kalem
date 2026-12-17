@@ -44,6 +44,13 @@ fun main(args: Array<String>) {
         "Kaba" to duz(Sahte.Bozulma.KABA),
         "Telefon: masada eğik çekim, lamba" to telefon(0f),
         "Telefon: aynısı, loş oda" to telefon(0.55f),
+        "Kareli defter: spiral delik, kablo, soluk kalem" to { y: String, wi: Int ->
+            val foto = Sahte.kareliDefterFotografi(Sahte.sayfa(y, OrnekMetin.METIN, 100L + wi), 700L + wi)
+            val h = Fotograf.hazirla(foto.width, foto.height, Sahte.argb(foto))
+            if (wi == 0) ImageIO.write(foto, "png", File(dizin, "kareli-defter-$y.png"))
+            if (h.rapor.hata != null) AyristirmaSonucu(emptyList(), emptyList(), 0f, listOf(h.rapor.hata!!))
+            else Ayristirici.ayristir(h.goruntu, OrnekMetin.METIN)
+        },
     )
     for ((ad, uret) in ayristirmaDurumlari) {
         var satir = 0

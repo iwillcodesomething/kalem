@@ -42,6 +42,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.lightColorScheme
@@ -226,7 +227,7 @@ private fun OnayEkrani(model: KalemModel) {
                 fontSize = 14.sp, modifier = Modifier.padding(top = 12.dp),
             )
         }
-        BilgiKarti("Kalem imza üretmez. Her çıktıya görünmez bir damga ve \"yapay üretim\" kaydı eklenir; böylece gerçek el yazısı sanılamaz.")
+        BilgiKarti("Kalem imza üretmez. Çıktılara varsayılan olarak görünmez bir damga ve \"yapay üretim\" kaydı eklenir; bunu Yaz ekranından kapatabilirsin.")
         Button(
             onClick = { model.onayVer(ad, if (kendi) OnayTuru.KENDI_YAZIM else OnayTuru.IZINLI_BASKASI, if (kendi) "" else kisi) },
             enabled = soz && (kendi || kisi.isNotBlank()),
@@ -390,6 +391,16 @@ private fun YazEkrani(model: KalemModel, profilId: String) {
         Slider(value = model.boyut, onValueChange = { model.boyut = it }, valueRange = 22f..48f)
         Text("Doğallık: ${if (model.dogallik < 0.5f) "düzgün" else if (model.dogallik < 1.4f) "doğal" else "dağınık"}", fontSize = 13.sp)
         Slider(value = model.dogallik, onValueChange = { model.dogallik = it }, valueRange = 0f..2f)
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth().clickable { model.damgaAyarla(!model.damgaAcik) },
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text("Görünmez damga", fontSize = 14.sp)
+                Text("Çıktının Kalem ile üretildiği sonradan anlaşılabilsin.", fontSize = 12.sp, color = Color(0xFF6B7280))
+            }
+            Switch(checked = model.damgaAcik, onCheckedChange = { model.damgaAyarla(it) })
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
             Button(onClick = { model.yaz(profilId) }, modifier = Modifier.weight(1f)) { Text("Yaz") }
             OutlinedButton(onClick = { model.yaz(profilId, yeniTohum = true) }, modifier = Modifier.weight(1f), enabled = model.cikti != null) {
@@ -409,7 +420,10 @@ private fun YazEkrani(model: KalemModel, profilId: String) {
                 OutlinedButton(onClick = { model.galeriyeKaydet() }, modifier = Modifier.weight(1f)) { Text("Galeriye kaydet") }
                 OutlinedButton(onClick = { model.paylas() }, modifier = Modifier.weight(1f)) { Text("Paylaş") }
             }
-            Text("Bu görselde görünmez Kalem damgası ve \"yapay üretim\" kaydı var.", fontSize = 12.sp)
+            Text(
+                if (c.damgali) "Bu görselde görünmez Kalem damgası ve \"yapay üretim\" kaydı var." else "Damga kapalı: bu görselde Kalem işareti yok.",
+                fontSize = 12.sp,
+            )
         }
     }
 }
@@ -452,7 +466,7 @@ private fun BilgiEkrani(model: KalemModel) {
         Text(
             "• Profil yalnızca senin el yazından ya da açıkça izin veren birinin yazısından oluşturulur.\n" +
                 "• Kalem imza ve paraf üretmez; yalnızca isimden oluşan kısa metinleri yazmaz.\n" +
-                "• Her çıktıda görünmez bir damga ve PNG içinde \"yapay üretim\" kaydı vardır.\n" +
+                "• Çıktılarda varsayılan olarak görünmez bir damga ve PNG içinde \"yapay üretim\" kaydı vardır; Yaz ekranından kapatılabilir.\n" +
                 "• Resmî belge, dilekçe, sınav ya da birinin adına yazı taklidi için kullanılmaz.",
             fontSize = 14.sp,
         )

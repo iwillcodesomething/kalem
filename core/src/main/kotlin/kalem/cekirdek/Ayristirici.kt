@@ -72,18 +72,19 @@ object Ayristirici {
         val (kucuk, _) = Islem.kucult(giris, ISLEME_UZUN_KENAR)
         var n = Islem.arkaPlaniDuzelt(kucuk)
         val r = max(12, max(n.en, n.boy) / 80)
-        var m = Islem.sauvola(n, r)
-        val egim = Islem.egimBul(m, n.en, n.boy)
+        var m = Islem.murekkep(n, r)
+        // Eğim yalnızca yazı bloğundan ölçülür; kâğıt dışı nesneler (kablo, masa, spiral delikleri) karıştırmasın.
+        val ilkHarita = Bilesenler.bul(m, n.en, n.boy)
+        val ilkYazi = metinParcalari(ilkHarita, m, n.en, n.boy, Islem.kalemKalinligi(m, n.en, n.boy))
+        val egim = Islem.egimBul(yalnizca(ilkHarita, ilkYazi), n.en, n.boy)
         if (abs(egim) >= 0.25f) {
             n = Islem.dondur(n, egim, 1f)
-            m = Islem.sauvola(n, r)
+            m = Islem.murekkep(n, r)
         }
         val kalinlik = Islem.kalemKalinligi(m, n.en, n.boy)
         val harita = Bilesenler.bul(m, n.en, n.boy)
+        val parcalar = metinParcalari(harita, m, n.en, n.boy, kalinlik)
         val enAzAlan = max(6f, 0.6f * kalinlik * kalinlik)
-        val parcalar = harita.bilesenler.filter {
-            it.alan >= enAzAlan && it.en < n.en * 0.5f && it.boy < n.boy * 0.3f
-        }
         if (parcalar.size < 3) {
             return AyristirmaSonucu(emptyList(), emptyList(), egim, listOf("Fotoğrafta yazı bulunamadı. Işığı ve odağı kontrol et."))
         }
@@ -100,8 +101,27 @@ object Ayristirici {
             val a = parcalar[i]; val b = parcalar[j]
             val ortusme = min(a.x1, b.x1) - max(a.x0, b.x0) + 1
             val dikeyBosluk = max(0, max(a.y0, b.y0) - min(a.y1, b.y1))
-            if (ortusme >= 0.6f * min(a.en, b.en) && dikeyBosluk <= 0.25f * h) uf.birlestir(i, j)
+            val birlesikBoy = max(a.y1, b.y1) - min(a.y0, b.y0) + 1
+            // Üst üste duran iki parça (":", ";", "!", "?", "i" gibi) tek harftir; iki ayrı satırın harfleri değil.
+            if (ortusme >= 0.6f * min(a.en, b.en) && (dikeyBosluk <= 0.25f * h || (dikeyBosluk <= 0.5f * h && birlesikBoy <= 1.7f * h))) {
+                uf.birlestir(i, j)
+            }
         }
+        // Ön satır bantları (büyük parçalardan): bir satırın taban bandında duran nokta/virgül, alt satırdaki
+        // harfin şapkası sayılmasın.
+        val onBantlar = run {
+            val b = parcalar.indices.filter { buyukMu[it] }.map { parcalar[it] }.sortedBy { it.my }
+            val kumeler = ArrayList<MutableList<Bilesen>>()
+            var onceki = Float.NEGATIVE_INFINITY
+            for (p in b) {
+                if (kumeler.isEmpty() || p.my - onceki > 0.6f * h) kumeler.add(mutableListOf())
+                kumeler.last().add(p); onceki = p.my
+            }
+            kumeler.filter { it.size >= 3 }.map { k ->
+                k.map { it.y0 }.sorted()[k.size / 2].toFloat() to k.map { it.y1 }.sorted()[k.size / 2].toFloat()
+            }
+        }
+        fun bant(y: Float): Int = onBantlar.indexOfFirst { (u, a) -> y >= u && y <= a + 0.15f * h }
         val kucukSira = parcalar.indices.filter { !buyukMu[it] }.sortedBy { parcalar[it].alan }
         for (i in kucukSira) {
             val s = parcalar[i]
@@ -115,6 +135,8 @@ object Ayristirici {
                 if (!yatayUygun) continue
                 val dikeyBosluk = max(0, max(s.y0, p.y0) - min(s.y1, p.y1)).toFloat()
                 if (dikeyBosluk > 0.7f * h) continue
+                val sb = bant(s.my)
+                if (sb >= 0 && dikeyBosluk > 0 && sb != bant(p.my)) continue
                 val puan = dikeyBosluk + abs(s.mx - p.mx) * 0.5f - (if (buyukMu[j]) 0.5f * h else 0f)
                 if (puan < enIyiPuan) {
                     enIyiPuan = puan; enIyi = j
@@ -128,8 +150,13 @@ object Ayristirici {
             g.parcalar.add(parcalar[i])
             if (buyukMu[i]) g.buyuk = true
         }
-        val gruplar = gruplarHarita.values.toList()
-        gruplar.forEach { it.guncelle() }
+        // Yalnızca minik parçalardan oluşan gruplar kirdir; ancak bir satır bandının içinde duran tek nokta
+        // (satır başındaki "." gibi) noktalamadır.
+        gruplarHarita.values.forEach { it.guncelle() }
+        val gruplar = gruplarHarita.values.filter { g ->
+            g.parcalar.any { it.alan >= enAzAlan } ||
+                (bant(g.my) >= 0 && g.parcalar.sumOf { it.alan } >= 0.5f * enAzAlan)
+        }
 
         // --- 2) Satırlara ayır ---
         val buyukler = gruplar.filter { it.buyuk }.sortedBy { it.my }
@@ -166,9 +193,11 @@ object Ayristirici {
         // --- 3) Satırları metinle eşle (dinamik programlama) ---
         val eslesme = satirEsle(satirlar.map { it.size }, beklenenler.map { it.length })
 
-        // Mürekkep koyuluğu: tüm mürekkep piksellerinin 15. yüzdeliği.
+        // Mürekkep koyuluğu: yalnızca yazı parçalarının piksellerinden (kablo, gölge gibi koyu nesneler
+        // ölçüyü bozup harfleri soluk göstermesin) 15. yüzdelik.
+        val yaziMaskesi = yalnizca(harita, parcalar)
         val murekkepDegerleri = ArrayList<Float>()
-        for (i in m.indices step 3) if (m[i]) murekkepDegerleri.add(n.v[i])
+        for (i in m.indices step 2) if (yaziMaskesi[i]) murekkepDegerleri.add(n.v[i])
         murekkepDegerleri.sort()
         val murekkep = if (murekkepDegerleri.isEmpty()) 0.2f else murekkepDegerleri[(murekkepDegerleri.size * 0.15f).toInt()]
         val koyuluk = max(0.15f, 1f - murekkep)
@@ -183,6 +212,9 @@ object Ayristirici {
             }
             val satir = satirlar[si].toMutableList()
             val ilkSayi = satir.size
+            if (System.getProperty("kalem.tani") != null) {
+                println("satır ${ji + 1} '$beklenen': " + satir.joinToString { "[${it.x0}-${it.x1},${it.y0}-${it.y1} a=${it.alan}${if (it.buyuk) "" else " k"}]" })
+            }
             onar(satir, beklenen.length, harita, h)
             if (satir.size != beklenen.length) {
                 raporlar.add(
@@ -213,6 +245,110 @@ object Ayristirici {
         }
         if (kalinlik >= 12f) uyarilar.add("Kalem çok kalın görünüyor; tükenmez ya da ince uçlu kalem daha iyi sonuç verir.")
         return AyristirmaSonucu(glifler, raporlar, egim, uyarilar)
+    }
+
+    /**
+     * Mürekkep parçalarından yazıya ait olanları seçer:
+     * 1. Çok küçük kırıntıları ve dev parçaları atar.
+     * 2. Kalem izinden çok daha kalın dolu lekeleri (spiral delikleri, kablo, gölge) atar.
+     * 3. Birbirine yakın parçaları kümeler ve en kalabalık kümeyi (yazı bloğunu) bırakır.
+     */
+    internal fun metinParcalari(harita: EtiketHaritasi, m: BooleanArray, en: Int, boy: Int, kalinlik: Float): List<Bilesen> {
+        val enAzAlan = max(6f, 0.6f * kalinlik * kalinlik)
+        val adaylar = harita.bilesenler.filter {
+            it.alan >= enAzAlan && it.en < en * 0.5f && it.boy < boy * 0.3f
+        }
+        // Hafif basılmış nokta ve şapkalar (ö, ü, i noktası) enAzAlan'dan küçük olabilir; yazı bloğu bulunduktan
+        // sonra bloğun içindeki minik parçalar ayrıca eklenir, harfe bağlanamayanları ayrıştırıcı atar.
+        val minikler = harita.bilesenler.filter { it.alan >= 3 && it.alan < enAzAlan }
+        if (adaylar.size < 3) return adaylar
+        // Kalınlık denetimi: (2r+1)² kutusu tamamen mürekkep olan pikseller "dolu" sayılır.
+        val rr = max(2, (kalinlik * 1.3f).roundToInt())
+        val tablo = IntArray((en + 1) * (boy + 1))
+        for (y in 0 until boy) {
+            var satir = 0
+            for (x in 0 until en) {
+                if (m[y * en + x]) satir++
+                tablo[(y + 1) * (en + 1) + x + 1] = tablo[y * (en + 1) + x + 1] + satir
+            }
+        }
+        fun kutu(x0: Int, y0: Int, x1: Int, y1: Int) =
+            tablo[(y1 + 1) * (en + 1) + x1 + 1] - tablo[y0 * (en + 1) + x1 + 1] - tablo[(y1 + 1) * (en + 1) + x0] + tablo[y0 * (en + 1) + x0]
+        val tam = (2 * rr + 1) * (2 * rr + 1)
+        val ince = adaylar.filter { b ->
+            // Nokta, virgül, kalın bastırılmış kısa çizgi gibi küçük dolu işaretler yazıya aittir; yalnızca büyük lekeler elenir.
+            if (min(b.en, b.boy) <= 4f * kalinlik) return@filter true
+            var dolu = 0
+            var y = max(rr, b.y0)
+            while (y <= min(boy - 1 - rr, b.y1)) {
+                var x = max(rr, b.x0)
+                while (x <= min(en - 1 - rr, b.x1)) {
+                    if (harita.etiket[y * en + x] == b.etiket && kutu(x - rr, y - rr, x + rr, y + rr) == tam) dolu++
+                    x++
+                }
+                y++
+            }
+            dolu <= 0.12f * b.alan
+        }
+        if (ince.size < 3) return ince
+        val boylar = ince.map { it.boy }.sorted()
+        val h = boylar[boylar.size / 2].toFloat().coerceAtLeast(4f)
+        // Yakınlık kümeleri: yatayda 3h, dikeyde 2.5h'den yakın parçalar aynı kümede.
+        val sirali = ince.sortedBy { it.x0 }
+        val uf = BirlesimBul(sirali.size)
+        for (i in sirali.indices) {
+            val a = sirali[i]
+            for (j in i + 1 until sirali.size) {
+                val b = sirali[j]
+                if (b.x0 - a.x1 > 3f * h) break
+                val dy = max(0, max(a.y0, b.y0) - min(a.y1, b.y1))
+                if (dy <= 2.5f * h) uf.birlestir(i, j)
+            }
+        }
+        val kumeler = sirali.indices.groupBy { uf.bul(it) }
+        // Yazı bloğu: makul boyda (h'nin 0.4–2.5 katı) en çok parçayı taşıyan küme.
+        fun makul(k: List<Int>) = k.count { sirali[it].boy in (0.4f * h).toInt()..(2.5f * h).toInt() }
+        val enIyi = kumeler.values.maxByOrNull { makul(it) } ?: return ince
+        // Satır aralığı geniş yazılmış sayfada her satır ayrı küme olabilir: bloğun üstünde/altında, onunla yatayda
+        // örtüşen ve satıra benzeyen (en az 3 makul parça, eni boyundan belirgin büyük) kümeler de bloğa katılır.
+        // Spiral delikleri gibi dikey diziler ya da tek başına duran nesneler katılmaz.
+        val blokIndisleri = enIyi.toMutableList()
+        val kalan = kumeler.values.filter { it !== enIyi }.toMutableList()
+        var degisti = true
+        while (degisti) {
+            degisti = false
+            val b = blokIndisleri.map { sirali[it] }
+            val x0 = b.minOf { it.x0 }; val x1 = b.maxOf { it.x1 }; val y0 = b.minOf { it.y0 }; val y1 = b.maxOf { it.y1 }
+            val it2 = kalan.iterator()
+            while (it2.hasNext()) {
+                val k = it2.next()
+                if (makul(k) < 3) continue
+                val p = k.map { sirali[it] }
+                val kx0 = p.minOf { it.x0 }; val kx1 = p.maxOf { it.x1 }; val ky0 = p.minOf { it.y0 }; val ky1 = p.maxOf { it.y1 }
+                val kEn = kx1 - kx0 + 1; val kBoy = ky1 - ky0 + 1
+                if (kEn < 1.5f * kBoy) continue
+                val ortusme = min(x1, kx1) - max(x0, kx0) + 1
+                if (ortusme < 0.3f * min(kEn, x1 - x0 + 1)) continue
+                val bosluk = max(0, max(y0, ky0) - min(y1, ky1))
+                if (bosluk > 6f * h) continue
+                blokIndisleri.addAll(k); it2.remove(); degisti = true
+            }
+        }
+        val secili = blokIndisleri.map { sirali[it] }
+        // Bloğun dışında kalan ama ona çok yakın tek tük parçalar (uzak nokta, kesme işareti) da eklenir.
+        val bx0 = secili.minOf { it.x0 } - h; val bx1 = secili.maxOf { it.x1 } + h
+        val by0 = secili.minOf { it.y0 } - h; val by1 = secili.maxOf { it.y1 } + h
+        val kume = blokIndisleri.toSet()
+        val ekler = sirali.indices.filter { it !in kume }.map { sirali[it] }.filter {
+            it.x0 >= bx0 && it.x1 <= bx1 && it.y0 >= by0 && it.y1 <= by1 && it.boy <= 2.5f * h && it.en <= 3f * h
+        }
+        val minikEk = minikler.filter { it.x0 >= bx0 && it.x1 <= bx1 && it.y0 >= by0 && it.y1 <= by1 }
+        return secili + ekler + minikEk
+    }
+
+    private fun yalnizca(harita: EtiketHaritasi, parcalar: List<Bilesen>): BooleanArray {
+        val etiketler = HashSet<Int>(parcalar.map { it.etiket })
+        return BooleanArray(harita.etiket.size) { harita.etiket[it] in etiketler }
     }
 
     private fun ortanca(l: List<Float>): Float? = if (l.isEmpty()) null else l.sorted()[l.size / 2]

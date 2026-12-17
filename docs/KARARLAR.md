@@ -93,7 +93,7 @@ Her sürüm kendi dalında (`v0-temel`, …) ve taslak PR olarak gelir. Ekrem "b
 bir şey girmez. Her gönderimde CI testleri, ölçümü, APK'yı ve emülatör testini çalıştırır; geçerse
 Releases'a koyar.
 
-## K-13. Fotoğraf ayrıştırmadan önce denetlenir ve kâğıt kesilir (17 Aralık 2026)
+## K-13 — Fotoğraf ayrıştırmadan önce denetlenir ve kâğıt kesilir (17 Aralık 2026)
 
 İlk S25+ denemesinde fotoğraf önizlemesi tamamen siyah geldi ve uygulama buna rağmen harf aramaya devam etti.
 Bundan sonra:
@@ -103,3 +103,32 @@ Bundan sonra:
 - Karanlık (en açık bölgesi bile koyu) ya da tek renk fotoğraf reddedilir; ekranda nedeni ve ölçülen parlaklık yazar.
 - Kâğıt arka plandan ayrışıyorsa dört köşesi bulunur, perspektif düzeltilir, yalnızca kâğıt ayrıştırılır.
   Önizlemede artık bu düzeltilmiş kâğıt gösterilir.
+
+## K-14 — Görünmez damga bir ayardır, varsayılan açık (17 Aralık 2026)
+
+V0'da damga ve "yapay üretim" PNG kaydı kapatılamıyordu; bu Ekrem'e sorulmadan eklenmişti. Ekrem'in
+kararı: "Ayar olarak kalsın." Bundan sonra:
+
+- APK'da Yaz ekranında **Görünmez damga** anahtarı vardır; varsayılan açıktır, seçim telefonda hatırlanır.
+  Kapalıyken ne desen ne PNG kaydı eklenir ve ekranda "Damga kapalı" yazar.
+- Beceride (`beceri/`) aynı ayar `--damgasiz` bayrağıdır; verilmezse damga eklenir.
+- İmza engeli ve izin adımı ayar değildir; değişmez.
+
+## K-15 — Kareli kâğıt, kablo ve soluk kalem (17 Aralık 2026)
+
+İkinci S25+ denemesinde (kareli, spiral defter, üstünde kablo, kâğıt kadrajın kenarına değiyor) harfler
+yanlış karakterlere atandı. Nedenler ve çözümler:
+
+- Kâğıt kadrajın kenarına değiyorsa köşeler güvenilmez; perspektif düzeltmesi yapılmaz (yanlış köşeler
+  satırları büküyordu).
+- Ayrıştırmadan önce yazı bloğu bulunur: kalın dolu lekeler (kablo, spiral deliği, gölge) atılır, harf
+  boyundaki parçaların yakınlık kümeleri alınır; satır aralığı geniş sayfada satırlar ayrı kümeler olarak
+  bloğa katılır. Eğim yalnızca yazı bloğundan ölçülür.
+- Mürekkep Sauvola + histerezisle bulunur: güçlü bir çizgiye bağlı, kâğıttan belirgin koyu soluk pikseller de
+  alınır; kareli kâğıdın açık çizgileri bu eşiğin altında kalır. Geniş koyu alanlarda yalnızca güçlü pikseller kalır.
+- Üst üste iki büyük parça (":", ";") tek harf sayılır; satır başındaki tek nokta atılmaz; minik şapka ve
+  noktalar (ö, ü, i) blok içindeyse eklenir.
+- Mürekkep koyuluğu yalnızca yazı parçalarından ölçülür (kablo harfleri soluk gösteriyordu).
+
+Ekrem'in fotoğrafı depoya konmaz (`gercek-ornekler/` git dışıdır); sonuç DEGERLENDIRME.md'de sayı olarak yazılır.
+CI'da aynı durumun açık lisanslı benzeri ("kareli defter" testi) çalışır.

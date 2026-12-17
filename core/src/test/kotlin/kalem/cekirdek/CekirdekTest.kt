@@ -6,6 +6,7 @@ import javax.imageio.ImageIO
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -142,6 +143,19 @@ class CekirdekTest {
         val toplam = OrnekMetin.METIN.count { !it.isWhitespace() }
         assertTrue(s.glifler.size >= toplam * 0.9, "kesilen ${s.glifler.size}/$toplam")
         assertTrue(s.basariliSatir >= 9, "eşlenen satır ${s.basariliSatir}")
+    }
+
+    @Test
+    fun kareliDefterKabloVeSpiralDeliklerineRagmenAyrisir() {
+        // Ekrem'in S25+ denemesindeki durum: kareli kâğıt, kenarda spiral delikleri, sayfada kablo, soluk kalem.
+        val foto = Sahte.kareliDefterFotografi(Sahte.sayfa("Kalam", OrnekMetin.METIN, 4), 3)
+        val h = Fotograf.hazirla(foto.width, foto.height, Sahte.argb(foto))
+        assertNull(h.rapor.hata, h.rapor.ozet)
+        assertFalse(h.rapor.kagitKesildi, "kadrajı dolduran kâğıtta perspektif düzeltilmemeli")
+        val s = Ayristirici.ayristir(h.goruntu, OrnekMetin.METIN)
+        assertTrue(s.basariliSatir >= 9, "eşlenen satır ${s.basariliSatir}")
+        val oran = dogruAtanan("Kalam", s.glifler).toDouble() / s.glifler.size
+        assertTrue(oran >= 0.9, "doğru atanma: $oran")
     }
 
     @Test

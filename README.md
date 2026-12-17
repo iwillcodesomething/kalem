@@ -41,8 +41,9 @@ Kötüye kullanım riskine karşı ([docs/ETIK.md](docs/ETIK.md)):
 
 - Profil yalnızca kişinin kendi yazısından ya da açıkça izin vermiş birinin yazısından oluşturulur; uygulama bunu sorar.
 - **İmza üretilmez.** "imza", "paraf" içeren ve "Ad Soyad" biçimindeki kısa metinler reddedilir.
-- Her çıktıda **görünmez damga** ve PNG içinde "yapay üretim" kaydı vardır. Uygulamadaki **Damga denetle**
-  ekranı bir görselin Kalem çıktısı olup olmadığını söyler.
+- Çıktılarda varsayılan olarak **görünmez damga** ve PNG içinde "yapay üretim" kaydı vardır; Yaz ekranındaki
+  anahtarla (beceride `--damgasiz`) kapatılabilir. Uygulamadaki **Damga denetle** ekranı bir görselin Kalem
+  çıktısı olup olmadığını söyler.
 
 ## Ölçüm (özet)
 

@@ -5,7 +5,7 @@ package kalem.cekirdek
  *
  * - İmza üretilmez: "imza", "paraf" gibi sözcükler ve "Ad Soyad" biçimindeki kısa metinler reddedilir.
  * - Profil yalnızca kişinin kendi yazısından ya da açık izin vermiş birinin yazısından oluşturulur.
- * - Her çıktıda görünmez damga ve PNG içinde "yapay üretim" kaydı vardır (Damga, PngMetin).
+ * - Çıktılarda varsayılan olarak görünmez damga ve PNG içinde "yapay üretim" kaydı vardır (Damga, PngMetin); kullanıcı kapatabilir (K-14).
  */
 object Korumalar {
     const val EN_UZUN_METIN = 3000

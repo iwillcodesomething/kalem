@@ -1,0 +1,94 @@
+# Kararlar
+
+Her karar numarayla yazılır. Değişen karar silinmez; yeni numarayla "K-xx'in yerine" diye eklenir.
+
+## K-01 — V0 yolu: harf bankası (glif çıkarma), model yok
+
+**Seçenekler** (araştırma: [ARASTIRMA.md](ARASTIRMA.md)):
+
+1. **Harf bankası:** örnek sayfadan her harfi kesip saklamak, yazarken kişinin kendi harflerini doğal
+   oynamalarla dizmek.
+2. **Az örnekli üretim modelleri** (Handwriting Transformers, VATr, One-DM, DiffusionPen, WordStylist):
+   bir kelime görüntüsünden yazı stilini öğrenip yeni kelime üretir.
+3. **Çizgi (vuruş) tabanlı modeller** (Graves RNN, SDT, DiffInk): kalem hareketini üretir, akıcı bitişik yazı verir.
+
+**Seçilen: 1.** Gerekçe:
+
+- **Türkçe:** 2 ve 3'teki hazır modeller İngilizce IAM verisiyle eğitilmiş; ç, ğ, ı, İ, ö, ş, ü üretemezler.
+  Harf bankası kişinin yazdığı her karakteri doğrudan kullanır.
+- **Lisans:** modellerin kodu çoğunlukla MIT, ama ağırlıkları IAM verisinden eğitilmiş ve IAM yalnızca
+  ticari olmayan araştırmaya izin veriyor. Açık bir uygulamaya bu ağırlıkları koymak lisans riski taşır.
+- **Cihazda çalışma:** difüzyon modelleri telefonda bir sayfa için dakikalar ister; harf bankası
+  bir sayfayı bir saniyenin altında yazar.
+- **Benzerlik:** çıktıdaki her harf, kişinin gerçekten yazdığı bir harftir. Modeller kişinin harflerini
+  "yorumlar"; birkaç kelimelik örnekle benzerlik daha düşük kalır.
+- **Dış API yok** ilkesiyle tam uyumlu.
+
+Bedeli: bitişik yazı ve harf bağları yok (K-07, yol haritası V2–V3).
+
+## K-02 — Görüntü işleme kütüphanesiz, saf Kotlin
+
+OpenCV eklenmez. Gereken işlemler (ışık düzeltme, Sauvola, bileşen bulma, eğim düzeltme, döndürme)
+`core` modülünde saf Kotlin ile yazıldı. Gerekçe: APK küçük kalır, aynı kod telefonda ve JVM testinde
+birebir çalışır, yerel kütüphane mimari sorunu yok.
+
+## K-03 — Örnek sayfa düzeni
+
+10 satır: küçük harfler (3 kez), büyük harfler, rakamlar, noktalama, q/w/x. Küçük harflerin 3 kez
+yazılması, çıktıda aynı harfin hep aynı görünmesini önler. Izgara ya da basılı form yok; Ekrem'in
+yazıcıya ihtiyaç duymaması için düz kâğıt yeterli. Satır düzeni metinle eşlendiği için her satır
+kâğıtta da ayrı satır olmalı.
+
+## K-04 — Serbest metin modu
+
+Kullanıcı elindeki bir el yazısının fotoğrafını ve içinde yazanı girerse aynı hat çalışır
+(örnek sayfa, bu modun özel hâlidir). Bu, "yüklenen yazının el yazısına benzeyen çıktı" isteğini
+karşılar; şartı harflerin ayrık olmasıdır.
+
+## K-05 — Rıza adımı
+
+Profil kaydından önce kullanıcı yazının kendisine ait olduğunu ya da sahibinin açık izin verdiğini
+(kişinin adıyla) beyan eder ve imza/belge taklidi yapmayacağını onaylar. Onay profil dosyasında saklanır.
+Uygulama bunu doğrulayamaz; amaç farkındalık ve kayıt.
+
+## K-06 — İmza yasağı
+
+`Korumalar.metinUygunMu`: "imza", "paraf", "signature" içeren metinler ve 2–3 sözcüklük "Ad Soyad"
+biçimindeki metinler reddedilir. Çıktı her zaman kenar boşluklu bir kâğıt sayfasıdır; tek kelimelik
+saydam kesit üretilmez. Yanlış pozitif (ör. "İyi Bayramlar") bilerek kabul edildi.
+
+## K-07 — Bitişik yazı V0'da yok
+
+Bağlı harfleri bölmek için harf tanıma (HTR) ya da vuruş kestirimi gerekir. V0 ayrık harfle sınırlı;
+eşleşmeyen satır kullanıcıya gösterilir, sessizce yanlış harf kaydedilmez.
+
+## K-08 — Görünmez damga ve PNG kaydı
+
+Her çıktıya 64×64 piksellik, 2×2 hücreli ±4/255 genlikli tekrar eden desen eklenir; ayrıca PNG'ye
+`tEXt` "Kalem" kaydı yazılır. Desen kırpmaya ve JPEG'e dayanıklı, ölçek değişimine dayanıksız
+(ölçüm: DEGERLENDIRME.md). Desen anahtarı açık kaynakta görünür; amaç gizli takip değil, "bu yapay"
+demenin kolay yolu. Damganın sökülmesine karşı koruma iddia edilmez (ETIK.md).
+
+## K-09 — İmza anahtarı
+
+Geliştirme sürümleri repodaki herkese açık anahtarla imzalanır (`app/imza/`), böylece her yeni APK
+eskisinin üstüne kurulur. Kalıcı yayın anahtarı repoya girmez; CI'da `KALEM_KEYSTORE_*` gizli
+değişkenleriyle verilir. Diğer repolardaki (Ayna) düzenle aynı.
+
+## K-10 — Lisans: AGPL-3.0
+
+Kod AGPL-3.0. Gerekçe: Kalem'den türetilen sürümlerin (damgayı ya da kuralları kaldıran bir sürüm dahil)
+kaynağının açık kalması zorunlu olur. Yazı tipleri OFL 1.1 ile kendi lisans dosyalarıyla gelir.
+
+## K-11 — Ölçüm yöntemi
+
+Gerçek kişi verisi repoya girmez. 6 OFL el yazısı yazı tipi "yazar" sayılır; harfler rastgele eğim,
+ölçek ve kaymayla tek tek çizilir, fotoğraf bozulmaları eklenir. Çıktı yeniden ayrıştırılır ve aynı
+yazarın bağımsız ikinci sayfasıyla karşılaştırılır (yazar tanıma). Yazı tipleri gerçek el yazısından
+tutarlı olduğu için ölçümün iyimser olduğu her raporda yazılır.
+
+## K-12 — Dal ve yayın düzeni
+
+Her sürüm kendi dalında (`v0-temel`, …) ve taslak PR olarak gelir. Ekrem "birleştir" demeden `main`'e
+bir şey girmez. Her gönderimde CI testleri, ölçümü, APK'yı ve emülatör testini çalıştırır; geçerse
+Releases'a koyar.

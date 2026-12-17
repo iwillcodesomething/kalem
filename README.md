@@ -1,2 +1,81 @@
-# kalem
-Kendi el yazından yeni yazı üreten, internetsiz çalışan açık kaynak Android uygulaması
+# Kalem
+
+Kendi el yazının fotoğrafından, yeni metinleri senin el yazınla yazan açık kaynak Android uygulaması.
+İnternete çıkmaz, dış API ya da bulut kullanmaz; her şey telefonda olur.
+
+**APK (her zaman en yeni):** https://github.com/iwillcodesomething/kalem/releases/latest/download/kalem.apk
+
+| Örnek sayfa (girdi) | Kalem'in yazdığı yeni metin (çıktı) |
+|---|---|
+| ![örnek sayfa](docs/ornekler/ornek-sayfa-Kalam.jpg) | ![çıktı](docs/ornekler/cikti-cizgili-Kalam.jpg) |
+
+Görsellerdeki "el yazısı", gerçek bir kişinin değil, açık lisanslı Kalam yazı tipinin harf harf
+oynatılmış hâlidir (ölçüm yöntemi: [docs/DEGERLENDIRME.md](docs/DEGERLENDIRME.md)).
+
+## Nasıl kullanılır
+
+1. **Yeni el yazısı profili** → kimin yazısı olduğunu belirt (kendin ya da izin veren biri).
+2. Uygulamanın gösterdiği örnek sayfayı kâğıda yaz: her satır ayrı satırda, harfler birbirine değmeden.
+   Ya da elindeki ayrık harfli bir yazının fotoğrafını seç ve fotoğrafta yazanı aynen yaz.
+3. Fotoğrafını çek. Kalem her harfi keser, hangi harflerin eksik kaldığını gösterir.
+4. **Yaz** ekranında istediğin metni yaz; mavi/siyah mürekkep, düz/çizgili kâğıt, boyut ve doğallık seç.
+5. Çıktıyı galeriye kaydet ya da paylaş.
+
+Kâğıda yazmadan denemek için ana ekranda **Örnekle dene** var: uygulama örnek sayfayı Kalam yazı tipiyle
+kendisi yazar ve aynı hattan geçirir.
+
+## Nasıl çalışır (V0)
+
+Yapay zekâ modeli yok; cihazda çalışan klasik görüntü işleme var (ayrıntı: [docs/KARARLAR.md](docs/KARARLAR.md)).
+
+1. Kâğıdın ışık farkı düzeltilir, mürekkep Sauvola eşiklemesiyle ayrılır, satır eğimi düzeltilir.
+2. Değen pikseller parça olur; i, ö, ğ, ş gibi harflerin nokta ve işaretleri ana gövdeye eklenir.
+3. Parçalar satırlara, satırlar metne eşlenir; sayı tutmazsa yakın parçalar birleştirilir ya da geniş parça bölünür.
+4. Her harf, kenar yumuşaklığı korunarak kesilir ve taban çizgisine göre konumu saklanır.
+5. Yazarken her harf için senin yazılışlarından biri seçilir (aynısı art arda gelmez), boyut, eğim,
+   taban çizgisi ve mürekkep baskısında küçük doğal oynamalar eklenir.
+
+## Kurallar
+
+Kötüye kullanım riskine karşı ([docs/ETIK.md](docs/ETIK.md)):
+
+- Profil yalnızca kişinin kendi yazısından ya da açıkça izin vermiş birinin yazısından oluşturulur; uygulama bunu sorar.
+- **İmza üretilmez.** "imza", "paraf" içeren ve "Ad Soyad" biçimindeki kısa metinler reddedilir.
+- Her çıktıda **görünmez damga** ve PNG içinde "yapay üretim" kaydı vardır. Uygulamadaki **Damga denetle**
+  ekranı bir görselin Kalem çıktısı olup olmadığını söyler.
+
+## Ölçüm (özet)
+
+6 açık lisanslı el yazısı yazı tipi "yazar" sayıldı, tüm hat uçtan uca çalıştırıldı
+([docs/DEGERLENDIRME.md](docs/DEGERLENDIRME.md)):
+
+- Örnek sayfadan harf çıkarma: hafif fotoğraf bozulmasında satırların %98'i eşlendi, harflerin %99'u doğru karaktere atandı.
+- Üretilen yazı, yazar tanıma testinde **6 yazarın 6'sında** doğru yazara atandı (ortalama benzerlik 0,96; en yakın başka yazar 0,71).
+- Damga ham PNG'de, JPEG (kalite 60–85) ve kırpmada bulundu; yarı boyuta küçültmede kayboldu.
+
+Gerçek el yazısında harfler her seferinde daha farklıdır; bu ölçüm iyimserdir. Gerçek kâğıt ve telefon
+kamerasıyla sonuç henüz ölçülmedi ([docs/S25-DENEME.md](docs/S25-DENEME.md)).
+
+## Sınırlar (V0)
+
+- Bitişik (harfleri birbirine bağlı) el yazısı desteklenmiyor; harflerin ayrık yazılması gerekiyor.
+- Harf çiftleri arasındaki bağlar ve kişiye özgü harf aralığı öğrenilmiyor.
+- Profilde olmayan karakterler benzeriyle (Ğ yerine G gibi) yazılır ya da boş bırakılır; uygulama bunu söyler.
+
+Sonraki adımlar: [docs/YOL-HARITASI.md](docs/YOL-HARITASI.md).
+
+## Derleme
+
+```bash
+./gradlew :core:test            # telefonsuz testler
+./gradlew :core:degerlendir     # benzerlik ölçümü, çıktı: core/build/degerlendirme/
+./gradlew :app:assembleRelease  # APK
+```
+
+Android SDK'sı olmayan makinede yalnızca çekirdek: `KALEM_SADECE_CEKIRDEK=1 gradle :core:test`.
+APK'yı GitHub Actions derler, emülatörde sınar ve Releases'a koyar (`.github/workflows/derle.yml`).
+
+## Lisans
+
+Kod: GNU AGPL-3.0 ([LICENSE](LICENSE)). Yazı tipleri (Kalam, Caveat, Patrick Hand, Indie Flower,
+Architects Daughter, Shadows Into Light): SIL Open Font License 1.1, lisans metinleri yanlarında.

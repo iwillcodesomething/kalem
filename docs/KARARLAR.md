@@ -129,6 +129,9 @@ yanlış karakterlere atandı. Nedenler ve çözümler:
 - Üst üste iki büyük parça (":", ";") tek harf sayılır; satır başındaki tek nokta atılmaz; minik şapka ve
   noktalar (ö, ü, i) blok içindeyse eklenir.
 - Mürekkep koyuluğu yalnızca yazı parçalarından ölçülür (kablo harfleri soluk gösteriyordu).
+- Tabana oturan harfler (ve ".", ":") kendi alt ucunu taban sayar; diğerleri (g, y, virgül, parantez…) satıra
+  uydurulan eğik taban çizgisini kullanır. Önceden satırın tek ortanca tabanı kullanılıyordu; elle yazılmış satır
+  kaydığında bazı harfler çıktıda havada duruyordu, noktalama satırında virgül ve iki nokta yukarıda kalıyordu.
 
 Ekrem'in fotoğrafı depoya konmaz (`gercek-ornekler/` git dışıdır); sonuç DEGERLENDIRME.md'de sayı olarak yazılır.
 CI'da aynı durumun açık lisanslı benzeri ("kareli defter" testi) çalışır.

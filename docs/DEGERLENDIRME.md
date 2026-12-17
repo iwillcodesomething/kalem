@@ -36,7 +36,7 @@ kalem çizgileri artık kopmuyor ve kareli defter durumu %99,5'e çıktı.
 renkle yerleştirilip JPEG yapılır; Kalem önce kâğıdı bulur, perspektifi düzeltir, sonra harfleri keser.
 Emülatörde aynı yol gerçek Android çözücüsüyle de sınanır (EXIF yönü, HDR fotoğraf, siyah kare).
 
-Yazar tanıma: **6 / 6**. Ortalama benzerlik: kendi yazarıyla 0,970, en yakın başka yazarla 0,721.
+Yazar tanıma: **6 / 6**. Ortalama benzerlik: kendi yazarıyla 0,969, en yakın başka yazarla 0,721.
 
 Görünmez damga (eşik 7): ham 31,8; JPEG 85 → 28,1; JPEG 60 → 25,5; kırpılmış 32,0 (hepsi bulundu).
 Yarı boyuta küçültülmüş 3,0 (bulunamadı). Damgasız görseller 3,0–3,4 (yanlış alarm yok).

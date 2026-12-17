@@ -78,6 +78,15 @@ fun main(args: Array<String>) {
     }
     g.dispose()
     ImageIO.write(sheet, "png", File(dizin, "harfler.png"))
+    // Aynı cümlenin bu profille yazılmış hali (önce/sonra karşılaştırması için).
+    run {
+        val banka = HarfBankasi("tani", Onay(OnayTuru.KENDI_YAZIM, "", 0L))
+        banka.ekle(s.glifler)
+        val y = Yazici.yaz(banka, "Merhaba! Bu satırları Kalem, örnek sayfadaki harflerimden yeniden yazdı.\nTürkçe harfler de var: ğ, ü, ş, ı, ö, ç.", YaziAyari(sayfaEni = 1600, xYukseklik = 32f, tohum = 7L, damga = false))
+        val bi = BufferedImage(y.goruntu.en, y.goruntu.boy, BufferedImage.TYPE_INT_RGB)
+        bi.setRGB(0, 0, y.goruntu.en, y.goruntu.boy, y.goruntu.piksel, 0, y.goruntu.en)
+        ImageIO.write(bi, "png", File(dizin, "cikti.png"))
+    }
 }
 
 private fun yaz(gr: GriGoruntu, f: File) {

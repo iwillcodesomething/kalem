@@ -40,7 +40,7 @@ object Ayristirici {
     const val ISLEME_UZUN_KENAR = 2000
 
     private val TABAN_HARFLERI: Set<Char> =
-        ("abcdefhiklmnorstuvwxzıöü" + "ABCDEFGHIJKLMNOPRSTUVYZQWXÖÜĞİ" + "0123456789").toSet()
+        ("abcdefhiklmnorstuvwxzıöü" + "ABCDEFGHIJKLMNOPRSTUVYZQWXÖÜĞİ" + "0123456789" + ".:").toSet()
     private val X_HARFLERI: Set<Char> = "acemnorsuvwxz".toSet()
     private val YUKSEK: Set<Char> = (OrnekMetin.BUYUK + OrnekMetin.RAKAM + "QWX").toSet()
 
@@ -226,14 +226,21 @@ object Ayristirici {
                 continue
             }
             // Satır taban çizgisi ve x yüksekliği.
-            val tabanlar = satir.indices.filter { beklenen[it] in TABAN_HARFLERI }.map { satir[it].y1.toFloat() }
-            val taban = ortanca(tabanlar) ?: ortanca(satir.map { it.y1.toFloat() })!!
+            // Taban çizgisi satır boyunca hafif eğik olabilir (elle yazılan satır kayar): tabana oturan harflerin
+            // alt uçlarına doğru uydurulur, aykırılar atılıp yeniden uydurulur.
+            val tabanNoktalari = satir.indices.filter { beklenen[it] in TABAN_HARFLERI }.map { satir[it].mx to satir[it].y1.toFloat() }
+            val tabanDogrusu = tabanDogrusu(tabanNoktalari, h)
+            val yedekTaban = ortanca(tabanNoktalari.map { it.second }) ?: ortanca(satir.map { it.y1.toFloat() })!!
+            fun taban(x: Float): Float = tabanDogrusu?.let { (a, b) -> a + b * x } ?: yedekTaban
             val xler = satir.indices.filter { beklenen[it] in X_HARFLERI }.map { satir[it].boy.toFloat() }
             val yuksekler = satir.indices.filter { beklenen[it] in YUKSEK }.map { satir[it].boy.toFloat() }
             val xy = ortanca(xler) ?: ortanca(yuksekler)?.times(0.62f) ?: (h * 0.6f)
             var kesilen = 0
             for ((k, g) in satir.withIndex()) {
-                val glif = kes(g, beklenen[k], n, harita, taban, xy, koyuluk)
+                // Tabana oturan harf kendi alt ucunu taban sayar: elle yazılan satırın iniş çıkışı harfe yapışıp
+                // her kullanımda tekrarlanmasın (doğal oynamayı yazıcı ayrıca ekler). Diğerleri satır çizgisini kullanır.
+                val tb = if (beklenen[k] in TABAN_HARFLERI) g.y1.toFloat() else taban(g.mx)
+                val glif = kes(g, beklenen[k], n, harita, tb, xy, koyuluk)
                 if (glif != null) {
                     glifler.add(glif); kesilen++
                 }
@@ -349,6 +356,22 @@ object Ayristirici {
     private fun yalnizca(harita: EtiketHaritasi, parcalar: List<Bilesen>): BooleanArray {
         val etiketler = HashSet<Int>(parcalar.map { it.etiket })
         return BooleanArray(harita.etiket.size) { harita.etiket[it] in etiketler }
+    }
+
+    /** y = a + b·x doğrusu; en az 3 nokta, eğim sınırlı. Aykırı noktalar (0.25h'den uzak) bir kez atılır. */
+    internal fun tabanDogrusu(noktalar: List<Pair<Float, Float>>, h: Float): Pair<Float, Float>? {
+        fun uydur(p: List<Pair<Float, Float>>): Pair<Float, Float>? {
+            if (p.size < 3) return null
+            val mx = p.map { it.first }.average().toFloat(); val my = p.map { it.second }.average().toFloat()
+            var sxx = 0f; var sxy = 0f
+            for ((x, y) in p) { sxx += (x - mx) * (x - mx); sxy += (x - mx) * (y - my) }
+            if (sxx < 1f) return null
+            val b = (sxy / sxx).coerceIn(-0.08f, 0.08f)
+            return (my - b * mx) to b
+        }
+        val ilk = uydur(noktalar) ?: return null
+        val temiz = noktalar.filter { (x, y) -> abs(y - (ilk.first + ilk.second * x)) <= 0.25f * h }
+        return uydur(temiz) ?: ilk
     }
 
     private fun ortanca(l: List<Float>): Float? = if (l.isEmpty()) null else l.sorted()[l.size / 2]

@@ -11,4 +11,15 @@ Her sürüm kendi dalında geliştirilir, taslak PR açılır; ana dala Ekrem'in
 | **V4** | Telefonda eğitilen küçük model: kişinin kendi harflerinden yeni varyant üretimi (örnekte olmayan biçimler) | Model < 20 MB, satır < 1 sn |
 | **V5** | Kalem sürüşlü çıktı (S Pen ile çizim animasyonu, SVG/PDF dışa aktarım) | |
 
-Her sürümde değişmeyenler: internet yok, dış API yok, imza yok, damga zorunlu.
+## Yapay zekâ becerisi ve PDF (yan iz)
+
+Ekrem'in isteği: Kalem yalnızca APK değil, GitHub'dan alınıp yapay zekâ ajanlarında kullanılabilen bir beceri
+de olacak; PDF üstünde çalışacak. Beceri `beceri/kalem-el-yazisi/` klasöründedir (K-16).
+
+| Adım | Hedef | Durum |
+|---|---|---|
+| **B1** | SKILL.md + saf Python çekirdek (Kotlin'le aynı algoritma, aynı `.klm`), PNG ve yeni PDF (çok sayfa), var olan PDF'te form alanına ve konuma yazma, imza alanı reddi, damga ayarı | Bu dalda |
+| **B2** | PDF'te çizgili/kareli satırları bulup yazıyı satıra kendiliğinden oturtma; tablo hücreleri | Sırada |
+| **B3** | V2 iyileştirmeleri (aralık, eğim, boyut) beceriye de geçer; iki taraf aynı ölçüm tablosuyla sınanır | V2 ile |
+
+Her sürümde değişmeyenler: internet yok, dış API yok, imza yok, damga varsayılan açık (ayardan kapanır, K-14).

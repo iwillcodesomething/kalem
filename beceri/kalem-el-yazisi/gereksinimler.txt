@@ -1,0 +1,5 @@
+# Kalem becerisi — yalnızca yerel kütüphaneler (internet/dış API yok)
+numpy>=1.26
+Pillow>=10.0
+pypdf>=4.0
+reportlab>=4.0

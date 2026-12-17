@@ -135,3 +135,24 @@ yanlış karakterlere atandı. Nedenler ve çözümler:
 
 Ekrem'in fotoğrafı depoya konmaz (`gercek-ornekler/` git dışıdır); sonuç DEGERLENDIRME.md'de sayı olarak yazılır.
 CI'da aynı durumun açık lisanslı benzeri ("kareli defter" testi) çalışır.
+
+## K-16 — Yapay zekâ becerisi: saf Python aktarım, PDF pypdf + reportlab ile (17 Aralık 2026)
+
+- Beceri `beceri/kalem-el-yazisi/` klasöründedir: `SKILL.md` (ajan için talimat) ve `betikler/` (Python).
+- Python kodu `core/` çekirdeğinin aynı algoritmalarla aktarımıdır (fotoğraf denetimi, kâğıt düzeltme,
+  mürekkep ayırma, satır eşleme, harf bankası, yazıcı, damga, korumalar). Gerekçe: ajanların çoğu Python
+  çalıştırır, JVM gerektirmek kurulumu zorlaştırırdı. `.klm` profil biçimi iki tarafta bayt bayt aynıdır;
+  damga iki yönde de bulunur. İki taraftan biri değişince öteki de değişir.
+- Yalnızca yerel kütüphaneler: numpy, Pillow, pypdf, reportlab. İnternet, model indirme, dış API yok.
+- Yeni PDF: metin A4 sayfa genişliğinde yazılır, boş satır aralarından sayfalara bölünür, her sayfa PNG
+  olarak gömülür (damga sayfa görüntüsünde kalır).
+- Var olan PDF: yazı ayrı bir katman olarak sayfaya eklenir. Doldurulan form alanının kutusu ve alan kaydı
+  kaldırılır, çünkü kutunun görünümü yazının üstünü örtüyordu; alan artık doldurulabilir değildir.
+- İmza alanları (`/Sig` türü ya da adında imza, signature, sign, paraf, unterschrift, firma geçenler)
+  reddedilir. Metin korumaları (imza sözcüğü, yalnız ad-soyad, 3000 karakter sınırı) uygulamayla aynıdır.
+  Büyük harfle yazılan "IMZA", "SIGNATURE" da reddedilir (Türkçe küçük harfe çevirmede I→ı açığı kapatıldı).
+- Damga: PNG ve yeni PDF sayfalarında görünmez desen ve üretim kaydı; var olan PDF'te üretim kaydı
+  (`/KalemUretimi`). `--damgasiz` yalnızca kullanıcı açıkça isterse (K-14).
+- CI, Python testlerini (sentetik OFL sayfaları; gerçek kişi verisi yok) çalıştırır ve `kalem-beceri.zip`
+  paketini (testler hariç) APK'yla aynı Release'e koyar.
+

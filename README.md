@@ -24,6 +24,16 @@ oynatılmış hâlidir (ölçüm yöntemi: [docs/DEGERLENDIRME.md](docs/DEGERLEN
 Kâğıda yazmadan denemek için ana ekranda **Örnekle dene** var: uygulama örnek sayfayı Kalam yazı tipiyle
 kendisi yazar ve aynı hattan geçirir.
 
+## Yapay zekâ becerisi (PDF dahil)
+
+`beceri/kalem-el-yazisi/` klasörü, Claude gibi beceri destekleyen yapay zekâ ajanlarının kullanabileceği bir
+beceridir. Aynı yerel algoritmayla örnek sayfa fotoğrafından profil (`.klm`, uygulamayla ortak) çıkarır,
+metni el yazısıyla PNG'ye ya da yeni bir PDF'e yazar, var olan bir PDF'te form alanlarını ve verilen konumları
+doldurur. İmza alanına yazmaz. İnternet ya da dış API kullanmaz.
+
+**Beceri paketi:** https://github.com/iwillcodesomething/kalem/releases/latest/download/kalem-beceri.zip
+(kurulum ve komutlar: [beceri/README.md](beceri/README.md), [SKILL.md](beceri/kalem-el-yazisi/SKILL.md)).
+
 ## Nasıl çalışır (V0)
 
 Yapay zekâ modeli yok; cihazda çalışan klasik görüntü işleme var (ayrıntı: [docs/KARARLAR.md](docs/KARARLAR.md)).

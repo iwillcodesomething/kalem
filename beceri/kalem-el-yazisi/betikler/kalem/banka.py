@@ -1,0 +1,215 @@
+"""Harf bankası (el yazısı profili) ve .klm dosya biçimi (Kotlin: HarfBankasi.kt).
+
+.klm biçimi Java DataOutputStream ile birebir aynıdır (büyük uçlu):
+  int SIHIR "KLM1", int SURUM=1, UTF ad, UTF onay türü, UTF kişi, long zaman, int sayfa sayısı, int glif sayısı,
+  her glif için: char karakter, short en, short boy, float tabanY, float xYukseklik, short sayfa, en*boy bayt alfa.
+UTF = 2 bayt uzunluk + değiştirilmiş UTF-8 (Java writeUTF). Python'da yazılan profil Android'de açılır, tersi de.
+"""
+from __future__ import annotations
+
+import io
+import os
+import struct
+from dataclasses import dataclass
+
+import numpy as np
+
+from .ornek_metin import TUM_KARAKTERLER
+
+SIHIR = 0x4B4C4D31  # "KLM1"
+SURUM = 1
+ONAY_TURLERI = ("KENDI_YAZIM", "IZINLI_BASKASI", "ORNEK_YAZI_TIPI")
+
+
+class Glif:
+    """Örnek sayfadan kesilmiş tek bir harf görüntüsü.
+
+    alfa: (boy, en) uint8, 0..255 mürekkep yoğunluğu (0 = boş kâğıt). taban_y: harfin oturduğu satır
+    çizgisinin glif içindeki dikey konumu. x_yukseklik: harfin alındığı satırdaki küçük harf yüksekliği.
+    """
+
+    __slots__ = ("karakter", "en", "boy", "alfa", "taban_y", "x_yukseklik", "sayfa", "_aralik")
+
+    def __init__(self, karakter: str, en: int, boy: int, alfa, taban_y: float, x_yukseklik: float, sayfa: int = 0):
+        if len(karakter) != 1:
+            raise ValueError("Glif tek karakter olmalı")
+        a = np.asarray(alfa, np.uint8)
+        if a.size != en * boy:
+            raise ValueError("alfa boyutu en*boy olmalı")
+        self.karakter = karakter
+        self.en = int(en)
+        self.boy = int(boy)
+        self.alfa = a.reshape(boy, en)
+        self.taban_y = float(np.float32(taban_y))
+        self.x_yukseklik = float(np.float32(x_yukseklik))
+        self.sayfa = int(sayfa)
+        self._aralik = None
+
+    @property
+    def murekkep_araligi(self) -> tuple[int, int]:
+        """Mürekkebin kapladığı yatay aralık, iki uç dahil (boş kenarlar hariç)."""
+        if self._aralik is None:
+            sutun = (self.alfa > 20).any(axis=0)
+            idx = np.flatnonzero(sutun)
+            self._aralik = (0, self.en - 1) if idx.size == 0 else (int(idx[0]), int(idx[-1]))
+        return self._aralik
+
+
+@dataclass(frozen=True)
+class Onay:
+    """Profili oluşturan kişinin beyanı. Onay alınmadan profil kaydedilmez."""
+    tur: str
+    kisi: str
+    zaman: int
+
+    def __post_init__(self):
+        if self.tur not in ONAY_TURLERI:
+            raise ValueError(f"Geçersiz onay türü: {self.tur}")
+
+
+class HarfBankasi:
+    """Bir kişinin el yazısı profili: her karakter için birkaç farklı yazılış."""
+
+    def __init__(self, ad: str, onay: Onay):
+        self.ad = ad
+        self.onay = onay
+        self.glifler: dict[str, list[Glif]] = {}
+        self.sayfa_sayisi = 0
+
+    def ekle(self, g):
+        """Tek glif ekler; liste verilirse yeni bir sayfa olarak ekler (sayfa numarası atanır)."""
+        if isinstance(g, Glif):
+            self.glifler.setdefault(g.karakter, []).append(g)
+            return
+        sayfa = self.sayfa_sayisi
+        for x in g:
+            self.ekle(Glif(x.karakter, x.en, x.boy, x.alfa, x.taban_y, x.x_yukseklik, sayfa))
+        self.sayfa_sayisi += 1
+
+    @property
+    def karakter_sayisi(self) -> int:
+        return len(self.glifler)
+
+    @property
+    def glif_sayisi(self) -> int:
+        return sum(len(v) for v in self.glifler.values())
+
+    def eksikler(self, beklenen: str = TUM_KARAKTERLER) -> list[str]:
+        sonuc = []
+        for c in beklenen:
+            if not c.isspace() and c not in self.glifler and c not in sonuc:
+                sonuc.append(c)
+        return sonuc
+
+    def yaz(self, hedef):
+        """Profili .klm olarak yazar (dosya yolu ya da ikili dosya nesnesi)."""
+        if isinstance(hedef, (str, os.PathLike)):
+            with open(hedef, "wb") as f:
+                self.yaz(f)
+            return
+        o = io.BytesIO()
+        o.write(struct.pack(">ii", SIHIR, SURUM))
+        _utf_yaz(o, self.ad)
+        _utf_yaz(o, self.onay.tur)
+        _utf_yaz(o, self.onay.kisi)
+        o.write(struct.pack(">q", int(self.onay.zaman)))
+        o.write(struct.pack(">i", self.sayfa_sayisi))
+        # Kotlin sortedMapOf: karakterler UTF-16 kod birimine göre sıralı.
+        hepsi = [g for c in sorted(self.glifler) for g in self.glifler[c]]
+        o.write(struct.pack(">i", len(hepsi)))
+        for g in hepsi:
+            kod = ord(g.karakter)
+            if kod > 0xFFFF:
+                raise ValueError(f"Desteklenmeyen karakter: {g.karakter!r}")
+            o.write(struct.pack(">HHHffH", kod, g.en & 0xFFFF, g.boy & 0xFFFF, g.taban_y, g.x_yukseklik, g.sayfa & 0xFFFF))
+            o.write(np.ascontiguousarray(g.alfa, np.uint8).tobytes())
+        hedef.write(o.getvalue())
+
+
+def oku(kaynak) -> HarfBankasi:
+    """.klm profilini okur (dosya yolu, bytes ya da ikili dosya nesnesi)."""
+    if isinstance(kaynak, (str, os.PathLike)):
+        with open(kaynak, "rb") as f:
+            return oku(f)
+    if isinstance(kaynak, (bytes, bytearray, memoryview)):
+        kaynak = io.BytesIO(bytes(kaynak))
+    i = _Okuyucu(kaynak)
+    if i.int() != SIHIR:
+        raise ValueError("Bu bir Kalem profil dosyası değil")
+    surum = i.int()
+    if surum != SURUM:
+        raise ValueError(f"Desteklenmeyen profil sürümü: {surum}")
+    ad = i.utf()
+    onay = Onay(i.utf(), i.utf(), i.long())
+    b = HarfBankasi(ad, onay)
+    b.sayfa_sayisi = i.int()
+    n = i.int()
+    for _ in range(n):
+        c, en, boy, taban, xy, sayfa = struct.unpack(">Hhhffh", i.oku(16))
+        if en < 0 or boy < 0:
+            raise ValueError("Bozuk profil dosyası")
+        alfa = np.frombuffer(i.oku(en * boy), np.uint8).reshape(boy, en).copy()
+        b.ekle(Glif(chr(c), en, boy, alfa, taban, xy, sayfa))
+    return b
+
+
+class _Okuyucu:
+    def __init__(self, f):
+        self.f = f
+
+    def oku(self, n: int) -> bytes:
+        d = self.f.read(n)
+        if len(d) != n:
+            raise EOFError("Profil dosyası eksik")
+        return d
+
+    def int(self) -> int:
+        return struct.unpack(">i", self.oku(4))[0]
+
+    def long(self) -> int:
+        return struct.unpack(">q", self.oku(8))[0]
+
+    def utf(self) -> str:
+        n = struct.unpack(">H", self.oku(2))[0]
+        return _mutf8_coz(self.oku(n))
+
+
+def _utf_yaz(o, s: str):
+    """Java DataOutputStream.writeUTF: değiştirilmiş UTF-8 (U+0000 iki bayt, BMP dışı vekil çiftler)."""
+    b = bytearray()
+    u16 = s.encode("utf-16-be")
+    for k in range(0, len(u16), 2):
+        c = (u16[k] << 8) | u16[k + 1]
+        if 0x0001 <= c <= 0x007F:
+            b.append(c)
+        elif c <= 0x07FF:
+            b += bytes([0xC0 | (c >> 6), 0x80 | (c & 0x3F)])
+        else:
+            b += bytes([0xE0 | (c >> 12), 0x80 | ((c >> 6) & 0x3F), 0x80 | (c & 0x3F)])
+    if len(b) > 65535:
+        raise ValueError("Metin çok uzun (UTF > 65535 bayt)")
+    o.write(struct.pack(">H", len(b)))
+    o.write(bytes(b))
+
+
+def _mutf8_coz(b: bytes) -> str:
+    birimler = []
+    i = 0
+    while i < len(b):
+        c = b[i]
+        if c < 0x80:
+            birimler.append(c)
+            i += 1
+        elif c & 0xE0 == 0xC0:
+            if i + 1 >= len(b) or b[i + 1] & 0xC0 != 0x80:
+                raise ValueError("Bozuk UTF verisi")
+            birimler.append(((c & 0x1F) << 6) | (b[i + 1] & 0x3F))
+            i += 2
+        elif c & 0xF0 == 0xE0:
+            if i + 2 >= len(b) or b[i + 1] & 0xC0 != 0x80 or b[i + 2] & 0xC0 != 0x80:
+                raise ValueError("Bozuk UTF verisi")
+            birimler.append(((c & 0x0F) << 12) | ((b[i + 1] & 0x3F) << 6) | (b[i + 2] & 0x3F))
+            i += 3
+        else:
+            raise ValueError("Bozuk UTF verisi")
+    return b"".join(struct.pack(">H", u) for u in birimler).decode("utf-16-be", errors="surrogatepass")

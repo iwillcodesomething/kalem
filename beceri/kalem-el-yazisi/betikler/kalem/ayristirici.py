@@ -1,0 +1,534 @@
+"""Bir el yazısı fotoğrafını ve o fotoğrafta yazanın düz metnini alır; her harfi keser (Kotlin: Ayristirici.kt).
+
+Yöntem (makine öğrenmesi yok, tamamen yerel):
+1. Kâğıt aydınlığı düzeltilir, Sauvola ile mürekkep ayrılır, satır eğimi düzeltilir.
+2. Birbirine değen pikseller parça olur; i, ö, ğ, ş gibi harflerin nokta ve işaretleri yakındaki ana gövdeye eklenir.
+3. Parçalar satırlara ayrılır, satırlar soldan sağa sıralanır.
+4. Bulunan satırlar metnin satırlarıyla eşlenir; sayılar tutmazsa en yakın parçalar birleştirilir ya da
+   en geniş parça ince yerinden bölünür.
+5. Her harf, mürekkep yoğunluğuyla (kenar yumuşaklığı korunarak) kesilir.
+
+Sınır: harflerin birbirine değmemesi gerekir. Bitişik (bağlı) el yazısı desteklenmez.
+"""
+from __future__ import annotations
+
+import os
+import re
+
+import numpy as np
+
+from . import bilesen as bl
+from .banka import Glif
+from .bilesen import BirlesimBul, Bilesen, EtiketHaritasi
+from .goruntu import (F32, GriGoruntu, arka_plani_duzelt, dondur, egim_bul, kalem_kalinligi, kucult, murekkep,
+                      toplam_tablosu, yuvarla)
+from .korumalar import _kt_bosluk_mu
+from .ornek_metin import BUYUK, RAKAM
+
+ISLEME_UZUN_KENAR = 2000
+_EN_KUCUK = -(2 ** 31)
+_EN_BUYUK = 2 ** 31 - 1
+
+TABAN_HARFLERI = set("abcdefhiklmnorstuvwxzıöü" + "ABCDEFGHIJKLMNOPRSTUVYZQWXÖÜĞİ" + "0123456789" + ".:")
+X_HARFLERI = set("acemnorsuvwxz")
+YUKSEK = set(BUYUK + RAKAM + "QWX")
+
+
+class SatirRaporu:
+    def __init__(self, sira: int, beklenen: str, bulunan: int, basarili: bool, not_: str):
+        self.sira = sira
+        self.beklenen = beklenen
+        self.bulunan = bulunan
+        self.basarili = basarili
+        self.not_ = not_
+
+    def __repr__(self):
+        return f"SatirRaporu({self.sira}, {self.beklenen!r}, bulunan={self.bulunan}, basarili={self.basarili}, {self.not_!r})"
+
+
+class AyristirmaSonucu:
+    def __init__(self, glifler: list[Glif], satirlar: list[SatirRaporu], egim_derece: float, uyarilar: list[str]):
+        self.glifler = glifler
+        self.satirlar = satirlar
+        self.egim_derece = egim_derece
+        self.uyarilar = uyarilar
+
+    @property
+    def basarili_satir(self) -> int:
+        return sum(1 for s in self.satirlar if s.basarili)
+
+
+class _Grup:
+    def __init__(self, parcalar: list[Bilesen], kes_x0: int = _EN_KUCUK, kes_x1: int = _EN_BUYUK):
+        self.parcalar = parcalar
+        self.kes_x0 = kes_x0
+        self.kes_x1 = kes_x1
+        self.x0 = self.y0 = self.x1 = self.y1 = self.alan = 0
+        self.buyuk = False
+
+    en = property(lambda s: s.x1 - s.x0 + 1)
+    boy = property(lambda s: s.y1 - s.y0 + 1)
+    mx = property(lambda s: (s.x0 + s.x1) / 2)
+    my = property(lambda s: (s.y0 + s.y1) / 2)
+
+    def guncelle(self):
+        self.x0 = min(max(p.x0, self.kes_x0) for p in self.parcalar)
+        self.x1 = max(min(p.x1, self.kes_x1) for p in self.parcalar)
+        self.y0 = min(p.y0 for p in self.parcalar)
+        self.y1 = max(p.y1 for p in self.parcalar)
+        self.alan = sum(p.alan for p in self.parcalar)
+
+
+def _satirlar(metin: str) -> list[str]:
+    """Kotlin String.lines(): \\r\\n, \\n ve \\r ile böler."""
+    return re.split(r"\r\n|\n|\r", metin)
+
+
+def _ortanca(liste):
+    return None if not liste else sorted(liste)[len(liste) // 2]
+
+
+def ayristir(giris: GriGoruntu, metin: str) -> AyristirmaSonucu:
+    uyarilar: list[str] = []
+    beklenenler = ["".join(c for c in s if not _kt_bosluk_mu(c)) for s in _satirlar(metin)]
+    beklenenler = [s for s in beklenenler if s]
+    if not beklenenler:
+        return AyristirmaSonucu([], [], 0.0, ["Fotoğrafta ne yazdığını yazmalısın."])
+
+    kucuk, _ = kucult(giris, ISLEME_UZUN_KENAR)
+    n = arka_plani_duzelt(kucuk)
+    r = max(12, max(n.en, n.boy) // 80)
+    m = murekkep(n, r)
+    # Eğim yalnızca yazı bloğundan ölçülür; kâğıt dışı nesneler (kablo, masa, spiral delikleri) karıştırmasın.
+    ilk_harita = bl.bul(m)
+    ilk_yazi = metin_parcalari(ilk_harita, m, kalem_kalinligi(m))
+    egim = egim_bul(_yalnizca(ilk_harita, ilk_yazi))
+    if abs(egim) >= 0.25:
+        n = dondur(n, egim, 1.0)
+        m = murekkep(n, r)
+    kalinlik = kalem_kalinligi(m)
+    harita = bl.bul(m)
+    parcalar = metin_parcalari(harita, m, kalinlik)
+    en_az_alan = max(6.0, 0.6 * kalinlik * kalinlik)
+    if len(parcalar) < 3:
+        return AyristirmaSonucu([], [], egim, ["Fotoğrafta yazı bulunamadı. Işığı ve odağı kontrol et."])
+    alanlar = sorted(p.alan for p in parcalar)
+    ort_alan = float(alanlar[len(alanlar) // 2])
+    buyuk_mu = [p.alan >= 0.3 * ort_alan for p in parcalar]
+    boylar = sorted(p.boy for p, b in zip(parcalar, buyuk_mu) if b)
+    h = max(4.0, float(boylar[len(boylar) // 2]))
+
+    N = len(parcalar)
+    X0 = np.array([p.x0 for p in parcalar])
+    X1 = np.array([p.x1 for p in parcalar])
+    Y0 = np.array([p.y0 for p in parcalar])
+    Y1 = np.array([p.y1 for p in parcalar])
+    EN = X1 - X0 + 1
+    MX = (X0 + X1) / 2
+    MY = (Y0 + Y1) / 2
+    BUY = np.array(buyuk_mu)
+
+    # --- 1) Parçaları harf gruplarına topla ---
+    uf = BirlesimBul(N)
+    ortusme = np.minimum(X1[:, None], X1[None, :]) - np.maximum(X0[:, None], X0[None, :]) + 1
+    dikey = np.maximum(0, np.maximum(Y0[:, None], Y0[None, :]) - np.minimum(Y1[:, None], Y1[None, :]))
+    birlesik = np.maximum(Y1[:, None], Y1[None, :]) - np.minimum(Y0[:, None], Y0[None, :]) + 1
+    kosul = (BUY[:, None] & BUY[None, :]) & (ortusme >= 0.6 * np.minimum(EN[:, None], EN[None, :])) & (
+        (dikey <= 0.25 * h) | ((dikey <= 0.5 * h) & (birlesik <= 1.7 * h)))
+    # Üst üste duran iki parça (":", ";", "!", "?", "i" gibi) tek harftir; iki ayrı satırın harfleri değil.
+    for i, j in zip(*np.nonzero(np.triu(kosul, 1))):
+        uf.birlestir(int(i), int(j))
+    # Ön satır bantları (büyük parçalardan): bir satırın taban bandında duran nokta/virgül, alt satırdaki
+    # harfin şapkası sayılmasın.
+    on_bantlar = []
+    kumeler: list[list[Bilesen]] = []
+    onceki = float("-inf")
+    for p in sorted((p for p, b in zip(parcalar, buyuk_mu) if b), key=lambda p: p.my):
+        if not kumeler or p.my - onceki > 0.6 * h:
+            kumeler.append([])
+        kumeler[-1].append(p)
+        onceki = p.my
+    for k in kumeler:
+        if len(k) >= 3:
+            on_bantlar.append((float(sorted(x.y0 for x in k)[len(k) // 2]), float(sorted(x.y1 for x in k)[len(k) // 2])))
+
+    def bant(y: float) -> int:
+        for i, (u, a) in enumerate(on_bantlar):
+            if u <= y <= a + 0.15 * h:
+                return i
+        return -1
+
+    BANT = np.array([bant(float(y)) for y in MY])
+    for i in sorted((i for i in range(N) if not buyuk_mu[i]), key=lambda i: parcalar[i].alan):
+        s = parcalar[i]
+        ort = np.minimum(s.x1, X1) - np.maximum(s.x0, X0) + 1
+        yatay = (ort >= 0.3 * np.minimum(s.en, EN)) | (np.abs(s.mx - MX) <= 0.3 * h)
+        dikey_b = np.maximum(0, np.maximum(s.y0, Y0) - np.minimum(s.y1, Y1)).astype(np.float64)
+        uygun = yatay & (dikey_b <= 0.7 * h)
+        uygun[i] = False
+        sb = BANT[i]
+        if sb >= 0:
+            uygun &= ~((dikey_b > 0) & (BANT != sb))
+        if not uygun.any():
+            continue
+        puan = dikey_b + np.abs(s.mx - MX) * 0.5 - np.where(BUY, 0.5 * h, 0.0)
+        puan = np.where(uygun, puan, np.inf)
+        uf.birlestir(i, int(np.argmin(puan)))
+    gruplar_harita: dict[int, _Grup] = {}
+    for i, p in enumerate(parcalar):
+        g = gruplar_harita.setdefault(uf.bul(i), _Grup([]))
+        g.parcalar.append(p)
+        if buyuk_mu[i]:
+            g.buyuk = True
+    # Yalnızca minik parçalardan oluşan gruplar kirdir; ancak bir satır bandının içinde duran tek nokta
+    # (satır başındaki "." gibi) noktalamadır.
+    for g in gruplar_harita.values():
+        g.guncelle()
+    gruplar = [g for g in gruplar_harita.values()
+               if any(p.alan >= en_az_alan for p in g.parcalar)
+               or (bant(g.my) >= 0 and sum(p.alan for p in g.parcalar) >= 0.5 * en_az_alan)]
+
+    # --- 2) Satırlara ayır ---
+    satirlar: list[list[_Grup]] = []
+    onceki_my = float("-inf")
+    for g in sorted((g for g in gruplar if g.buyuk), key=lambda g: g.my):
+        if not satirlar or g.my - onceki_my > 0.6 * h:
+            satirlar.append([])
+        satirlar[-1].append(g)
+        onceki_my = g.my
+    bantlar = [(float(sorted(g.y0 for g in s)[len(s) // 2]), float(sorted(g.y1 for g in s)[len(s) // 2])) for s in satirlar]
+    for g in gruplar:
+        if g.buyuk:
+            continue
+        en_iyi, en_iyi_uzaklik = -1, float("inf")
+        for k, (bu, ba) in enumerate(bantlar):
+            ust = bu - 0.3 * h
+            alt = ba + 0.45 * h
+            d = ust - g.my if g.my < ust else (g.my - alt if g.my > alt else 0.0)
+            if d < en_iyi_uzaklik:
+                en_iyi_uzaklik, en_iyi = d, k
+        if en_iyi >= 0 and en_iyi_uzaklik <= 0.8 * h:
+            satirlar[en_iyi].append(g)
+    for s in satirlar:
+        s.sort(key=lambda g: g.mx)
+
+    # --- 3) Satırları metinle eşle (dinamik programlama) ---
+    eslesme = satir_esle([len(s) for s in satirlar], [len(b) for b in beklenenler])
+
+    # Mürekkep koyuluğu: yalnızca yazı parçalarının piksellerinden 15. yüzdelik (kablo, gölge ölçüyü bozmasın).
+    yazi_maskesi = _yalnizca(harita, parcalar).reshape(-1)[::2]
+    degerler = np.sort(n.v.reshape(-1)[::2][yazi_maskesi])
+    mur = 0.2 if degerler.size == 0 else float(degerler[int(F32(degerler.size) * F32(0.15))])
+    koyuluk = max(0.15, 1.0 - mur)
+
+    tani = os.environ.get("KALEM_TANI")
+    glifler: list[Glif] = []
+    raporlar: list[SatirRaporu] = []
+    for ji, beklenen in enumerate(beklenenler):
+        si = eslesme[ji]
+        if si < 0:
+            raporlar.append(SatirRaporu(ji + 1, beklenen, 0, False, "Bu satır fotoğrafta bulunamadı."))
+            continue
+        satir = list(satirlar[si])
+        ilk_sayi = len(satir)
+        if tani:
+            print(f"satır {ji + 1} '{beklenen}': " + ", ".join(
+                f"[{g.x0}-{g.x1},{g.y0}-{g.y1} a={g.alan}{'' if g.buyuk else ' k'}]" for g in satir))
+        _onar(satir, len(beklenen), harita, h)
+        if len(satir) != len(beklenen):
+            raporlar.append(SatirRaporu(ji + 1, beklenen, ilk_sayi, False,
+                                        f"{len(beklenen)} harf bekleniyordu, {ilk_sayi} parça bulundu. "
+                                        "Harfler birbirine değiyor olabilir."))
+            continue
+        # Taban çizgisi satır boyunca hafif eğik olabilir: tabana oturan harflerin alt uçlarına doğru uydurulur.
+        taban_noktalari = [(satir[k].mx, float(satir[k].y1)) for k in range(len(satir)) if beklenen[k] in TABAN_HARFLERI]
+        dogru = taban_dogrusu(taban_noktalari, h)
+        yedek_taban = _ortanca([p[1] for p in taban_noktalari])
+        if yedek_taban is None:
+            yedek_taban = _ortanca([float(g.y1) for g in satir])
+
+        def taban(x: float) -> float:
+            return dogru[0] + dogru[1] * x if dogru is not None else yedek_taban
+
+        xler = [float(satir[k].boy) for k in range(len(satir)) if beklenen[k] in X_HARFLERI]
+        yuksekler = [float(satir[k].boy) for k in range(len(satir)) if beklenen[k] in YUKSEK]
+        xy = _ortanca(xler)
+        if xy is None:
+            yk = _ortanca(yuksekler)
+            xy = yk * 0.62 if yk is not None else h * 0.6
+        for k, g in enumerate(satir):
+            # Tabana oturan harf kendi alt ucunu taban sayar (satırın iniş çıkışı harfe yapışmasın).
+            tb = float(g.y1) if beklenen[k] in TABAN_HARFLERI else taban(g.mx)
+            glif = _kes(g, beklenen[k], n, harita, tb, xy, koyuluk)
+            if glif is not None:
+                glifler.append(glif)
+        raporlar.append(SatirRaporu(ji + 1, beklenen, ilk_sayi, True,
+                                    "Düzeltilerek eşlendi." if ilk_sayi != len(beklenen) else ""))
+    if not any(r.basarili for r in raporlar):
+        uyarilar.append("Hiçbir satır eşlenemedi. Harfler arasında boşluk bırakıp satırları ayrı yazdığından emin ol.")
+    if kalinlik >= 12:
+        uyarilar.append("Kalem çok kalın görünüyor; tükenmez ya da ince uçlu kalem daha iyi sonuç verir.")
+    return AyristirmaSonucu(glifler, raporlar, egim, uyarilar)
+
+
+def metin_parcalari(harita: EtiketHaritasi, m: np.ndarray, kalinlik: float) -> list[Bilesen]:
+    """Mürekkep parçalarından yazıya ait olanları seçer:
+    1. Çok küçük kırıntıları ve dev parçaları atar.
+    2. Kalem izinden çok daha kalın dolu lekeleri (spiral delikleri, kablo, gölge) atar.
+    3. Birbirine yakın parçaları kümeler ve en kalabalık kümeyi (yazı bloğunu) bırakır."""
+    en, boy = harita.en, harita.boy
+    en_az_alan = max(6.0, 0.6 * kalinlik * kalinlik)
+    hepsi = harita.bilesenler
+    adaylar = [b for b in hepsi if b.alan >= en_az_alan and b.en < en * 0.5 and b.boy < boy * 0.3]
+    # Hafif basılmış nokta ve şapkalar enAzAlan'dan küçük olabilir; yazı bloğu bulunduktan sonra eklenir.
+    minikler = [b for b in hepsi if 3 <= b.alan < en_az_alan]
+    if len(adaylar) < 3:
+        return adaylar
+    # Kalınlık denetimi: (2r+1)² kutusu tamamen mürekkep olan pikseller "dolu" sayılır.
+    rr = max(2, yuvarla(float(F32(kalinlik) * F32(1.3))))
+    t = toplam_tablosu(m.astype(np.float64))
+    tam = (2 * rr + 1) ** 2
+    dolu_harita = np.zeros((boy, en), bool)
+    if boy > 2 * rr and en > 2 * rr:
+        ys = np.arange(rr, boy - rr)
+        xs = np.arange(rr, en - rr)
+        kutu = (t[ys + rr + 1][:, xs + rr + 1] - t[ys - rr][:, xs + rr + 1]
+                - t[ys + rr + 1][:, xs - rr] + t[ys - rr][:, xs - rr])
+        dolu_harita[rr: boy - rr, rr: en - rr] = kutu == tam
+    dolu = np.bincount(harita.etiket[dolu_harita], minlength=len(hepsi) + 1)
+    # Nokta, virgül, kısa kalın çizgi gibi küçük dolu işaretler yazıya aittir; yalnızca büyük lekeler elenir.
+    ince = [b for b in adaylar if min(b.en, b.boy) <= 4 * kalinlik or dolu[b.etiket] <= 0.12 * b.alan]
+    if len(ince) < 3:
+        return ince
+    h = max(4.0, float(sorted(b.boy for b in ince)[len(ince) // 2]))
+    # Yakınlık kümeleri: yatayda 3h, dikeyde 2.5h'den yakın parçalar aynı kümede.
+    sirali = sorted(ince, key=lambda b: b.x0)
+    uf = BirlesimBul(len(sirali))
+    for i, a in enumerate(sirali):
+        for j in range(i + 1, len(sirali)):
+            b = sirali[j]
+            if b.x0 - a.x1 > 3 * h:
+                break
+            if max(0, max(a.y0, b.y0) - min(a.y1, b.y1)) <= 2.5 * h:
+                uf.birlestir(i, j)
+    kumeler: dict[int, list[int]] = {}
+    for i in range(len(sirali)):
+        kumeler.setdefault(uf.bul(i), []).append(i)
+    alt_s, ust_s = int(F32(0.4) * F32(h)), int(F32(2.5) * F32(h))
+
+    def makul(k):  # yazı bloğu: makul boyda (h'nin 0.4–2.5 katı) en çok parçayı taşıyan küme
+        return sum(1 for i in k if alt_s <= sirali[i].boy <= ust_s)
+
+    kume_listesi = list(kumeler.values())
+    en_iyi = max(kume_listesi, key=makul)
+    # Satır aralığı geniş yazılmış sayfada her satır ayrı küme olabilir: bloğun üstünde/altında, onunla yatayda
+    # örtüşen ve satıra benzeyen kümeler de bloğa katılır. Spiral delikleri gibi dikey diziler katılmaz.
+    blok = list(en_iyi)
+    kalan = [k for k in kume_listesi if k is not en_iyi]
+    degisti = True
+    while degisti:
+        degisti = False
+        b = [sirali[i] for i in blok]
+        x0, x1 = min(p.x0 for p in b), max(p.x1 for p in b)
+        y0, y1 = min(p.y0 for p in b), max(p.y1 for p in b)
+        yeni_kalan = []
+        for k in kalan:
+            p = [sirali[i] for i in k]
+            kx0, kx1 = min(q.x0 for q in p), max(q.x1 for q in p)
+            ky0, ky1 = min(q.y0 for q in p), max(q.y1 for q in p)
+            k_en, k_boy = kx1 - kx0 + 1, ky1 - ky0 + 1
+            uygun = (makul(k) >= 3 and k_en >= 1.5 * k_boy
+                     and min(x1, kx1) - max(x0, kx0) + 1 >= 0.3 * min(k_en, x1 - x0 + 1)
+                     and max(0, max(y0, ky0) - min(y1, ky1)) <= 6 * h)
+            if uygun:
+                blok.extend(k)
+                degisti = True
+            else:
+                yeni_kalan.append(k)
+        kalan = yeni_kalan
+    secili = [sirali[i] for i in blok]
+    # Bloğun dışında kalan ama ona çok yakın tek tük parçalar (uzak nokta, kesme işareti) da eklenir.
+    bx0 = min(p.x0 for p in secili) - h
+    bx1 = max(p.x1 for p in secili) + h
+    by0 = min(p.y0 for p in secili) - h
+    by1 = max(p.y1 for p in secili) + h
+    kume = set(blok)
+    ekler = [sirali[i] for i in range(len(sirali)) if i not in kume]
+    ekler = [p for p in ekler if p.x0 >= bx0 and p.x1 <= bx1 and p.y0 >= by0 and p.y1 <= by1
+             and p.boy <= 2.5 * h and p.en <= 3 * h]
+    minik_ek = [p for p in minikler if p.x0 >= bx0 and p.x1 <= bx1 and p.y0 >= by0 and p.y1 <= by1]
+    return secili + ekler + minik_ek
+
+
+def _yalnizca(harita: EtiketHaritasi, parcalar: list[Bilesen]) -> np.ndarray:
+    secim = np.zeros(len(harita.alanlar) + 1, bool)
+    secim[[p.etiket for p in parcalar]] = True
+    secim[0] = False
+    return secim[harita.etiket]
+
+
+def taban_dogrusu(noktalar, h: float):
+    """y = a + b·x doğrusu; en az 3 nokta, eğim sınırlı. Aykırı noktalar (0.25h'den uzak) bir kez atılır."""
+    def uydur(p):
+        if len(p) < 3:
+            return None
+        mx = sum(x for x, _ in p) / len(p)
+        my = sum(y for _, y in p) / len(p)
+        sxx = sum((x - mx) ** 2 for x, _ in p)
+        sxy = sum((x - mx) * (y - my) for x, y in p)
+        if sxx < 1:
+            return None
+        b = min(0.08, max(-0.08, sxy / sxx))
+        return my - b * mx, b
+
+    ilk = uydur(noktalar)
+    if ilk is None:
+        return None
+    temiz = [(x, y) for x, y in noktalar if abs(y - (ilk[0] + ilk[1] * x)) <= 0.25 * h]
+    return uydur(temiz) or ilk
+
+
+def satir_esle(bulunan: list[int], beklenen: list[int]) -> list[int]:
+    """Bulunan satır sayılarını beklenen satır uzunluklarına sıralı olarak eşler. Sonuç: beklenen -> bulunan (ya da -1)."""
+    a, b = len(bulunan), len(beklenen)
+    sonsuz = 1e300
+    d = [[sonsuz] * (b + 1) for _ in range(a + 1)]
+    geri = [[0] * (b + 1) for _ in range(a + 1)]
+    d[0][0] = 0.0
+    atla_bulunan = atla_beklenen = 1.2
+    for i in range(a + 1):
+        for j in range(b + 1):
+            if i == 0 and j == 0:
+                continue
+            en, yol = sonsuz, 0
+            if i > 0 and j > 0:
+                e = float(beklenen[j - 1])
+                c = d[i - 1][j - 1] + min(2.5, abs(bulunan[i - 1] - e) / max(1.0, e) * 3.0)
+                if c < en:
+                    en, yol = c, 1
+            if i > 0 and d[i - 1][j] + atla_bulunan < en:
+                en, yol = d[i - 1][j] + atla_bulunan, 2
+            if j > 0 and d[i][j - 1] + atla_beklenen < en:
+                en, yol = d[i][j - 1] + atla_beklenen, 3
+            d[i][j] = en
+            geri[i][j] = yol
+    sonuc = [-1] * b
+    i, j = a, b
+    while i > 0 or j > 0:
+        y = geri[i][j]
+        if y == 1:
+            sonuc[j - 1] = i - 1
+            i -= 1
+            j -= 1
+        elif y == 2:
+            i -= 1
+        else:
+            j -= 1
+    return sonuc
+
+
+def _onar(satir: list[_Grup], hedef: int, harita: EtiketHaritasi, h: float):
+    """Parça sayısını beklenen harf sayısına yaklaştırır."""
+    adim = 0
+    while len(satir) != hedef and adim < 2 * abs(len(satir) - hedef) + 4:
+        adim += 1
+        if len(satir) > hedef:
+            # En dar boşluklu komşuları birleştir.
+            en_iyi, en_dar = -1, float("inf")
+            for i in range(len(satir) - 1):
+                bosluk = float(satir[i + 1].x0 - satir[i].x1)
+                if bosluk < en_dar:
+                    en_dar, en_iyi = bosluk, i
+            if en_iyi < 0:
+                return
+            a = satir[en_iyi]
+            b = satir.pop(en_iyi + 1)
+            if a.kes_x0 != _EN_KUCUK or a.kes_x1 != _EN_BUYUK or b.kes_x0 != _EN_KUCUK or b.kes_x1 != _EN_BUYUK:
+                a.kes_x0 = min(a.x0, b.x0)
+                a.kes_x1 = max(a.x1, b.x1)
+            for p in b.parcalar:
+                if not any(p is q for q in a.parcalar):
+                    a.parcalar.append(p)
+            a.buyuk = a.buyuk or b.buyuk
+            a.guncelle()
+        else:
+            # En geniş parçayı en ince yerinden böl.
+            genislikler = sorted(g.en for g in satir if g.buyuk)
+            if not genislikler:
+                return
+            ort = genislikler[len(genislikler) // 2]
+            g = max(satir, key=lambda g: g.en)
+            if g.en < 1.25 * ort or g.en < 0.5 * h:
+                return
+            secim = np.zeros(len(harita.alanlar) + 1, bool)
+            secim[[p.etiket for p in g.parcalar]] = True
+            secim[0] = False
+            izd = secim[harita.etiket[g.y0: g.y1 + 1, g.x0: g.x1 + 1]].sum(axis=0)
+            bas, son = int(F32(g.en) * F32(0.3)), int(F32(g.en) * F32(0.7))
+            if son < bas:
+                return
+            kes = bas + int(np.argmin(izd[bas: son + 1]))
+            if kes <= 0:
+                return
+            k = g.x0 + kes
+            sol = _Grup(list(g.parcalar), max(g.kes_x0, g.x0), k)
+            sag = _Grup(list(g.parcalar), k + 1, min(g.kes_x1, g.x1))
+            sol.buyuk = sag.buyuk = True
+            sol.guncelle()
+            sag.guncelle()
+            yer = next(i for i, x in enumerate(satir) if x is g)
+            satir[yer] = sol
+            satir.insert(yer + 1, sag)
+
+
+def _kes(g: _Grup, c: str, n: GriGoruntu, harita: EtiketHaritasi, taban: float, xy: float, koyuluk: float):
+    en, boy = n.en, n.boy
+    secim = np.zeros(len(harita.alanlar) + 1, bool)
+    secim[[p.etiket for p in g.parcalar]] = True
+    secim[0] = False
+    # İçerideki mürekkep: grubun parçaları, kesme sınırları içinde. Bir piksel pay ile bakılır.
+    wx0, wx1 = max(0, g.x0 - 4), min(en - 1, g.x1 + 4)
+    wy0, wy1 = max(0, g.y0 - 4), min(boy - 1, g.y1 + 4)
+    icinde = secim[harita.etiket[wy0: wy1 + 1, wx0: wx1 + 1]]
+    xs = np.arange(wx0, wx1 + 1)
+    icinde &= ((xs >= g.kes_x0) & (xs <= g.kes_x1))[None, :]
+    # Gerçek mürekkep sınırları (Kotlin: [x0-1, x1+1] kutusunda).
+    kutu = icinde.copy()
+    kutu[:, xs < max(g.x0, g.kes_x0) - 1] = False
+    kutu[:, xs > min(g.x1, g.kes_x1) + 1] = False
+    ys_ = np.arange(wy0, wy1 + 1)
+    kutu[(ys_ < g.y0 - 1) | (ys_ > g.y1 + 1), :] = False
+    yy, xx = np.nonzero(kutu)
+    if yy.size == 0:
+        return None
+    mx0, mx1 = int(xx.min()) + wx0, int(xx.max()) + wx0
+    my0, my1 = int(yy.min()) + wy0, int(yy.max()) + wy0
+    pay = 2
+    gx0, gy0 = mx0 - pay, my0 - pay
+    gen = mx1 - mx0 + 1 + 2 * pay
+    gboy = my1 - my0 + 1 + 2 * pay
+    # Kenar yumuşaklığı için bir piksel genişletilmiş maske.
+    ic = np.zeros((gboy + 2, gen + 2), bool)  # glif kutusu + 1 piksel çerçeve
+    for yy_ in range(gboy + 2):
+        y = gy0 - 1 + yy_
+        if y < wy0 or y > wy1:
+            continue
+        x_a, x_b = gx0 - 1, gx0 + gen  # dahil
+        s_a, s_b = max(x_a, wx0), min(x_b, wx1)
+        if s_a <= s_b:
+            ic[yy_, s_a - x_a: s_b - x_a + 1] = icinde[y - wy0, s_a - wx0: s_b - wx0 + 1]
+    yakin = np.zeros((gboy, gen), bool)
+    for dy in range(3):
+        for dx in range(3):
+            yakin |= ic[dy: dy + gboy, dx: dx + gen]
+    # Görüntü dışındaki pikseller boş kalır.
+    gx = np.arange(gx0, gx0 + gen)
+    gy = np.arange(gy0, gy0 + gboy)
+    yakin &= ((gy >= 0) & (gy < boy))[:, None] & ((gx >= 0) & (gx < en))[None, :]
+    deger = np.ones((gboy, gen), F32)
+    ya, yb = max(0, gy0), min(boy, gy0 + gboy)
+    xa, xb = max(0, gx0), min(en, gx0 + gen)
+    deger[ya - gy0: yb - gy0, xa - gx0: xb - gx0] = n.v[ya:yb, xa:xb]
+    a = np.clip((F32(1) - deger) / F32(koyuluk), 0, 1)
+    alfa = np.where(yakin, np.floor(a * F32(255) + F32(0.5)), 0).astype(np.uint8)
+    return Glif(c, gen, gboy, alfa, taban - gy0, xy, 0)

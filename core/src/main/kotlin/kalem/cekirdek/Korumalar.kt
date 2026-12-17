@@ -17,8 +17,9 @@ object Korumalar {
         val t = metin.trim()
         if (t.isEmpty()) return "Yazılacak metin boş."
         if (t.length > EN_UZUN_METIN) return "Metin çok uzun (en fazla $EN_UZUN_METIN karakter)."
-        val kucuk = t.lowercase(java.util.Locale.forLanguageTag("tr"))
-        if (YASAK_SOZCUKLER.any { kucuk.contains(it) }) {
+        // Türkçe küçültmede "I" → "ı" olur ("IMZA" → "ımza"); ı ile i aynı sayılır ki büyük yazılan yasak sözcük kaçmasın.
+        val kucuk = t.lowercase(java.util.Locale.forLanguageTag("tr")).replace('ı', 'i')
+        if (YASAK_SOZCUKLER.any { kucuk.contains(it.replace('ı', 'i')) }) {
             return "Kalem imza ya da paraf üretmez."
         }
         val sozcukler = t.split(Regex("\\s+")).filter { it.isNotEmpty() }

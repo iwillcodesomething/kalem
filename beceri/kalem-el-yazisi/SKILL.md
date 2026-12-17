@@ -1,0 +1,111 @@
+---
+name: kalem-el-yazisi
+description: Bir kişinin el yazısı örnek sayfasının fotoğrafından yerel bir el yazısı profili (.klm) çıkarır ve verilen metni o el yazısıyla PNG'ye, yeni bir PDF'e ya da var olan bir PDF'in form alanlarına/konumlarına yazar. Kullanıcı "el yazımla yaz", "bu PDF'i el yazımla doldur", "el yazısı profili çıkar" gibi bir şey istediğinde kullan. Tamamen yerel çalışır (numpy, Pillow, pypdf, reportlab); internet ya da dış API kullanmaz. İmza üretmez.
+---
+
+# Kalem: el yazısıyla yazma becerisi
+
+Kalem, kişinin kâğıda yazdığı örnek sayfadaki her harfi keser, profilde saklar ve yeni metni bu harflerle
+yazar. Model ya da bulut yoktur; aynı profil dosyası Kalem Android uygulamasıyla da açılır.
+
+Bütün komutlar bu klasördeki `betikler/kalem_cli.py` ile çalışır:
+
+```
+python3 betikler/kalem_cli.py <komut> ...
+```
+
+İlk kullanımda kütüphaneler eksikse: `python3 -m pip install -r gereksinimler.txt` (numpy, Pillow, pypdf, reportlab).
+
+## Uyulması zorunlu kurallar
+
+1. **Rıza.** Profil yalnızca kullanıcının kendi el yazısından ya da yazı sahibinin açıkça izin verdiği bir
+   yazıdan çıkarılır. Profil çıkarmadan önce kullanıcıya hangisi olduğunu sor; cevabı `--onay kendi` ya da
+   `--onay izinli --kisi "Ad"` olarak ver. Kullanıcı söylemeden onay yerine karar verme.
+2. **İmza yok.** İmza, paraf, yalnızca "Ad Soyad"dan oluşan kısa metin üretme; PDF'te imza alanına ya da
+   "İmza" yazan yerin yanına yazma. Betik bunları zaten reddeder; reddi aşmaya çalışma, metni bölme ya da
+   harf değiştirme gibi yollar deneme. Kullanıcıya imzayı kendisinin atması gerektiğini söyle.
+3. **Kandırma yok.** Resmî belge, sınav, dilekçe ya da birinin adına onun haberi olmadan yazı taklidi için
+   kullanılmaz. Böyle bir istek gelirse yapma ve nedenini kısaca söyle.
+4. **Damga varsayılan açık.** Çıktılara görünmez damga (PNG ve yeni PDF sayfalarında) ve "yapay üretim"
+   kaydı (PNG metin kaydı, PDF bilgisi) eklenir. `--damgasiz` yalnızca kullanıcı açıkça damgasız istediğinde
+   verilir.
+5. Kullanıcının fotoğrafını ya da `.klm` profilini herkese açık bir yere (repo, paylaşım) koyma.
+
+## Adımlar
+
+### 1. Örnek sayfa
+
+Kullanıcının profili yoksa örnek metni göster: `python3 betikler/kalem_cli.py ornek-sayfa`.
+Kâğıda yazarken: her satır ayrı satıra, harfler birbirine değmeden, aralarında küçük boşlukla; düz ya da
+kareli kâğıt olur. Fotoğraf: sayfanın tamamı kadrajda, gölge az, kâğıdın üstünde kablo/kalem olmasın
+(olursa da çoğu zaman ayıklanır).
+
+### 2. Profil çıkar
+
+```
+python3 betikler/kalem_cli.py profil --foto ornek.jpg --onay kendi --ad "Ekrem" --cikis profil.klm
+```
+
+Birden çok `--foto` verilebilir (her harfin daha çok yazılışı olur). Çıktı satır satır "tamam/YOK" der.
+"YOK" olan satırda harfler birbirine değmiş ya da satır fotoğrafta kesilmiş olabilir; kullanıcıya o satırı
+yeniden yazıp çekmesini öner. Fotoğrafta örnek sayfadan başka bir metin varsa onu `--metin-dosyasi` ile ver
+(satırları fotoğraftaki satırlarla aynı olmalı).
+
+### 3a. Yeni PNG ya da PDF
+
+```
+python3 betikler/kalem_cli.py yaz --profil profil.klm --metin "Merhaba!" --cikis yazi.pdf
+python3 betikler/kalem_cli.py yaz --profil profil.klm --metin-dosyasi metin.txt --cikis yazi.png --kagit cizgili
+```
+
+Seçenekler: `--murekkep mavi|siyah`, `--kagit duz|cizgili`, `--dogallik 0..2` (0 düzgün, 1 doğal,
+2 dağınık), `--tohum N` (aynı tohum aynı yazılış), `--damgasiz`. PDF A4'tür, uzun metin sayfalara bölünür.
+En fazla 3000 karakter.
+
+### 3b. Var olan PDF'e yaz
+
+Önce PDF'i incele; sayfa boyutları, form alanları ve sayfadaki metinlerin konumları (mm, sol üst köşeden)
+JSON olarak gelir:
+
+```
+python3 betikler/kalem_cli.py incele --pdf form.pdf
+```
+
+Sonra bir yerleşim dosyası yaz. Her kayıt ya bir form alanına ya da bir konuma yazar:
+
+```json
+[
+  {"alan": "aciklama", "metin": "Toplantı perşembe saat 14.00'te."},
+  {"sayfa": 1, "x": 33, "y": 98, "en": 90, "metin": "kahve ve çay alınacak"},
+  {"sayfa": 2, "x": 25, "y": 40, "en": 160, "boy": 30, "x_yukseklik": 2.4, "metin": "Uzun bir not..."}
+]
+```
+
+- `x`, `y`: kutunun sol üst köşesi, sayfanın sol üst köşesinden milimetre. `en`: kutu genişliği (verilmezse
+  sağ kenara 15 mm kalana kadar). `boy` verilirse yazı bu kutuya sığdırılır ve dikeyde ortalanır.
+- `x_yukseklik`: küçük harf yüksekliği (mm); verilmezse 2,6 mm ya da kutu boyuna göre.
+- Bir etiketin ("Açıklama:" gibi) yanına yazmak için `incele` çıktısındaki metnin `x`'ine metnin genişliğini
+  ekle; `y` olarak etiketin `y`'sinden yaklaşık 4 mm yukarısını ver (etiketin `y`'si taban çizgisidir).
+- Form alanına yazılınca alanın kutusu kaldırılır ve yazı sayfaya işlenir (alan artık doldurulabilir değil).
+- İmza alanları (`imza_alani: true`) reddedilir.
+
+```
+python3 betikler/kalem_cli.py doldur --profil profil.klm --pdf form.pdf --yerlesim yerlesim.json --cikis dolu.pdf
+```
+
+Sonucu görmek için mümkünse sayfayı resme çevirip bak (`pdftoppm -r 60 -png dolu.pdf onizleme`), yazı
+yanlış yerdeyse koordinatları düzeltip yeniden çalıştır.
+
+### 4. Denetle
+
+```
+python3 betikler/kalem_cli.py denetle --dosya yazi.png   # görünmez damga ve PNG kaydı
+python3 betikler/kalem_cli.py denetle --dosya dolu.pdf   # PDF üretim kaydı
+```
+
+## Bilinen sınırlar
+
+- Bitişik (el yazısında harflerin birbirine bağlandığı) yazı ve imza biçimi üretilmez.
+- Profilde olmayan karakter boş bırakılır; Türkçe harf yoksa benzeriyle (ğ→g) yazılır, çıktı bunu söyler.
+- Var olan PDF'e eklenen yazı katmanında görünmez desen yoktur; işaret PDF bilgisindeki üretim kaydıdır.
+- Döndürülmüş (`dondurme` ≠ 0) sayfalarda konumlar döndürülmemiş sayfaya göredir.

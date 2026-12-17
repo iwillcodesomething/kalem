@@ -115,6 +115,8 @@ class CekirdekTest {
         assertNotNull(Korumalar.metinUygunMu("Ahmet Yılmaz"))
         assertNotNull(Korumalar.metinUygunMu("Ayşe Nur Demir"))
         assertNotNull(Korumalar.metinUygunMu("benim imzam bu"))
+        assertNotNull(Korumalar.metinUygunMu("IMZA"))
+        assertNotNull(Korumalar.metinUygunMu("Bir SIGNATURE örneği"))
         assertNotNull(Korumalar.metinUygunMu("   "))
         assertNull(Korumalar.metinUygunMu("Merhaba"))
         assertNull(Korumalar.metinUygunMu("Bugün hava çok güzel."))

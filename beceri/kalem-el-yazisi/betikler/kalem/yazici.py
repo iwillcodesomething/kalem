@@ -6,6 +6,9 @@ eğim ve taban kaymaları eklenir, satırlar hafifçe eğilir, mürekkep baskıs
 Profilde öğrenilmiş yazma stili (V2) varsa harf/kelime/satır aralığı, taban oynaması, satır eğimi ve satır başı
 oradan alınır (YaziAyari.stil_kullan=False ile kapatılır); stilsiz profilde davranış V1 ile aynıdır.
 
+V2.1: kardeşlerinden açıkça ayrılan (bozuk) yazılışlar kullanılmaz (kalite.kullanilacaklar;
+YaziAyari.en_iyi_yazilislar=False ile kapatılır).
+
 Rastgelelik Kotlin'in üreteciyle (KotlinRastgele) aynıdır: aynı tohum ve aynı profil, Android'deki ile aynı
 yerleşimi verir. Yalnızca kâğıt gürültüsü (±2/255) numpy'den gelir; Kotlin'in bunun için tükettiği sayılar atlanır.
 """
@@ -17,6 +20,7 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from . import damga as dm
+from . import kalite
 from .banka import Glif, HarfBankasi
 from .damga import KotlinRastgele
 
@@ -51,6 +55,9 @@ class YaziAyari:
     # Profilde öğrenilmiş yazma davranışı (V2) varsa aralık, taban oynaması, satır eğimi ve satır aralığı oradan
     # alınır; harf_araligi, kelime_araligi, satir_araligi yalnızca öğrenilemeyenler için kullanılır.
     stil_kullan: bool = True
+    # Bir harfin kardeşlerinden açıkça ayrılan (parçası eksik, boyu ya da tabanı çok farklı) yazılışları
+    # kullanılmaz (V2.1, docs/KARARLAR.md K-18). Kapalıyken profildeki tüm yazılışlar kullanılır.
+    en_iyi_yazilislar: bool = True
 
 
 @dataclass
@@ -106,6 +113,7 @@ def yaz(banka: HarfBankasi, metin: str, ayar: YaziAyari | None = None) -> YaziSo
     satir_yuk = satir_araligi * xh
     kullanilabilir = ayar.sayfa_eni - 2 * kenar
     eksik: list[str] = []
+    glifler = kalite.kullanilacaklar(banka) if ayar.en_iyi_yazilislar else banka.glifler
     yedek: list[str] = []
     son_secim: dict[str, int] = {}
 
@@ -120,24 +128,24 @@ def yaz(banka: HarfBankasi, metin: str, ayar: YaziAyari | None = None) -> YaziSo
             liste.append(c)
 
     def glif_sec(c: str):
-        liste = banka.glifler.get(c)
+        liste = glifler.get(c)
         ek_olcek = 1.0
         if not liste:
             y = YEDEK.get(c)
             kucuk, buyuk = _kucuk_harf(c), _buyuk_harf(c)
-            if y is not None and banka.glifler.get(y):
-                liste = banka.glifler[y]
+            if y is not None and glifler.get(y):
+                liste = glifler[y]
                 ekle_tekil(yedek, c)
-            elif c.isalpha() and c.isupper() and banka.glifler.get(kucuk):
-                liste = banka.glifler[kucuk]
+            elif c.isalpha() and c.isupper() and glifler.get(kucuk):
+                liste = glifler[kucuk]
                 ek_olcek = 1.35
                 ekle_tekil(yedek, c)
-            elif c == "İ" and banka.glifler.get("i"):
-                liste = banka.glifler["i"]
+            elif c == "İ" and glifler.get("i"):
+                liste = glifler["i"]
                 ek_olcek = 1.35
                 ekle_tekil(yedek, c)
-            elif c.isalpha() and c.islower() and banka.glifler.get(buyuk):
-                liste = banka.glifler[buyuk]
+            elif c.isalpha() and c.islower() and glifler.get(buyuk):
+                liste = glifler[buyuk]
                 ek_olcek = 0.75
                 ekle_tekil(yedek, c)
             else:

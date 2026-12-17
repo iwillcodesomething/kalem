@@ -67,7 +67,8 @@ python3 betikler/kalem_cli.py yaz --profil profil.klm --metin-dosyasi metin.txt 
 
 Seçenekler: `--murekkep mavi|siyah`, `--kagit duz|cizgili`, `--dogallik 0..2` (0 düzgün, 1 doğal,
 2 dağınık), `--tohum N` (aynı tohum aynı yazılış), `--damgasiz`, `--stilsiz` (profilde öğrenilmiş aralık
-ve satır eğimini kullanmaz; varsayılan düzen). PDF A4'tür, uzun metin sayfalara bölünür.
+ve satır eğimini kullanmaz; varsayılan düzen), `--tum-yazilislar` (otomatik yazılış seçimini kapatır, bkz.
+"Kötü yazılmış harfler"). PDF A4'tür, uzun metin sayfalara bölünür.
 En fazla 3000 karakter.
 
 ### 3b. Var olan PDF'e yaz
@@ -101,10 +102,35 @@ Sonra bir yerleşim dosyası yaz. Her kayıt ya bir form alanına ya da bir konu
 python3 betikler/kalem_cli.py doldur --profil profil.klm --pdf form.pdf --yerlesim yerlesim.json --cikis dolu.pdf
 ```
 
-`doldur` da `yaz` ile aynı seçenekleri alır (`--stilsiz` dahil).
+`doldur` da `yaz` ile aynı seçenekleri alır (`--stilsiz` ve `--tum-yazilislar` dahil).
 
 Sonucu görmek için mümkünse sayfayı resme çevirip bak (`pdftoppm -r 60 -png dolu.pdf onizleme`), yazı
 yanlış yerdeyse koordinatları düzeltip yeniden çalıştır.
+
+### Kötü yazılmış harfler (otomatik seçim, `harfler`, `cikar`)
+
+Bir harfin en az üç yazılışı varsa Kalem her yazılışı kardeşleriyle karşılaştırır ve açıkça ayrılanı
+(noktası kesilmiş, boyu çok farklı, satırdan kaymış, kırık; beş ve daha çok yazılışta biçimi çok farklı)
+çıktıda kullanmaz. Profilden bir şey silinmez; her harfin en az bir yazılışı her zaman kullanılır.
+`--tum-yazilislar` bu otomatik seçimi kapatır (profildeki bütün yazılışlar kullanılır).
+
+Bir harfi kötü yazdıysan: `harfler` ile bak, `cikar` ile çıkar.
+
+```
+python3 betikler/kalem_cli.py harfler profil.klm --cikti harfler.png
+python3 betikler/kalem_cli.py cikar profil.klm l:2 a:1 --cikti profil-temiz.klm
+```
+
+- `harfler` her karakter için bir satır çizer; yazılışlar `l1 l2 l3` diye numaralıdır (harf olmayanlarda
+  `1:2`, `?:1` gibi). Otomatik kullanılmayanlar soluk çizilir, altında nedeni yazar; aynı liste ekrana da
+  basılır. Görseli kullanıcıya göster ve hangisini beğenmediğini sor.
+- `cikar` verilen yazılışları profilden kalıcı olarak çıkarır (`HARF:SIRA`, sıra görseldeki numara; harflerde
+  `l2` de olur). `--cikti` verilmezse profilin üzerine yazar; bunu yapmadan önce kullanıcıya sor ya da
+  `--cikti` ile yeni dosyaya yaz. Bir harfin son yazılışı çıkarılamaz (komut hata verir, profile dokunmaz).
+  Yazma stili korunur. Çıkardıktan sonra numaralar değişir; yeniden bakmak için `harfler`i tekrar çalıştır.
+- Yalnızca kullanıcının kötü bulduğu yazılışları çıkar; otomatik ayrılanlar zaten kullanılmaz, onları
+  çıkarmak gerekmez. Bir harfin yazılışı azsa daha iyisi, sayfayı yeniden yazıp profili birden çok
+  `--foto` ile yeniden çıkarmaktır.
 
 ### 4. Denetle
 

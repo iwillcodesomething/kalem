@@ -18,8 +18,9 @@ oynatılmış hâlidir (ölçüm yöntemi: [docs/DEGERLENDIRME.md](docs/DEGERLEN
 2. Uygulamanın gösterdiği örnek sayfayı kâğıda yaz: her satır ayrı satırda, harfler birbirine değmeden.
    Ya da elindeki ayrık harfli bir yazının fotoğrafını seç ve fotoğrafta yazanı aynen yaz.
 3. Fotoğrafını çek. Kalem her harfi keser, hangi harflerin eksik kaldığını gösterir.
-4. **Yaz** ekranında istediğin metni yaz; mavi/siyah mürekkep, düz/çizgili kâğıt, boyut ve doğallık seç.
-5. Çıktıyı galeriye kaydet ya da paylaş.
+4. İstersen **Harflerim** ekranında her yazılışa bak; kötü yazdığını düşündüğün birine dokunup çıkar.
+5. **Yaz** ekranında istediğin metni yaz; mavi/siyah mürekkep, düz/çizgili kâğıt, boyut ve doğallık seç.
+6. Çıktıyı galeriye kaydet ya da paylaş.
 
 Kâğıda yazmadan denemek için ana ekranda **Örnekle dene** var: uygulama örnek sayfayı Kalam yazı tipiyle
 kendisi yazar ve aynı hattan geçirir.
@@ -45,7 +46,8 @@ aralığını öğretir.
 2. Değen pikseller parça olur; i, ö, ğ, ş gibi harflerin nokta ve işaretleri ana gövdeye eklenir.
 3. Parçalar satırlara, satırlar metne eşlenir; sayı tutmazsa yakın parçalar birleştirilir ya da geniş parça bölünür.
 4. Her harf, kenar yumuşaklığı korunarak kesilir ve taban çizgisine göre konumu saklanır.
-5. Yazarken her harf için senin yazılışlarından biri seçilir (aynısı art arda gelmez), boyut, eğim,
+5. Yazarken her harf için senin yazılışlarından biri seçilir (aynısı art arda gelmez). Noktası kesilmiş, boyu ya
+   da yeri kardeşlerinden çok farklı yazılışlar kullanılmaz (V2.1). Boyut, eğim,
    taban çizgisi ve mürekkep baskısında küçük doğal oynamalar eklenir.
 
 ## Kurallar

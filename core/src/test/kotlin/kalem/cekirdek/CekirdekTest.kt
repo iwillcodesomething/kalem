@@ -215,15 +215,21 @@ class CekirdekTest {
         assertTrue(st.harfAraligiVar, st.toString())
 
         // "Gerçek": aynı yazarın aynı ayarla, başka tohumla yazdığı bağımsız doğal sayfa.
-        val bagimsiz = Sahte.sayfa(y, OrnekMetin.DOGAL, 23L, Sahte.Bozulma.HAFIF, harfBoslugu = 0.5f)
-        val gercek = Stil.birlestir(listOf(Ayristirici.ayristir(bagimsiz.width, bagimsiz.height, Sahte.argb(bagimsiz), OrnekMetin.DOGAL).stilOlcumu))!!
+        // Altı satırlık tek sayfa oynamaları güvenilir ölçemez (satır başı oynaması bir tohumda 0.05, ötekinde 0.3
+        // çıkabilir); bu yüzden "gerçek" üç bağımsız sayfanın birleşimidir.
+        val gercek = Stil.birlestir((23L..25L).map { t ->
+            val bagimsiz = Sahte.sayfa(y, OrnekMetin.DOGAL, t, Sahte.Bozulma.HAFIF, harfBoslugu = 0.5f)
+            Ayristirici.ayristir(bagimsiz.width, bagimsiz.height, Sahte.argb(bagimsiz), OrnekMetin.DOGAL).stilOlcumu
+        })!!
         val metin = OrnekMetin.DENEME_METNI
-        val v1 = StilKarsilastirma.ortalama(gercek, StilKarsilastirma.uretilenStiller(b, metin, false, 1L..3L))
-        val v2 = StilKarsilastirma.ortalama(gercek, StilKarsilastirma.uretilenStiller(b, metin, true, 1L..3L))
+        val s1 = StilKarsilastirma.uretilenStiller(b, metin, false, 1L..3L)
+        val s2 = StilKarsilastirma.uretilenStiller(b, metin, true, 1L..3L)
+        val v1 = StilKarsilastirma.ortalama(gercek, s1)
+        val v2 = StilKarsilastirma.ortalama(gercek, s2)
         val harfV2 = v2.first { it.ad == "Kelime içi harf aralığı" }
         assertTrue(harfV2.fark < 0.25f, "V2 harf aralığı ${harfV2.uretilen} / gerçek ${harfV2.gercek}")
         assertTrue(StilKarsilastirma.ortalamaFark(v2) < StilKarsilastirma.ortalamaFark(v1),
-            "V2 ${StilKarsilastirma.ortalamaFark(v2)} V1 ${StilKarsilastirma.ortalamaFark(v1)}")
+            "V2 ${StilKarsilastirma.ortalamaFark(v2)} V1 ${StilKarsilastirma.ortalamaFark(v1)}\n" + StilKarsilastirma.tablo(gercek, s1, s2))
     }
 
     @Test

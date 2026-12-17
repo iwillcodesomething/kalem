@@ -87,7 +87,12 @@ class Stil(
             val xyOrt = ortanca(xyler)
             val olcekler = if (xyOrt != null && xyOrt > 0f) xyler.map { it / xyOrt } else emptyList()
             val araliklar = olcumler.flatMap { it.satirAraliklari }
-            val solKenarlar = olcumler.flatMap { o -> o.satirlar.map { it.solX } }
+            // Satır başı oynaması her sayfanın kendi ortancasına göre ölçülür: iki sayfanın kenar boşluğu
+            // farklıysa bu, satır başının oynaması değildir.
+            val solKenarlar = olcumler.flatMap { o ->
+                val m = ortanca(o.satirlar.map { it.solX }) ?: 0f
+                o.satirlar.map { it.solX - m }
+            }
 
             val ha = ortanca(harf.map { it.bosluk }) ?: 0.16f
             val (sag, sol) = harfeOzgu(harf, ha)

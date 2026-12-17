@@ -179,3 +179,29 @@ CI'da aynı durumun açık lisanslı benzeri ("kareli defter" testi) çalışır
 - Ölçüm: profille yazılan sayfa gerçek fotoğraf gibi yeniden ayrıştırılır, ölçülen stil gerçek sayfanınkiyle
   özellik özellik karşılaştırılır (`DEGERLENDIRME.md` bölüm 4).
 
+## K-18 — V2.1: en iyi yazılışlar ve elle çıkarma (18 Aralık 2026)
+
+- İstek (Ekrem): çıktıda seçilen `l`, kendisinin kötü yazdığı bir yazılıştı; en iyi yazılış seçilmeli.
+- Otomatik seçim (`Kalite`): bir harfin en az üç yazılışı varsa her biri kardeşleriyle karşılaştırılır ve şu
+  durumlarda kullanılmaz:
+  - **Parça eksik:** noktalı karakterde (`ijöüİÖÜ!?:;`) tek parça kalmış, yani nokta kesilmemiş. `ğ` ve
+    çengelli harfler sayılmaz: işaret çoğu kişide gövdeye değer.
+  - **Parça fazla:** noktasız harfte kardeşlerinin çoğundan çok parça (kırık çizgi, leke).
+  - **Boy:** kardeşlerinin ortancasından 1,5 kattan çok büyük ya da küçük; kardeşleri kendi aralarında
+    tutarlıysa (yoksa hangisinin ayrıksı olduğu belli değildir).
+  - **Taban:** harfin hem üstü hem altı aynı yöne 0,35 x yüksekliğinden çok kaymış. Yalnızca alt uç
+    oynaması (ör. `y` kuyruğunun uzunluğu) doğal farktır, sorun sayılmaz.
+  - **Biçim** (yalnızca 5+ yazılışta): kardeşlerine ortalama benzerliği ortancadan 0,15 düşük ve 0,60'ın altında.
+  Harfin en az bir yazılışı her zaman kalır. Uygulamada "En iyi yazılışlarım" anahtarı, becerede
+  `--tum-yazilislar` ile kapatılır.
+- Yazı tiplerinden çizilmiş başvuru harfleriyle "okunaklılık" puanı denendi ve bırakıldı: 32×32 piksel
+  benzerliği gerçek harflerin çoğunu başka harfe daha yakın buluyordu; karar vermeye yetecek kadar güvenilir değil.
+- "Bunu kötü yazmışım" yargısını ancak yazan verebilir. Bu yüzden uygulamada **Harflerim** ekranı eklendi:
+  profildeki her yazılış görünür, otomatik ayrılanlar soluk ve nedeni altında yazılıdır; bir yazılışa dokunup
+  profilden çıkarılabilir. Becerede: `harfler PROFIL.klm --cikti harfler.png` ile numaralı tablo,
+  `cikar PROFIL.klm l:2` ile çıkarma. Bir harfin son yazılışı çıkarılamaz.
+- Profil biçimi değişmedi: otomatik seçim her yazışta yeniden hesaplanır, elle çıkarılan yazılış dosyadan silinir.
+- Yan düzeltme: satır başı oynaması artık her sayfanın kendi ortancasına göre ölçülür (iki sayfanın kenar
+  boşluğu farklıysa bu, oynama sayılmamalı). Tek sayfalı profilde sonuç değişmez.
+- Kotlin ve Python aynı kararları verir (çapraz denetim: 844 yazılışta farklı karar 0, benzerlik bit bit aynı).
+

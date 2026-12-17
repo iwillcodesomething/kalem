@@ -110,6 +110,15 @@ class HarfBankasi:
             self.ekle(Glif(x.karakter, x.en, x.boy, x.alfa, x.taban_y, x.x_yukseklik, sayfa))
         self.sayfa_sayisi += 1
 
+    def cikar(self, c: str, sira: int) -> bool:
+        """Bir yazılışı profilden çıkarır (kullanıcı "bunu kötü yazmışım" dediğinde). sira 0'dan başlar.
+        Karakterin son yazılışı çıkarılamaz; o zaman False döner."""
+        liste = self.glifler.get(c)
+        if liste is None or not (0 <= sira < len(liste)) or len(liste) <= 1:
+            return False
+        del liste[sira]
+        return True
+
     @property
     def karakter_sayisi(self) -> int:
         return len(self.glifler)

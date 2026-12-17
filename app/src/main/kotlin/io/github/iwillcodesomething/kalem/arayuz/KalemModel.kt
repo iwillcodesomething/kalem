@@ -18,6 +18,7 @@ import kalem.cekirdek.Damga
 import kalem.cekirdek.Fotograf
 import kalem.cekirdek.FotografRaporu
 import kalem.cekirdek.HarfBankasi
+import kalem.cekirdek.Kalite
 import kalem.cekirdek.Kagit
 import kalem.cekirdek.Korumalar
 import kalem.cekirdek.Onay
@@ -37,6 +38,8 @@ sealed class Ekran {
     data object Ornek : Ekran()
     data object Sonuc : Ekran()
     data class Yaz(val profilId: String) : Ekran()
+    /** Profildeki tüm yazılışlar; kullanıcı kötü yazdığı birini çıkarabilir (V2.1). */
+    data class Harfler(val profilId: String, val yazdan: Boolean) : Ekran()
     data object Damga : Ekran()
     data object Bilgi : Ekran()
 }
@@ -98,6 +101,56 @@ class KalemModel(app: Application) : AndroidViewModel(app) {
         stilAcik = acik
         tercihler.edit().putBoolean("stil", acik).apply()
     }
+    /** Kardeşlerinden açıkça ayrılan (bozuk) yazılışları kullanma (V2.1, K-18). Varsayılan açık. */
+    var enIyiAcik by mutableStateOf(tercihler.getBoolean("eniyi", true))
+        private set
+
+    fun enIyiAyarla(acik: Boolean) {
+        enIyiAcik = acik
+        tercihler.edit().putBoolean("eniyi", acik).apply()
+    }
+
+    // --- Harflerim ---
+    /** Harflerim ekranında açık profil ve her yazılışın otomatik değerlendirmesi. */
+    var harfProfili by mutableStateOf<HarfBankasi?>(null)
+        private set
+    var harfDegerlendirme by mutableStateOf<Map<Char, List<Kalite.Degerlendirme>>>(emptyMap())
+        private set
+
+    fun harflereGit(id: String, yazdan: Boolean) {
+        harfProfili = null
+        harfDegerlendirme = emptyMap()
+        ekran = Ekran.Harfler(id, yazdan)
+        calis("Harfler yükleniyor…") {
+            val (b, d) = withContext(Dispatchers.Default) {
+                val b = depo.yukle(id)
+                b to Kalite.degerlendir(b)
+            }
+            harfProfili = b
+            harfDegerlendirme = d
+        }
+    }
+
+    /** Bir yazılışı profilden çıkarır ve profili kaydeder. Son yazılış çıkarılamaz. */
+    fun yazilisCikar(id: String, c: Char, sira: Int) {
+        val b = harfProfili ?: return
+        if (!b.cikar(c, sira)) {
+            hata = "Bu, \"$c\" harfinin son yazılışı; çıkarılamaz. Önce aynı harfi yeniden yazdığın bir sayfa ekle."
+            return
+        }
+        calis("Kaydediliyor…") {
+            val d = withContext(Dispatchers.IO) {
+                depo.kaydet(b, id)
+                Kalite.degerlendir(b)
+            }
+            harfProfili = null
+            harfProfili = b
+            harfDegerlendirme = d
+            profiller = withContext(Dispatchers.IO) { depo.liste() }
+            cikti = null
+        }
+    }
+
     private var tohum = Random.nextLong()
 
     // --- Damga ---
@@ -255,6 +308,7 @@ class KalemModel(app: Application) : AndroidViewModel(app) {
             tohum = tohum,
             damga = damgaAcik,
             stilKullan = stilAcik,
+            enIyiYazilislar = enIyiAcik,
         )
         val metin = yaziMetni
         calis("Yazılıyor…") {
@@ -300,9 +354,11 @@ class KalemModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun geri() {
-        ekran = when (ekran) {
+        val e = ekran
+        ekran = when (e) {
             Ekran.Ornek -> Ekran.Onay
             Ekran.Sonuc -> Ekran.Ornek
+            is Ekran.Harfler -> if (e.yazdan) Ekran.Yaz(e.profilId) else Ekran.Ana
             else -> Ekran.Ana
         }
         if (ekran == Ekran.Ana) yenile()

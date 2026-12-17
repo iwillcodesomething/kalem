@@ -13,6 +13,10 @@ import javax.imageio.ImageIO
  * Dizine yazar: ornek.png, dogal.png (sahte sayfalar), kotlin.klm (iki sayfadan, stilli sürüm 2 profil),
  * kotlin-stil.png / kotlin-stilsiz.png (damgasız, tohum 7). Dizinde python.klm varsa okur, aynı baytlarla
  * geri yazılıp yazılmadığını ve stilini yazdırır, onunla da python-profil-kotlin.png üretir.
+ *
+ * V2.1 (harf kalitesi): kotlin-kalite.txt (kotlin.klm, kotlin-ornek.klm ve bozuk yazılışlı kotlin-bozuk.klm için
+ * her yazılışın Kalite kararı: kullan, sorunlar, benzerlik bitleri) ve kotlin-bozuk-secimli.png /
+ * kotlin-bozuk-tum.png (bozuk profilden, otomatik seçim açık / kapalı; damgasız, tohum 7).
  */
 fun main(args: Array<String>) {
     val dizin = File(args[0]).apply { mkdirs() }
@@ -49,6 +53,43 @@ fun main(args: Array<String>) {
     }
     println("kotlin stil: ${b.stil}")
     yazdir(b.stil!!)
+
+    // V2.1: kalite kararları. Bozuk profil: noktası kesilmiş i, yarı boyda a, satırdan yukarı kaymış e (ilk yazılışlar).
+    val bozuk = HarfBankasi("Caveat", b.onay)
+    for ((_, l) in b.glifler) for (g in l) bozuk.ekle(g)
+    bozuk.sayfaSayisi = b.sayfaSayisi
+    bozuk.stil = b.stil
+    run {
+        fun kopya(g: Glif, alfa: ByteArray = g.alfa, tabanY: Float = g.tabanY, xy: Float = g.xYukseklik) =
+            Glif(g.karakter, g.en, g.boy, alfa, tabanY, xy, g.sayfa)
+        val i0 = bozuk.glifler['i']!![0]
+        val k = Kalite.murekkepKutusu(i0)
+        val noktasiz = i0.alfa.copyOf()
+        val govdeUstu = (k[1] until k[3]).first { y -> (0 until i0.en).count { x -> (i0.alfa[y * i0.en + x].toInt() and 255) > 25 } == 0 }
+        for (y in 0..govdeUstu) for (x in 0 until i0.en) noktasiz[y * i0.en + x] = 0
+        bozuk.glifler['i']!![0] = kopya(i0, alfa = noktasiz)
+        bozuk.glifler['a']!![0] = bozuk.glifler['a']!![0].let { kopya(it, xy = it.xYukseklik * 2f) }
+        bozuk.glifler['e']!![0] = bozuk.glifler['e']!![0].let { kopya(it, tabanY = it.tabanY - 0.8f * it.xYukseklik) }
+    }
+    File(dizin, "kotlin-bozuk.klm").outputStream().use { bozuk.yaz(it) }
+    val ornekProfil = HarfBankasi.oku(ByteArrayInputStream(File(dizin, "kotlin-ornek.klm").readBytes()))
+    File(dizin, "kotlin-kalite.txt").printWriter().use { w ->
+        for ((ad, banka) in listOf("kotlin.klm" to b, "kotlin-ornek.klm" to ornekProfil, "kotlin-bozuk.klm" to bozuk)) {
+            var ayrilan = 0
+            for ((c, d) in Kalite.degerlendir(banka)) for ((i, x) in d.withIndex()) {
+                if (!x.kullan) ayrilan++
+                val sorunlar = x.sorunlar.joinToString(",") { it.name }.ifEmpty { "-" }
+                w.println(String.format(java.util.Locale.ROOT, "%s %04X %d %d %s %08x %.7f", ad, c.code, i,
+                    if (x.kullan) 1 else 0, sorunlar, java.lang.Float.floatToRawIntBits(x.benzerlik), x.benzerlik))
+            }
+            println("kalite $ad: ayrılan $ayrilan / ${banka.glifSayisi}")
+        }
+    }
+    for ((ad, secim) in listOf("kotlin-bozuk-secimli.png" to true, "kotlin-bozuk-tum.png" to false)) {
+        val y = Yazici.yaz(bozuk, OrnekMetin.DENEME_METNI, YaziAyari(tohum = 7L, damga = false, enIyiYazilislar = secim))
+        ImageIO.write(Sahte.bufferedImage(y.goruntu), "png", File(dizin, ad))
+        println("$ad: ${y.goruntu.en}x${y.goruntu.boy}")
+    }
     fun ciz(banka: HarfBankasi, ad: String, stilli: Boolean) {
         val y = Yazici.yaz(banka, OrnekMetin.DENEME_METNI, YaziAyari(tohum = 7L, damga = false, stilKullan = stilli))
         ImageIO.write(Sahte.bufferedImage(y.goruntu), "png", File(dizin, ad))

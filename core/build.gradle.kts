@@ -51,6 +51,7 @@ tasks.register<JavaExec>("tani") {
     mainClass.set("kalem.cekirdek.TaniKt")
     systemProperty("java.awt.headless", "true")
     systemProperty("kalem.tani", "1")
+    systemProperty("kalem.cikar", (project.findProperty("cikar") as String?) ?: "")
     maxHeapSize = "2g"
     args(
         rootProject.file((project.findProperty("foto") as String?) ?: "gercek-ornekler/sayfa.jpg").path,

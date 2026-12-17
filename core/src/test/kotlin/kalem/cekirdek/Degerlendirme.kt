@@ -25,13 +25,32 @@ fun main(args: Array<String>) {
     rapor.appendLine("| Bozulma | Eşlenen satır | Kesilen harf | Doğru karaktere atanan |")
     rapor.appendLine("|---|---|---|---|")
     val toplamSatir = OrnekMetin.SATIRLAR.size
-    for ((ad, boz) in listOf("Yok" to Sahte.Bozulma.YOK, "Hafif" to Sahte.Bozulma.HAFIF, "Kaba" to Sahte.Bozulma.KABA)) {
+    fun duz(boz: Sahte.Bozulma): (String, Int) -> AyristirmaSonucu = { y, wi ->
+        Sahte.banka(y, Sahte.sayfa(y, OrnekMetin.METIN, 100L + wi, boz), OrnekMetin.METIN).second
+    }
+    fun telefon(karanlik: Float): (String, Int) -> AyristirmaSonucu = { y, wi ->
+        val foto = Sahte.telefonFotografi(Sahte.sayfa(y, OrnekMetin.METIN, 100L + wi), 400L + wi, karanlik)
+        val h = Fotograf.hazirla(foto.width, foto.height, Sahte.argb(foto))
+        if (wi == 0 && karanlik == 0f) {
+            ImageIO.write(foto, "png", File(dizin, "telefon-fotografi-$y.png"))
+            ImageIO.write(griResim(h.goruntu), "png", File(dizin, "telefon-duzeltilmis-$y.png"))
+        }
+        if (h.rapor.hata != null) AyristirmaSonucu(emptyList(), emptyList(), 0f, listOf(h.rapor.hata!!))
+        else Ayristirici.ayristir(h.goruntu, OrnekMetin.METIN)
+    }
+    val ayristirmaDurumlari = listOf(
+        "Yok" to duz(Sahte.Bozulma.YOK),
+        "Hafif" to duz(Sahte.Bozulma.HAFIF),
+        "Kaba" to duz(Sahte.Bozulma.KABA),
+        "Telefon: masada eğik çekim, lamba" to telefon(0f),
+        "Telefon: aynısı, loş oda" to telefon(0.55f),
+    )
+    for ((ad, uret) in ayristirmaDurumlari) {
         var satir = 0
         var harf = 0
         var dogru = 0
         for ((wi, y) in Sahte.YAZARLAR.withIndex()) {
-            val img = Sahte.sayfa(y, OrnekMetin.METIN, 100L + wi, boz)
-            val (_, s) = Sahte.banka(y, img, OrnekMetin.METIN)
+            val s = uret(y, wi)
             satir += s.basariliSatir
             harf += s.glifler.size
             dogru += dogruAtanan(y, s.glifler)
@@ -134,3 +153,12 @@ private fun kucult(img: BufferedImage, o: Double): BufferedImage {
     return c
 }
 
+
+private fun griResim(g: GriGoruntu): BufferedImage {
+    val img = BufferedImage(g.en, g.boy, BufferedImage.TYPE_INT_RGB)
+    for (i in g.v.indices) {
+        val d = (g.v[i] * 255).toInt().coerceIn(0, 255)
+        img.setRGB(i % g.en, i / g.en, (d shl 16) or (d shl 8) or d)
+    }
+    return img
+}

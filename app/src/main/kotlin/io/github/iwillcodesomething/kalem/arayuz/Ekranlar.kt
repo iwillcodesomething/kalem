@@ -308,8 +308,12 @@ private fun SonucEkrani(model: KalemModel) {
                 bitmap = remember(b) { b.asImageBitmap() },
                 contentDescription = "Örnek sayfa",
                 contentScale = ContentScale.Fit,
-                modifier = Modifier.fillMaxWidth().height(200.dp).border(1.dp, Color(0x22000000)),
+                modifier = Modifier.fillMaxWidth().height(260.dp).border(1.dp, Color(0x22000000)),
             )
+        }
+        model.sonRapor?.let { r ->
+            r.hata?.let { BilgiKarti(it) }
+            Text(r.ozet, fontSize = 12.sp, color = Color(0xFF6B7280))
         }
         if (s != null) {
             val beklenen = s.satirlar.sumOf { it.beklenen.length }

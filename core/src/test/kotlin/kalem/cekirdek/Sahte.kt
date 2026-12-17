@@ -111,6 +111,50 @@ object Sahte {
         return cikis
     }
 
+    /**
+     * Sayfayı masa üstünde, telefonla eğik açıdan çekilmiş gibi gösterir: koyu arka plan, perspektif,
+     * lamba ışığı (bir köşe daha karanlık), sıcak renk, gürültü. [karanlik] 0..1 arası, ışığı kısar.
+     */
+    fun telefonFotografi(sayfa: BufferedImage, tohum: Long, karanlik: Float = 0f): BufferedImage {
+        val rnd = Random(tohum)
+        val en = 2600
+        val boy = 2200
+        val sw = sayfa.width.toFloat()
+        val sh = sayfa.height.toFloat()
+        val kaynak = argb(sayfa)
+        // Kâğıdın fotoğraftaki köşeleri: hafif yamuk (kamera eğik tutulmuş).
+        fun j() = (rnd.nextFloat() - 0.5f) * 120f
+        val kose = listOf(
+            330f + j() to 360f + j(),
+            2270f + j() to 300f + j(),
+            2380f + j() to 1880f + j(),
+            220f + j() to 1820f + j(),
+        )
+        val h = Fotograf.homografi(kose, listOf(0f to 0f, 1f to 0f, 1f to 1f, 0f to 1f))
+        val img = BufferedImage(en, boy, BufferedImage.TYPE_INT_RGB)
+        for (y in 0 until boy) for (x in 0 until en) {
+            val w = h[6] * x + h[7] * y + 1f
+            val u = (h[0] * x + h[1] * y + h[2]) / w
+            val v = (h[3] * x + h[4] * y + h[5]) / w
+            var r: Float; var g: Float; var b: Float
+            if (u in 0f..1f && v in 0f..1f) {
+                val p = kaynak[(v * (sh - 1)).toInt() * sayfa.width + (u * (sw - 1)).toInt()]
+                r = ((p shr 16) and 255).toFloat(); g = ((p shr 8) and 255).toFloat(); b = (p and 255).toFloat()
+            } else {
+                // Koyu ahşap masa.
+                val dalga = 12f * sin(y / 23f + sin(x / 300f) * 3f)
+                r = 95f + dalga; g = 68f + dalga * 0.8f; b = 48f + dalga * 0.6f
+            }
+            val isik = (1f - karanlik) * (1f - 0.35f * (x.toFloat() / en) * (y.toFloat() / boy))
+            val n = gauss(rnd) * 5f
+            val rr = (r * isik * 1.02f + n).toInt().coerceIn(0, 255)
+            val gg = (g * isik * 0.97f + n).toInt().coerceIn(0, 255)
+            val bb = (b * isik * 0.88f + n).toInt().coerceIn(0, 255)
+            img.setRGB(x, y, (rr shl 16) or (gg shl 8) or bb)
+        }
+        return jpeg(img, 0.85f)
+    }
+
     private fun gauss(r: Random): Float {
         val u = r.nextDouble(1e-9, 1.0)
         val v = r.nextDouble()

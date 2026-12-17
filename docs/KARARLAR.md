@@ -92,3 +92,14 @@ tutarlı olduğu için ölçümün iyimser olduğu her raporda yazılır.
 Her sürüm kendi dalında (`v0-temel`, …) ve taslak PR olarak gelir. Ekrem "birleştir" demeden `main`'e
 bir şey girmez. Her gönderimde CI testleri, ölçümü, APK'yı ve emülatör testini çalıştırır; geçerse
 Releases'a koyar.
+
+## K-13. Fotoğraf ayrıştırmadan önce denetlenir ve kâğıt kesilir (17 Aralık 2026)
+
+İlk S25+ denemesinde fotoğraf önizlemesi tamamen siyah geldi ve uygulama buna rağmen harf aramaya devam etti.
+Bundan sonra:
+
+- Fotoğraf iki yolla okunur (ImageDecoder, olmazsa BitmapFactory + EXIF), sRGB 8 bite çevrilir; biri siyah
+  gelirse diğeri denenir. Kamera dosyası boşsa ya da yazılmaya devam ediyorsa beklenir, boş kalırsa açıkça söylenir.
+- Karanlık (en açık bölgesi bile koyu) ya da tek renk fotoğraf reddedilir; ekranda nedeni ve ölçülen parlaklık yazar.
+- Kâğıt arka plandan ayrışıyorsa dört köşesi bulunur, perspektif düzeltilir, yalnızca kâğıt ayrıştırılır.
+  Önizlemede artık bu düzeltilmiş kâğıt gösterilir.

@@ -128,4 +128,42 @@ class CekirdekTest {
         val s = Ayristirici.satirEsle(listOf(18, 2, 14, 18), listOf(18, 14, 18, 10))
         assertEquals(listOf(0, 2, 3, -1), s.toList())
     }
+
+    @Test
+    fun masaUstundeEgikCekilenFotograftaKagitBulunurVeHarflerCikar() {
+        val sayfa = Sahte.sayfa("Kalam", OrnekMetin.METIN, 31)
+        val foto = Sahte.telefonFotografi(sayfa, 7)
+        val h = Fotograf.hazirla(foto.width, foto.height, Sahte.argb(foto))
+        assertNull(h.rapor.hata)
+        assertTrue(h.rapor.kagitKesildi, h.rapor.ozet)
+        val s = Ayristirici.ayristir(h.goruntu, OrnekMetin.METIN)
+        val oran = dogruAtanan("Kalam", s.glifler).toDouble() / s.glifler.size
+        assertTrue(oran >= 0.9, "doğru atanma: $oran")
+        val toplam = OrnekMetin.METIN.count { !it.isWhitespace() }
+        assertTrue(s.glifler.size >= toplam * 0.9, "kesilen ${s.glifler.size}/$toplam")
+        assertTrue(s.basariliSatir >= 9, "eşlenen satır ${s.basariliSatir}")
+    }
+
+    @Test
+    fun siyahVeBosFotografReddedilir() {
+        val siyah = IntArray(300 * 400) { 0xFF050505.toInt() }
+        val r1 = Fotograf.hazirla(300, 400, siyah).rapor
+        assertNotNull(r1.hata)
+        val gri = IntArray(300 * 400) { 0xFF8A8A8A.toInt() }
+        assertNotNull(Fotograf.hazirla(300, 400, gri).rapor.hata)
+        // Karanlık ama okunabilir oda ışığı reddedilmez.
+        val sayfa = Sahte.sayfa("Caveat", OrnekMetin.METIN, 3)
+        val los = Sahte.telefonFotografi(sayfa, 9, karanlik = 0.55f)
+        val h = Fotograf.hazirla(los.width, los.height, Sahte.argb(los))
+        assertNull(h.rapor.hata, h.rapor.ozet)
+        assertTrue(Ayristirici.ayristir(h.goruntu, OrnekMetin.METIN).basariliSatir >= 8)
+    }
+
+    @Test
+    fun ekraniDolduranSayfaKesilmez() {
+        val sayfa = Sahte.sayfa("Kalam", OrnekMetin.METIN, 5, Sahte.Bozulma.HAFIF)
+        val h = Fotograf.hazirla(sayfa.width, sayfa.height, Sahte.argb(sayfa))
+        assertNull(h.rapor.hata)
+        assertTrue(!h.rapor.kagitKesildi, h.rapor.ozet)
+    }
 }

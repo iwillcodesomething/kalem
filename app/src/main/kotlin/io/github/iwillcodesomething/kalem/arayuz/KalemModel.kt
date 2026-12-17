@@ -15,6 +15,8 @@ import io.github.iwillcodesomething.kalem.veri.ProfilOzeti
 import kalem.cekirdek.AyristirmaSonucu
 import kalem.cekirdek.Ayristirici
 import kalem.cekirdek.Damga
+import kalem.cekirdek.Fotograf
+import kalem.cekirdek.FotografRaporu
 import kalem.cekirdek.HarfBankasi
 import kalem.cekirdek.Kagit
 import kalem.cekirdek.Korumalar
@@ -59,6 +61,7 @@ class KalemModel(app: Application) : AndroidViewModel(app) {
     var sonAyristirma by mutableStateOf<AyristirmaSonucu?>(null)
         private set
     var sonFotograf by mutableStateOf<Bitmap?>(null)
+    var sonRapor by mutableStateOf<FotografRaporu?>(null)
         private set
     var taslakOnay: Onay? = null
     var taslakAd: String = ""
@@ -110,6 +113,7 @@ class KalemModel(app: Application) : AndroidViewModel(app) {
         taslak = null
         sonAyristirma = null
         sonFotograf = null
+        sonRapor = null
         taslakOnay = null
         ekran = Ekran.Onay
     }
@@ -132,11 +136,17 @@ class KalemModel(app: Application) : AndroidViewModel(app) {
         }
         calis("Harfler ayrılıyor…") {
             val ctx = getApplication<Application>()
-            val (bmp, sonuc) = withContext(Dispatchers.Default) {
+            val (bmp, rapor, sonuc) = withContext(Dispatchers.Default) {
                 val b = Goruntuler.oku(ctx, uri)
-                b to Ayristirici.ayristir(b.width, b.height, Goruntuler.argb(b), metin)
+                val h = Fotograf.hazirla(b.width, b.height, Goruntuler.argb(b))
+                if (h.rapor.hata != null) {
+                    Triple(b, h.rapor, null)
+                } else {
+                    Triple(Goruntuler.griBitmap(h.goruntu), h.rapor, Ayristirici.ayristir(h.goruntu, metin))
+                }
             }
             sonFotograf = bmp
+            sonRapor = rapor
             sonAyristirma = sonuc
             ekran = Ekran.Sonuc
         }
@@ -153,6 +163,7 @@ class KalemModel(app: Application) : AndroidViewModel(app) {
         taslak = t
         sonAyristirma = null
         sonFotograf = null
+        sonRapor = null
     }
 
     fun taslagiKaydet() {
@@ -177,8 +188,10 @@ class KalemModel(app: Application) : AndroidViewModel(app) {
             val onay = Onay(OnayTuru.ORNEK_YAZI_TIPI, "Kalam yazı tipi (OFL)", System.currentTimeMillis())
             val (bmp, sonuc) = withContext(Dispatchers.Default) {
                 val b = OrnekSayfaCizici.ciz(ctx, OrnekMetin.METIN, Random.nextLong())
-                b to Ayristirici.ayristir(b.width, b.height, Goruntuler.argb(b), OrnekMetin.METIN)
+                val h = Fotograf.hazirla(b.width, b.height, Goruntuler.argb(b))
+                b to Ayristirici.ayristir(h.goruntu, OrnekMetin.METIN)
             }
+            sonRapor = null
             taslakAd = "Örnek: Kalam yazı tipi"
             taslakOnay = onay
             taslak = HarfBankasi(taslakAd, onay)

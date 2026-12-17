@@ -169,7 +169,7 @@ class KalemModel(app: Application) : AndroidViewModel(app) {
         if (s.glifler.isEmpty()) {
             hata = "Bu sayfadan harf çıkmadı."; return
         }
-        t.ekle(s.glifler)
+        t.ekle(s)
         taslak = t
         sonAyristirma = null
         sonFotograf = null

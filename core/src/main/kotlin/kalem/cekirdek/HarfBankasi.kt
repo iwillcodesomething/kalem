@@ -4,6 +4,7 @@ import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.io.InputStream
 import java.io.OutputStream
+import kotlin.math.max
 
 /**
  * Örnek sayfadan kesilmiş tek bir harf görüntüsü.
@@ -39,6 +40,25 @@ class Glif(
         }
         if (b < a) 0 until en else a..b
     }
+
+    /**
+     * Koyu mürekkebin yatay aralığı. Fotoğrafta harf aralığı eşiklenmiş (koyu) mürekkepten ölçüldüğü için
+     * öğrenilmiş aralıklarla dizerken bu kullanılır; soluk kenar halesi aralığı şişirmesin.
+     */
+    val koyuAralik: IntRange by lazy {
+        var enKoyu = 0
+        for (v in alfa) enKoyu = max(enKoyu, v.toInt() and 255)
+        val esik = max(21, enKoyu * 2 / 5)
+        var a = en
+        var b = -1
+        for (y in 0 until boy) for (x in 0 until en) {
+            if ((alfa[y * en + x].toInt() and 255) >= esik) {
+                if (x < a) a = x
+                if (x > b) b = x
+            }
+        }
+        if (b < a) murekkepAraligi else a..b
+    }
 }
 
 enum class OnayTuru { KENDI_YAZIM, IZINLI_BASKASI, ORNEK_YAZI_TIPI }
@@ -50,6 +70,20 @@ data class Onay(val tur: OnayTuru, val kisi: String, val zaman: Long)
 class HarfBankasi(val ad: String, val onay: Onay) {
     val glifler: MutableMap<Char, MutableList<Glif>> = sortedMapOf()
     var sayfaSayisi: Int = 0
+
+    /** Yazma davranışı (V2). Eski (sürüm 1) profillerde yoktur; yazıcı o zaman varsayılanları kullanır. */
+    var stil: Stil? = null
+
+    private val stilOlcumleri = ArrayList<Stil.Olcum>()
+
+    /** Bir sayfanın ayrıştırma sonucunu ekler: harfler ve yazma davranışı ölçümü. */
+    fun ekle(sonuc: AyristirmaSonucu) {
+        ekle(sonuc.glifler)
+        if (sonuc.stilOlcumu.satirlar.isNotEmpty()) {
+            stilOlcumleri.add(sonuc.stilOlcumu)
+            stil = Stil.birlestir(stilOlcumleri)
+        }
+    }
 
     fun ekle(g: Glif) {
         glifler.getOrPut(g.karakter) { mutableListOf() }.add(g)
@@ -69,8 +103,9 @@ class HarfBankasi(val ad: String, val onay: Onay) {
 
     fun yaz(cikis: OutputStream) {
         val o = DataOutputStream(cikis)
+        val st = stil
         o.writeInt(SIHIR)
-        o.writeInt(SURUM)
+        o.writeInt(if (st == null) 1 else SURUM)
         o.writeUTF(ad)
         o.writeUTF(onay.tur.name)
         o.writeUTF(onay.kisi)
@@ -87,18 +122,20 @@ class HarfBankasi(val ad: String, val onay: Onay) {
             o.writeShort(g.sayfa)
             o.write(g.alfa)
         }
+        if (st != null) st.yaz(o)
         o.flush()
     }
 
     companion object {
         private const val SIHIR = 0x4B4C4D31 // "KLM1"
-        private const val SURUM = 1
+        /** 1: yalnızca harfler. 2: harflerin ardından [Stil]. Stilsiz profil hâlâ sürüm 1 yazılır. */
+        private const val SURUM = 2
 
         fun oku(giris: InputStream): HarfBankasi {
             val i = DataInputStream(giris)
             require(i.readInt() == SIHIR) { "Bu bir Kalem profil dosyası değil" }
             val surum = i.readInt()
-            require(surum == SURUM) { "Desteklenmeyen profil sürümü: $surum" }
+            require(surum == 1 || surum == 2) { "Desteklenmeyen profil sürümü: $surum" }
             val ad = i.readUTF()
             val onay = Onay(OnayTuru.valueOf(i.readUTF()), i.readUTF(), i.readLong())
             val b = HarfBankasi(ad, onay)
@@ -115,6 +152,7 @@ class HarfBankasi(val ad: String, val onay: Onay) {
                 i.readFully(alfa)
                 b.ekle(Glif(c, en, boy, alfa, taban, xy, sayfa))
             }
+            if (surum >= 2) b.stil = Stil.oku(i)
             return b
         }
     }

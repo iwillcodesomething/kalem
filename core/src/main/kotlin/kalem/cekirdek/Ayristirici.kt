@@ -18,6 +18,8 @@ class AyristirmaSonucu(
     val satirlar: List<SatirRaporu>,
     val egimDerece: Float,
     val uyarilar: List<String>,
+    /** Yazma davranışı ölçümü (V2): aralıklar, taban oynaması, satır eğimi. */
+    val stilOlcumu: Stil.Olcum = Stil.Olcum(emptyList(), emptyList()),
 ) {
     val basariliSatir get() = satirlar.count { it.basarili }
 }
@@ -40,7 +42,7 @@ object Ayristirici {
     const val ISLEME_UZUN_KENAR = 2000
 
     private val TABAN_HARFLERI: Set<Char> =
-        ("abcdefhiklmnorstuvwxzıöü" + "ABCDEFGHIJKLMNOPRSTUVYZQWXÖÜĞİ" + "0123456789" + ".:").toSet()
+        ("abcdefhiklmnorstuvwxzıöü" + "ABCDEFGHIJKLMNOPRSTUVYZQWXÖÜĞİ" + "0123456789" + ".:!?").toSet()
     private val X_HARFLERI: Set<Char> = "acemnorsuvwxz".toSet()
     private val YUKSEK: Set<Char> = (OrnekMetin.BUYUK + OrnekMetin.RAKAM + "QWX").toSet()
 
@@ -66,7 +68,17 @@ object Ayristirici {
 
     fun ayristir(giris: GriGoruntu, metin: String): AyristirmaSonucu {
         val uyarilar = ArrayList<String>()
-        val beklenenler = metin.lines().map { s -> s.filterNot { it.isWhitespace() } }.filter { it.isNotEmpty() }
+        val hamSatirlar = metin.lines().filter { s -> s.any { !it.isWhitespace() } }
+        val beklenenler = hamSatirlar.map { s -> s.filterNot { it.isWhitespace() } }
+        // Her satırda, boşluk sonrası gelen (yeni kelimeyi başlatan) harflerin sırası.
+        val kelimeBaslari = hamSatirlar.map { s ->
+            val l = ArrayList<Boolean>()
+            var bosluk = false
+            for (c in s) {
+                if (c.isWhitespace()) bosluk = true else { l.add(bosluk && l.isNotEmpty()); bosluk = false }
+            }
+            l
+        }
         if (beklenenler.isEmpty()) return AyristirmaSonucu(emptyList(), emptyList(), 0f, listOf("Fotoğrafta ne yazdığını yazmalısın."))
 
         val (kucuk, _) = Islem.kucult(giris, ISLEME_UZUN_KENAR)
@@ -204,6 +216,7 @@ object Ayristirici {
 
         val glifler = ArrayList<Glif>()
         val raporlar = ArrayList<SatirRaporu>()
+        val olcumler = ArrayList<Pair<Int, Stil.SatirOlcumu>>()
         for ((ji, beklenen) in beklenenler.withIndex()) {
             val si = eslesme[ji]
             if (si < 0) {
@@ -246,12 +259,52 @@ object Ayristirici {
                 }
             }
             raporlar.add(SatirRaporu(ji + 1, beklenen, ilkSayi, true, if (ilkSayi != beklenen.length) "Düzeltilerek eşlendi." else ""))
+            olcumler.add(ji to satirOlc(satir, beklenen, kelimeBaslari[ji], xy, xler.size >= 3, tabanDogrusu, ::taban, n.en))
         }
         if (raporlar.none { it.basarili }) {
             uyarilar.add("Hiçbir satır eşlenemedi. Harfler arasında boşluk bırakıp satırları ayrı yazdığından emin ol.")
         }
         if (kalinlik >= 12f) uyarilar.add("Kalem çok kalın görünüyor; tükenmez ya da ince uçlu kalem daha iyi sonuç verir.")
-        return AyristirmaSonucu(glifler, raporlar, egim, uyarilar)
+        return AyristirmaSonucu(glifler, raporlar, egim, uyarilar, Stil.Olcum(olcumler.map { it.second }, satirAraliklari(olcumler)))
+    }
+
+    private fun satirOlc(
+        satir: List<Grup>, beklenen: String, kelimeBasi: List<Boolean>, xy: Float, xyGuvenilir: Boolean,
+        dogru: Pair<Float, Float>?, taban: (Float) -> Float, sayfaEni: Int,
+    ): Stil.SatirOlcumu {
+        val harf = ArrayList<Stil.HarfBoslugu>()
+        val kelime = ArrayList<Float>()
+        val ayrik = ArrayList<Float>()
+        // Kelime numarası ve uzunluğu: örnek sayfadaki tek harflik "kelimeler" arasındaki boşluk gerçek kelime
+        // aralığı değildir (harfler kasten ayrı yazılır), ayrı tutulur.
+        val kelimeNo = IntArray(satir.size)
+        for (k in 1 until satir.size) kelimeNo[k] = kelimeNo[k - 1] + if (kelimeBasi.getOrElse(k) { false }) 1 else 0
+        val uzunluk = kelimeNo.toList().groupingBy { it }.eachCount()
+        for (k in 1 until satir.size) {
+            val b = (satir[k].x0 - satir[k - 1].x1 - 1) / xy
+            if (kelimeNo[k] == kelimeNo[k - 1]) harf.add(Stil.HarfBoslugu(beklenen[k - 1], beklenen[k], b))
+            else if (uzunluk[kelimeNo[k]]!! >= 2 && uzunluk[kelimeNo[k - 1]]!! >= 2) kelime.add(b)
+            else ayrik.add(b)
+        }
+        val artiklar = if (dogru == null) emptyList() else
+            satir.indices.filter { beklenen[it] in TABAN_HARFLERI && beklenen[it] !in ".:!?" }.map { (satir[it].y1 - taban(satir[it].mx)) / xy }
+        val egimDerece = dogru?.let { Math.toDegrees(kotlin.math.atan(it.second.toDouble())).toFloat() }
+        return Stil.SatirOlcumu(
+            xy = xy, xyGuvenilir = xyGuvenilir, tabanY = taban(sayfaEni / 2f), solX = satir.first().x0 / xy,
+            egimDerece = egimDerece, harfBosluklari = harf, kelimeBosluklari = kelime, ayrikBosluklar = ayrik, tabanArtiklari = artiklar,
+        )
+    }
+
+    /** Ardışık iki satırın taban çizgileri arasındaki uzaklık, x yüksekliği cinsinden. */
+    private fun satirAraliklari(olcumler: List<Pair<Int, Stil.SatirOlcumu>>): List<Float> {
+        val l = ArrayList<Float>()
+        for (i in 1 until olcumler.size) {
+            val (ja, a) = olcumler[i - 1]; val (jb, b) = olcumler[i]
+            if (jb != ja + 1) continue
+            val d = (b.tabanY - a.tabanY) / ((a.xy + b.xy) / 2f)
+            if (d > 1f) l.add(d)
+        }
+        return l
     }
 
     /**

@@ -47,7 +47,7 @@ object Sahte {
     }
 
     /** Yazarın, verilen metni harfleri ayrı ayrı yazarak doldurduğu sayfa. */
-    fun sayfa(yazar: String, metin: String, tohum: Long, bozulma: Bozulma = Bozulma.YOK, boyut: Float = 70f): BufferedImage {
+    fun sayfa(yazar: String, metin: String, tohum: Long, bozulma: Bozulma = Bozulma.YOK, boyut: Float = 70f, harfBoslugu: Float = 0.30f, satirEgimi: Float = 0f): BufferedImage {
         val rnd = Random(tohum)
         val font = yaziTipi(yazar, boyut)
         val satirlar = metin.lines()
@@ -65,7 +65,10 @@ object Sahte {
         val fm = g.fontMetrics
         for ((si, satir) in satirlar.withIndex()) {
             var x = 110f + rnd.nextFloat() * 20f
-            val taban = 90f + satirYuk * (si + 1) - satirYuk * 0.3f
+            val taban0 = 90f + satirYuk * (si + 1) - satirYuk * 0.3f
+            // Satır eğimi (derece): yalnızca V2 ölçümünde kullanılır; 0 iken eski sayfalar aynen çıkar.
+            val egim = if (satirEgimi > 0f) Math.toRadians(((rnd.nextFloat() - 0.5f) * 2f * satirEgimi).toDouble()).toFloat() else 0f
+            val x0 = x
             for (c in satir) {
                 if (c == ' ') {
                     x += boyut * 0.18f; continue
@@ -75,13 +78,13 @@ object Sahte {
                 val dy = (rnd.nextFloat() - 0.5f) * boyut * 0.05f
                 val eski = g.transform
                 val t = AffineTransform()
-                t.translate(x.toDouble(), (taban + dy).toDouble())
+                t.translate(x.toDouble(), (taban0 + (x - x0) * egim + dy).toDouble())
                 t.rotate(Math.toRadians(aci.toDouble()))
                 t.scale(olcek.toDouble(), olcek.toDouble())
                 g.transform(t)
                 g.drawString(c.toString(), 0f, 0f)
                 g.transform = eski
-                x += fm.charWidth(c) * olcek + boyut * 0.30f
+                x += fm.charWidth(c) * olcek + boyut * harfBoslugu
             }
         }
         g.dispose()
@@ -220,7 +223,7 @@ object Sahte {
     fun banka(yazar: String, img: BufferedImage, metin: String): Pair<HarfBankasi, AyristirmaSonucu> {
         val s = Ayristirici.ayristir(img.width, img.height, argb(img), metin)
         val b = HarfBankasi(yazar, Onay(OnayTuru.ORNEK_YAZI_TIPI, yazar, 0L))
-        b.ekle(s.glifler)
+        b.ekle(s)
         return b to s
     }
 

@@ -41,7 +41,7 @@ class UcanUcaTest {
         val sonuc = Ayristirici.ayristir(sayfa.width, sayfa.height, Goruntuler.argb(sayfa), OrnekMetin.METIN)
         assertTrue("eşlenen satır ${sonuc.basariliSatir}", sonuc.basariliSatir >= OrnekMetin.SATIRLAR.size - 1)
         val banka = HarfBankasi("test", Onay(OnayTuru.ORNEK_YAZI_TIPI, "Kalam", 0L))
-        banka.ekle(sonuc.glifler)
+        banka.ekle(sonuc)
         assertTrue("eksik: ${banka.eksikler()}", banka.eksikler().size <= 2)
 
         val depo = ProfilDeposu(ctx)

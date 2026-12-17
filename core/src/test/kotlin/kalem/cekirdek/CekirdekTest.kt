@@ -182,4 +182,47 @@ class CekirdekTest {
         assertNull(h.rapor.hata)
         assertTrue(!h.rapor.kagitKesildi, h.rapor.ozet)
     }
+
+    @Test
+    fun stilProfilDosyasindaSaklanirVeStilsizProfilEskiSurumdeKalir() {
+        val (banka, _) = kalam
+        val st = assertNotNull(banka.stil)
+        val o = ByteArrayOutputStream()
+        banka.yaz(o)
+        val bayt = o.toByteArray()
+        assertEquals(2, java.nio.ByteBuffer.wrap(bayt, 4, 4).int)
+        val geri = HarfBankasi.oku(ByteArrayInputStream(bayt))
+        val g = assertNotNull(geri.stil)
+        assertEquals(st.toString(), g.toString())
+        assertEquals(st.sag, g.sag)
+
+        val eski = HarfBankasi(banka.ad, banka.onay)
+        for (l in banka.glifler.values) l.forEach { eski.ekle(it) }
+        val o2 = ByteArrayOutputStream()
+        eski.yaz(o2)
+        assertEquals(1, java.nio.ByteBuffer.wrap(o2.toByteArray(), 4, 4).int)
+        assertNull(HarfBankasi.oku(ByteArrayInputStream(o2.toByteArray())).stil)
+    }
+
+    @Test
+    fun v2HarfAraliginiDogalSayfadanOgrenir() {
+        val y = "Kalam"
+        val (b, _) = Sahte.banka(y, Sahte.sayfa(y, OrnekMetin.METIN, 21L, Sahte.Bozulma.HAFIF, harfBoslugu = 0.5f), OrnekMetin.METIN)
+        assertFalse(b.stil!!.harfAraligiVar, "örnek sayfada kelime içi harf aralığı yok")
+        val dogal = Sahte.sayfa(y, OrnekMetin.DOGAL, 22L, Sahte.Bozulma.HAFIF, harfBoslugu = 0.5f)
+        b.ekle(Ayristirici.ayristir(dogal.width, dogal.height, Sahte.argb(dogal), OrnekMetin.DOGAL))
+        val st = b.stil!!
+        assertTrue(st.harfAraligiVar, st.toString())
+
+        // "Gerçek": aynı yazarın aynı ayarla, başka tohumla yazdığı bağımsız doğal sayfa.
+        val bagimsiz = Sahte.sayfa(y, OrnekMetin.DOGAL, 23L, Sahte.Bozulma.HAFIF, harfBoslugu = 0.5f)
+        val gercek = Stil.birlestir(listOf(Ayristirici.ayristir(bagimsiz.width, bagimsiz.height, Sahte.argb(bagimsiz), OrnekMetin.DOGAL).stilOlcumu))!!
+        val metin = OrnekMetin.DENEME_METNI
+        val v1 = StilKarsilastirma.ortalama(gercek, StilKarsilastirma.uretilenStiller(b, metin, false, 1L..3L))
+        val v2 = StilKarsilastirma.ortalama(gercek, StilKarsilastirma.uretilenStiller(b, metin, true, 1L..3L))
+        val harfV2 = v2.first { it.ad == "Kelime içi harf aralığı" }
+        assertTrue(harfV2.fark < 0.25f, "V2 harf aralığı ${harfV2.uretilen} / gerçek ${harfV2.gercek}")
+        assertTrue(StilKarsilastirma.ortalamaFark(v2) < StilKarsilastirma.ortalamaFark(v1),
+            "V2 ${StilKarsilastirma.ortalamaFark(v2)} V1 ${StilKarsilastirma.ortalamaFark(v1)}")
+    }
 }

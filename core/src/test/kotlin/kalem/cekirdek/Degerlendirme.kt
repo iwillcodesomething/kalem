@@ -128,9 +128,39 @@ fun main(args: Array<String>) {
         println("damga $ad guc=${d.guc} bulundu=${d.bulundu}")
     }
 
+    // --- V2: yazma davranışı ---
+    rapor.appendLine("\n## 4. Yazma davranışı (V2)\n")
+    rapor.appendLine("Her yazara ayrı bir harf aralığı ve satır eğimi verildi. Profil: örnek sayfa + doğal yazı sayfası. " +
+        "\"Gerçek\": aynı yazarın bağımsız üçüncü (doğal yazı) sayfasından ölçülen. V1/V2: profille yazılan deneme metni " +
+        "yeniden ayrıştırılıp ölçülür (5 tohum ortalaması). Değerler x yüksekliği cinsinden. Göreli fark |üretilen − gerçek| / max(gerçek, 0,1); 0,1 x yüksekliğinden küçük farklar gözle seçilmez.\n")
+    for ((y, bosluk, egim) in V2_YAZARLARI) {
+        val (b, _) = Sahte.banka(y, Sahte.sayfa(y, OrnekMetin.METIN, 500L, Sahte.Bozulma.HAFIF, harfBoslugu = bosluk, satirEgimi = egim), OrnekMetin.METIN)
+        val dogal = Sahte.sayfa(y, OrnekMetin.DOGAL, 501L, Sahte.Bozulma.HAFIF, harfBoslugu = bosluk, satirEgimi = egim)
+        b.ekle(Ayristirici.ayristir(dogal.width, dogal.height, Sahte.argb(dogal), OrnekMetin.DOGAL))
+        val bagimsiz = Sahte.sayfa(y, OrnekMetin.DENEME_METNI + "\n" + OrnekMetin.DOGAL, 502L, Sahte.Bozulma.HAFIF, harfBoslugu = bosluk, satirEgimi = egim)
+        val gercek = Stil.birlestir(listOf(Ayristirici.ayristir(bagimsiz.width, bagimsiz.height, Sahte.argb(bagimsiz), OrnekMetin.DENEME_METNI + "\n" + OrnekMetin.DOGAL).stilOlcumu))!!
+        val v1 = StilKarsilastirma.uretilenStiller(b, OrnekMetin.DENEME_METNI, false)
+        val v2 = StilKarsilastirma.uretilenStiller(b, OrnekMetin.DENEME_METNI, true)
+        rapor.appendLine("### $y (harf boşluğu ${"%.2f".format(bosluk)} em, satır eğimi ±${"%.1f".format(egim)}°)\n")
+        rapor.appendLine(StilKarsilastirma.tablo(gercek, v1, v2))
+        println("v2 $y fark v1=${StilKarsilastirma.ortalamaFark(StilKarsilastirma.ortalama(gercek, v1))} v2=${StilKarsilastirma.ortalamaFark(StilKarsilastirma.ortalama(gercek, v2))}")
+        if (y == V2_YAZARLARI[0].first) {
+            ImageIO.write(Sahte.bufferedImage(Yazici.yaz(b, OrnekMetin.DENEME_METNI, YaziAyari(sayfaEni = 1800, xYukseklik = 34f, tohum = 3L, damga = false, stilKullan = false)).goruntu), "png", File(dizin, "v1-$y.png"))
+            ImageIO.write(Sahte.bufferedImage(Yazici.yaz(b, OrnekMetin.DENEME_METNI, YaziAyari(sayfaEni = 1800, xYukseklik = 34f, tohum = 3L, damga = false)).goruntu), "png", File(dizin, "v2-$y.png"))
+            ImageIO.write(bagimsiz, "png", File(dizin, "gercek-$y.png"))
+        }
+    }
+
     File(dizin, "SONUC.md").writeText(rapor.toString())
     println(rapor)
 }
+
+/** V2 ölçümündeki yazarlar: yazı tipi, harf boşluğu (yazı tipi boyunun oranı), satır eğimi (±derece). */
+val V2_YAZARLARI = listOf(
+    Triple("Caveat", 0.12f, 1.2f),
+    Triple("Kalam", 0.50f, 0.4f),
+    Triple("PatrickHand", 0.28f, 2.0f),
+)
 
 /** Kesilen harflerin kaçı, yazı tipinin temiz çiziminde kendi karakterine en çok benziyor. */
 fun dogruAtanan(yazar: String, glifler: List<Glif>): Int {

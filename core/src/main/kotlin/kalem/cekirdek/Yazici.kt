@@ -27,6 +27,11 @@ class YaziAyari(
     val tohum: Long = 1L,
     /** Görünmez damga. Varsayılan açık; kullanıcı ayardan kapatabilir (docs/KARARLAR.md K-14). */
     val damga: Boolean = true,
+    /**
+     * Profilde öğrenilmiş yazma davranışı (V2) varsa aralık, taban oynaması, satır eğimi ve satır aralığı
+     * oradan alınır; [harfAraligi], [kelimeAraligi], [satirAraligi] yalnızca öğrenilemeyenler için kullanılır.
+     */
+    val stilKullan: Boolean = true,
 ) {
     companion object {
         const val MAVI = 0xFF1F3A8A.toInt()
@@ -63,14 +68,18 @@ object Yazici {
         '"' to '\'', '’' to '\'', '‘' to '\'', '“' to '\'', '”' to '\'', '–' to '-', '—' to '-',
     )
 
-    private class Yerlesim(val glif: Glif?, val c: Char, val olcek: Float, val aci: Float, val dy: Float, val baski: Float, val ilerleme: Float, val solBosluk: Float)
+    private class Yerlesim(val glif: Glif?, val c: Char, val olcek: Float, val aci: Float, val dy: Float, val baski: Float, var ilerleme: Float, val solBosluk: Float, val bosluk: Float = 0f)
 
     fun yaz(banka: HarfBankasi, metin: String, ayar: YaziAyari = YaziAyari()): YaziSonucu {
         val rnd = Random(ayar.tohum)
         val d = ayar.dogallik.coerceIn(0f, 2f)
         val xh = ayar.xYukseklik
         val kenar = 2.6f * xh
-        val satirYuk = ayar.satirAraligi * xh
+        val st = if (ayar.stilKullan) banka.stil else null
+        val harfOgrenildi = st != null && st.harfAraligiVar
+        val kelimeOgrenildi = st != null && st.kelimeBoslukSayisi >= 8
+        val kelimeAraligi = if (kelimeOgrenildi) st!!.kelimeAraligi.coerceIn(0.4f, 2.5f) else ayar.kelimeAraligi
+        val satirYuk = (st?.satirAraligi ?: ayar.satirAraligi) * xh
         val kullanilabilir = ayar.sayfaEni - 2 * kenar
         val eksik = LinkedHashSet<Char>()
         val yedek = LinkedHashSet<Char>()
@@ -110,14 +119,18 @@ object Yazici {
         fun yerlestir(c: Char): Yerlesim {
             val (g, ek) = glifSec(c)
             if (g == null) return Yerlesim(null, c, 1f, 0f, 0f, 1f, 0.55f * xh, 0f)
-            val olcek = xh / g.xYukseklik * ek * (1f + 0.035f * d * gauss())
-            val aci = 1.3f * d * gauss()
-            val dy = 0.05f * d * xh * gauss()
+            // Stil varsa: harfin her yazılışı zaten kendi eğimini ve boyunu taşır, yapay oynama azaltılır;
+            // taban oynaması ölçülen değerden gelir.
+            val olcek = xh / g.xYukseklik * ek * (1f + (if (st != null) 0.02f else 0.035f) * d * gauss())
+            val aci = (if (st != null) 0.5f else 1.3f) * d * gauss()
+            val dy = (st?.tabanSapma ?: 0.05f) * d * xh * gauss()
             val baski = (0.93f + 0.05f * d * gauss()).coerceIn(0.75f, 1f)
-            val mk = g.murekkepAraligi
+            val mk = if (st != null) g.koyuAralik else g.murekkepAraligi
             val genislik = (mk.last - mk.first + 1) * olcek
-            val bosluk = (ayar.harfAraligi + 0.045f * d * gauss()) * xh
-            return Yerlesim(g, c, olcek, aci, dy, baski, genislik + bosluk, mk.first * olcek)
+            val bosluk = if (harfOgrenildi) {
+                max(0f, st!!.harfAraligi + st.harfAraligiSapma * d * gauss()) * xh
+            } else (ayar.harfAraligi + 0.045f * d * gauss()) * xh
+            return Yerlesim(g, c, olcek, aci, dy, baski, genislik + bosluk, mk.first * olcek, bosluk)
         }
 
         // --- Satırlara böl ---
@@ -128,8 +141,17 @@ object Yazici {
             var gen = 0f
             for (k in kelimeler) {
                 val y = k.map { yerlestir(it) }
+                if (harfOgrenildi) for (i in 0 until y.size - 1) {
+                    // Harfe özgü boşluk: önceki harfin sağı ve sonrakinin solu.
+                    val a = st!!.sag[y[i].c] ?: 0f
+                    val b = st.sol[y[i + 1].c] ?: 0f
+                    y[i].ilerleme += max(a + b, -0.15f) * xh
+                }
+                // Öğrenilmiş kelime aralığı mürekkepten mürekkebe ölçülür: kelimenin son harfinden sonra harf
+                // aralığı eklenmez.
+                if (kelimeOgrenildi && y.isNotEmpty()) y.last().ilerleme -= y.last().bosluk
                 val kg = y.sumOf { it.ilerleme.toDouble() }.toFloat()
-                val ek = if (satir.isEmpty()) kg else kg + ayar.kelimeAraligi * xh
+                val ek = if (satir.isEmpty()) kg else kg + kelimeAraligi * xh
                 if (satir.isNotEmpty() && gen + ek > kullanilabilir) {
                     satirlar.add(satir); satir = ArrayList(); gen = 0f
                     satir.add(y); gen = kg
@@ -150,18 +172,22 @@ object Yazici {
         val mb = ayar.murekkep and 255
         for ((si, satir) in satirlar.withIndex()) {
             val taban0 = 3.2f * xh + 0.9f * xh + si * satirYuk
-            val egim = Math.toRadians((0.5f * d * gauss()).toDouble()).toFloat()
-            var x = kenar + (0.15f * d * gauss()).coerceIn(-0.3f, 0.3f) * xh
+            val egim = Math.toRadians(((st?.satirEgimiSapma ?: 0.5f) * d * gauss()).toDouble()).toFloat()
+            var x = kenar + if (st != null) (st.solKenarSapma * d * gauss()).coerceIn(-2f, 2f) * xh
+            else (0.15f * d * gauss()).coerceIn(-0.3f, 0.3f) * xh
+            // Satırdan satıra boyut değişimi (yalnızca stil varsa).
+            val satirOlcek = if (st != null) (1f + st.olcekSapma * d * gauss()).coerceIn(0.85f, 1.15f) else 1f
             for ((ki, kelime) in satir.withIndex()) {
-                if (ki > 0) x += (ayar.kelimeAraligi + 0.12f * d * gauss()) * xh
-                val kelimeDy = 0.04f * d * xh * gauss()
+                if (ki > 0) x += if (kelimeOgrenildi) max(0.25f, kelimeAraligi + st!!.kelimeAraligiSapma * d * gauss()) * xh * satirOlcek
+                else (ayar.kelimeAraligi + 0.12f * d * gauss()) * xh
+                val kelimeDy = (st?.tabanSapma?.times(0.5f) ?: 0.04f) * d * xh * gauss()
                 for (y in kelime) {
                     val gl = y.glif
                     if (gl != null) {
                         val taban = taban0 + (x - kenar) * egim + kelimeDy + y.dy
-                        glifCiz(g, gl, x - y.solBosluk, taban, y.olcek, y.aci, y.baski, mr, mg, mb)
+                        glifCiz(g, gl, x - y.solBosluk * satirOlcek, taban, y.olcek * satirOlcek, y.aci, y.baski, mr, mg, mb)
                     }
-                    x += y.ilerleme
+                    x += y.ilerleme * satirOlcek
                 }
             }
         }

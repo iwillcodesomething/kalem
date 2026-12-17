@@ -53,6 +53,39 @@ depoya konmadı; yerelde `./gradlew :core:tani` ile ölçüldü (142 harf beklen
 
 "Doğru" sayımı kesilen harflerin tek tek gözle denetlenmesiyle yapıldı.
 
+## Yazma davranışı (V2)
+
+Yöntem: profille yazılan sayfa, gerçek fotoğraf gibi yeniden ayrıştırılır; ölçülen aralık, taban oynaması,
+satır eğimi ve satır aralığı gerçek sayfanınkiyle karşılaştırılır (5 tohum ortalaması). Göreli fark
+|üretilen − gerçek| / max(gerçek, 0,1); 0,1 x yüksekliğinden küçük farklar gözle seçilmez.
+
+**Ekrem'in sayfası** (yalnızca örnek sayfa; doğal yazı sayfası henüz yok, bu yüzden kelime içi harf aralığı
+öğrenilemedi):
+
+| Özellik (x yüksekliği cinsinden) | Gerçek | V1 | V2 |
+|---|---|---|---|
+| Harfler arası boşluk (örnek sayfa) | 1,000 | 0,958 | 0,946 |
+| Boşluk oynaması | 0,285 | 0,131 | 0,270 |
+| Taban oynaması | 0,143 | 0,054 | 0,137 |
+| Satır eğimi oynaması (°) | 0,776 | 0,455 | 0,675 |
+| Satır aralığı | 3,402 | 3,204 | 3,281 |
+| Satır başı oynaması | 1,115 | 0,154 | 0,977 |
+| **Ortalama göreli fark** | | %42 | **%7** |
+
+**Yazı tipi yazarları** (örnek sayfa + doğal yazı sayfası; "gerçek" bağımsız bir sayfadan; ayrıntı `olcum.md`):
+
+| Yazar (harf boşluğu, satır eğimi) | V1 fark | V2 fark |
+|---|---|---|
+| Caveat (dar, ±1,2°) | %39 | %12 |
+| Kalam (geniş, ±0,4°) | %56 | %16 |
+| Patrick Hand (orta, ±2,0°) | %31 | %31 |
+
+Kelime içi harf aralığı V2'de gerçeğe %5–15 yakın (Kalam: gerçek 1,00, V1 0,21, V2 0,97). Patrick Hand'de
+bütün özellikler iyileşti; yalnız satır başı oynaması (gerçek 0,08, V2 0,30) fazla tahmin edildi, çünkü
+örnek sayfada satır başındaki ilk harfin sol boşluğu harften harfe değişiyor.
+
+Ölçmediklerimiz: kör insan testi (yol haritasındaki ≥ %40 karışma ölçütü) henüz yapılmadı.
+
 ## Bu ölçüm neyi göstermez
 
 - **İyimser.** Yazı tipinde aynı harf hep aynı biçimdedir; gerçek el yazısında her yazılış farklıdır ve

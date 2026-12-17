@@ -250,11 +250,33 @@ private fun OrnekEkrani(model: KalemModel) {
         if (u != null) model.fotografIsle(u)
     }
     Sayfa("El yazısı örneği", { model.geri() }) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(selected = model.ornekSayfaKullan, onClick = { model.ornekSayfaKullan = true }, label = { Text("Örnek sayfayı yazacağım") })
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(
+                selected = model.ornekSayfaKullan && !model.dogalSayfa,
+                onClick = { model.ornekSayfaKullan = true; model.dogalSayfa = false },
+                label = { Text("Örnek sayfa") },
+            )
+            FilterChip(
+                selected = model.ornekSayfaKullan && model.dogalSayfa,
+                onClick = { model.ornekSayfaKullan = true; model.dogalSayfa = true },
+                label = { Text("Doğal yazı sayfası") },
+            )
             FilterChip(selected = !model.ornekSayfaKullan, onClick = { model.ornekSayfaKullan = false }, label = { Text("Kendi metnim") })
         }
-        if (model.ornekSayfaKullan) {
+        if (model.ornekSayfaKullan && model.dogalSayfa) {
+            BilgiKarti(
+                "Bu sayfa, kelimelerin içindeki harf aralığını ve harflere özgü boşlukları öğretir; çıktı senin " +
+                    "yazına daha çok benzer. Örnek sayfadan sonra ikinci sayfa olarak ekle.\n" +
+                    "1. Aşağıdaki cümleleri her zamanki gibi, aynı satır düzeninde yaz.\n" +
+                    "2. Harfler birbirine değmesin; aralarını kendi alışkanlığınla bırak.\n" +
+                    "3. Fotoğrafı gün ışığında, kâğıdın tam üstünden çek."
+            )
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(14.dp)) {
+                    for (s in OrnekMetin.DOGAL_SATIRLAR) Text(s, fontSize = 15.sp)
+                }
+            }
+        } else if (model.ornekSayfaKullan) {
             BilgiKarti(
                 "1. Beyaz kâğıda tükenmez ya da jel kalemle aşağıdaki satırları aynı satır düzeninde yaz.\n" +
                     "2. Harflerin arasında küçük boşluk bırak; harfler birbirine değmesin.\n" +
@@ -292,6 +314,12 @@ private fun OrnekEkrani(model: KalemModel) {
         if (t != null && t.glifSayisi > 0) {
             HorizontalDivider()
             Text("Profilde şimdiye dek ${t.sayfaSayisi} sayfa, ${t.karakterSayisi} karakter, ${t.glifSayisi} yazılış var.")
+            if (t.stil?.harfAraligiVar != true) {
+                Text(
+                    "İstersen \"Doğal yazı sayfası\"nı da ekle: harf aralığın da öğrenilir.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
             Button(onClick = { model.taslagiKaydet() }, modifier = Modifier.fillMaxWidth()) { Text("Profili kaydet") }
         }
     }
@@ -391,6 +419,16 @@ private fun YazEkrani(model: KalemModel, profilId: String) {
         Slider(value = model.boyut, onValueChange = { model.boyut = it }, valueRange = 22f..48f)
         Text("Doğallık: ${if (model.dogallik < 0.5f) "düzgün" else if (model.dogallik < 1.4f) "doğal" else "dağınık"}", fontSize = 13.sp)
         Slider(value = model.dogallik, onValueChange = { model.dogallik = it }, valueRange = 0f..2f)
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth().clickable { model.stilAyarla(!model.stilAcik) },
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text("Yazma stilim", fontSize = 14.sp)
+                Text("Harf ve kelime aralığı, satır eğimi örnek sayfalarından öğrenilir.", fontSize = 12.sp, color = Color(0xFF6B7280))
+            }
+            Switch(checked = model.stilAcik, onCheckedChange = { model.stilAyarla(it) })
+        }
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.fillMaxWidth().clickable { model.damgaAyarla(!model.damgaAcik) },

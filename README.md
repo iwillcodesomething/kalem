@@ -34,9 +34,12 @@ doldurur. İmza alanına yazmaz. İnternet ya da dış API kullanmaz.
 **Beceri paketi:** https://github.com/iwillcodesomething/kalem/releases/latest/download/kalem-beceri.zip
 (kurulum ve komutlar: [beceri/README.md](beceri/README.md), [SKILL.md](beceri/kalem-el-yazisi/SKILL.md)).
 
-## Nasıl çalışır (V0)
+## Nasıl çalışır
 
 Yapay zekâ modeli yok; cihazda çalışan klasik görüntü işleme var (ayrıntı: [docs/KARARLAR.md](docs/KARARLAR.md)).
+Harflerin biçimi kişinin kendi yazılışlarından gelir. V2'den beri harflerin dizilişi de öğrenilir: harf ve
+kelime aralığı, taban oynaması, satır eğimi, satır aralığı. İsteğe bağlı **doğal yazı sayfası** kelime içi harf
+aralığını öğretir.
 
 1. Kâğıdın ışık farkı düzeltilir, mürekkep Sauvola eşiklemesiyle ayrılır, satır eğimi düzeltilir.
 2. Değen pikseller parça olur; i, ö, ğ, ş gibi harflerin nokta ve işaretleri ana gövdeye eklenir.

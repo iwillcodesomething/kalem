@@ -178,7 +178,8 @@ object Yazici {
             // Satırdan satıra boyut değişimi (yalnızca stil varsa).
             val satirOlcek = if (st != null) (1f + st.olcekSapma * d * gauss()).coerceIn(0.85f, 1.15f) else 1f
             for ((ki, kelime) in satir.withIndex()) {
-                if (ki > 0) x += if (kelimeOgrenildi) max(0.25f, kelimeAraligi + st!!.kelimeAraligiSapma * d * gauss()) * xh * satirOlcek
+                // Kelimeler birbirine yapışmasın: öğrenilen aralığın yarısından biraz fazlası en az boşluktur.
+                if (ki > 0) x += if (kelimeOgrenildi) max(0.55f * kelimeAraligi, kelimeAraligi + st!!.kelimeAraligiSapma * d * gauss()) * xh * satirOlcek
                 else (ayar.kelimeAraligi + 0.12f * d * gauss()) * xh
                 val kelimeDy = (st?.tabanSapma?.times(0.5f) ?: 0.04f) * d * xh * gauss()
                 for (y in kelime) {

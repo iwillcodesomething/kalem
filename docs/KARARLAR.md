@@ -156,3 +156,26 @@ CI'da aynı durumun açık lisanslı benzeri ("kareli defter" testi) çalışır
 - CI, Python testlerini (sentetik OFL sayfaları; gerçek kişi verisi yok) çalıştırır ve `kalem-beceri.zip`
   paketini (testler hariç) APK'yla aynı Release'e koyar.
 
+## K-17 — V2: yazma davranışı örnekten öğrenilir (18 Aralık 2026)
+
+- Harflerin biçimi zaten kişinin kendi yazılışlarından geliyordu (V0–V1). V2'de harflerin **nasıl dizildiği**
+  de ölçülür ve profilde (`Stil`) saklanır: kelime içi harf aralığı ve oynaması, harfe özgü sol/sağ boşluk,
+  kelime aralığı ve oynaması, taban oynaması, satır eğimi oynaması, satır başı oynaması, satırlar arası boyut
+  değişimi, satır aralığı. Uzunluklar x yüksekliği cinsinden; istatistikler aykırı değere dayanıklıdır
+  (ortanca, 1,4826 × ortanca mutlak sapma).
+- Örnek sayfada harfler kasten ayrı ayrı yazıldığı için kelime içi aralık oradan öğrenilemez. Bunun için
+  isteğe bağlı ikinci sayfa eklendi: **doğal yazı sayfası** (`OrnekMetin.DOGAL`, 6 kısa Türkçe cümle).
+  Tek harflik "kelimeler" arasındaki boşluk, doğal yazıdan yeterli kelime boşluğu yoksa kelime aralığı yerine
+  kullanılır.
+- Harfe özgü boşluk: kelime içi boşluk ≈ ortalama + sağ[önceki] + sol[sonraki]; az örnekli harfte aşırı
+  uydurmamak için büzme (3 sanal gözlem) ve ±0,3 sınırı.
+- Yazıcı, stil varsa bu değerleri varsayılan sabitlerin yerine kullanır; yapay eğim/ölçek oynaması azaltılır
+  (her yazılış zaten kendi eğimini taşır). Aralıklar koyu mürekkepten ölçüldüğü için dizerken de koyu mürekkep
+  aralığı (`Glif.koyuAralik`) kullanılır. Kelimeler birbirine yapışmasın diye kelime aralığı öğrenilenin
+  %55'inin altına inmez. Uygulamada "Yazma stilim" anahtarıyla, becerede `--stilsiz` ile kapatılır.
+- "!" ve "?" artık kendi alt uçlarına oturur (V1'de satır çizgisine göre yerleşip sarkıyordu).
+- Profil dosyası sürüm 2: sürüm 1 gövdesinin ardından stil bloğu. Stilsiz profil hâlâ sürüm 1 yazılır; eski
+  profiller açılır ve V1 gibi yazılır. Kotlin ve Python aynı stili bit bit aynı hesaplar.
+- Ölçüm: profille yazılan sayfa gerçek fotoğraf gibi yeniden ayrıştırılır, ölçülen stil gerçek sayfanınkiyle
+  özellik özellik karşılaştırılır (`DEGERLENDIRME.md` bölüm 4).
+

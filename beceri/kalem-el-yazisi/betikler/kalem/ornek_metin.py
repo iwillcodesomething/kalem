@@ -27,6 +27,19 @@ SATIRLAR = [
 
 METIN = "\n".join(SATIRLAR)
 
+# İkinci (isteğe bağlı) sayfa: doğal yazı. Kelimeler her zamanki gibi yazılır; harfler yalnızca birbirine
+# değmez. Bu sayfadan kişinin kelime içi harf aralığı, harfe özgü boşlukları ve kelime aralığı öğrenilir (V2).
+DOGAL_SATIRLAR = [
+    "Bugün hava çok güzeldi, parkta yürüdük.",
+    "Akşam kitabımı okuyup erkenden yattım.",
+    "Yarın sabah işe gitmeden markete uğrarım.",
+    "Pazar günü ailemle kahvaltı yapacağız.",
+    "Öğle arası bir fincan çay içip dinlendim.",
+    "Haftaya ödevlerimi bitirip size yazarım.",
+]
+
+DOGAL = "\n".join(DOGAL_SATIRLAR)
+
 # Ölçümde kullanılan, örnek sayfada geçmeyen tümceler.
 DENEME_METNI = (
     "Güneşli bir sabah, kuşlar çiçeklerin üstünde uçuyordu.\n"

@@ -40,13 +40,20 @@ Kâğıda yazarken: her satır ayrı satıra, harfler birbirine değmeden, arala
 kareli kâğıt olur. Fotoğraf: sayfanın tamamı kadrajda, gölge az, kâğıdın üstünde kablo/kalem olmasın
 (olursa da çoğu zaman ayıklanır).
 
+İsteğe bağlı ikinci sayfa (doğal yazı): `python3 betikler/kalem_cli.py ornek-sayfa --dogal`. Kişi bu
+cümleleri her zamanki gibi yazar, yalnızca harfler birbirine değmez. Bu sayfa verilirse kelime içindeki
+harf aralığı, harfe özgü boşluklar ve kelime aralığı kişinin yazısına benzer; verilmezse varsayılan aralık
+kullanılır. Kullanıcıya önermekte fayda var.
+
 ### 2. Profil çıkar
 
 ```
 python3 betikler/kalem_cli.py profil --foto ornek.jpg --onay kendi --ad "Ekrem" --cikis profil.klm
 ```
 
-Birden çok `--foto` verilebilir (her harfin daha çok yazılışı olur). Çıktı satır satır "tamam/YOK" der.
+Doğal yazı sayfası da çekildiyse `--dogal-foto dogal.jpg` ekle. Çıktının son satırı öğrenilen yazma stilini
+özetler (kelime içi harf aralığının öğrenilip öğrenilmediği dahil). Birden çok `--foto` verilebilir (her
+harfin daha çok yazılışı olur). Çıktı satır satır "tamam/YOK" der.
 "YOK" olan satırda harfler birbirine değmiş ya da satır fotoğrafta kesilmiş olabilir; kullanıcıya o satırı
 yeniden yazıp çekmesini öner. Fotoğrafta örnek sayfadan başka bir metin varsa onu `--metin-dosyasi` ile ver
 (satırları fotoğraftaki satırlarla aynı olmalı).
@@ -59,7 +66,8 @@ python3 betikler/kalem_cli.py yaz --profil profil.klm --metin-dosyasi metin.txt 
 ```
 
 Seçenekler: `--murekkep mavi|siyah`, `--kagit duz|cizgili`, `--dogallik 0..2` (0 düzgün, 1 doğal,
-2 dağınık), `--tohum N` (aynı tohum aynı yazılış), `--damgasiz`. PDF A4'tür, uzun metin sayfalara bölünür.
+2 dağınık), `--tohum N` (aynı tohum aynı yazılış), `--damgasiz`, `--stilsiz` (profilde öğrenilmiş aralık
+ve satır eğimini kullanmaz; varsayılan düzen). PDF A4'tür, uzun metin sayfalara bölünür.
 En fazla 3000 karakter.
 
 ### 3b. Var olan PDF'e yaz
@@ -92,6 +100,8 @@ Sonra bir yerleşim dosyası yaz. Her kayıt ya bir form alanına ya da bir konu
 ```
 python3 betikler/kalem_cli.py doldur --profil profil.klm --pdf form.pdf --yerlesim yerlesim.json --cikis dolu.pdf
 ```
+
+`doldur` da `yaz` ile aynı seçenekleri alır (`--stilsiz` dahil).
 
 Sonucu görmek için mümkünse sayfayı resme çevirip bak (`pdftoppm -r 60 -png dolu.pdf onizleme`), yazı
 yanlış yerdeyse koordinatları düzeltip yeniden çalıştır.

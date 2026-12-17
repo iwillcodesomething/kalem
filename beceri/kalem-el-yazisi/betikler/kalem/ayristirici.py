@@ -12,12 +12,14 @@ Sınır: harflerin birbirine değmemesi gerekir. Bitişik (bağlı) el yazısı 
 """
 from __future__ import annotations
 
+import math
 import os
 import re
 
 import numpy as np
 
 from . import bilesen as bl
+from . import stil as stl
 from .banka import Glif
 from .bilesen import BirlesimBul, Bilesen, EtiketHaritasi
 from .goruntu import (F32, GriGoruntu, arka_plani_duzelt, dondur, egim_bul, kalem_kalinligi, kucult, murekkep,
@@ -29,7 +31,7 @@ ISLEME_UZUN_KENAR = 2000
 _EN_KUCUK = -(2 ** 31)
 _EN_BUYUK = 2 ** 31 - 1
 
-TABAN_HARFLERI = set("abcdefhiklmnorstuvwxzıöü" + "ABCDEFGHIJKLMNOPRSTUVYZQWXÖÜĞİ" + "0123456789" + ".:")
+TABAN_HARFLERI = set("abcdefhiklmnorstuvwxzıöü" + "ABCDEFGHIJKLMNOPRSTUVYZQWXÖÜĞİ" + "0123456789" + ".:!?")
 X_HARFLERI = set("acemnorsuvwxz")
 YUKSEK = set(BUYUK + RAKAM + "QWX")
 
@@ -47,11 +49,14 @@ class SatirRaporu:
 
 
 class AyristirmaSonucu:
-    def __init__(self, glifler: list[Glif], satirlar: list[SatirRaporu], egim_derece: float, uyarilar: list[str]):
+    def __init__(self, glifler: list[Glif], satirlar: list[SatirRaporu], egim_derece: float, uyarilar: list[str],
+                 stil_olcumu: stl.Olcum | None = None):
         self.glifler = glifler
         self.satirlar = satirlar
         self.egim_derece = egim_derece
         self.uyarilar = uyarilar
+        # Yazma davranışı ölçümü (V2): aralıklar, taban oynaması, satır eğimi.
+        self.stil_olcumu = stil_olcumu if stil_olcumu is not None else stl.Olcum([], [])
 
     @property
     def basarili_satir(self) -> int:
@@ -90,8 +95,20 @@ def _ortanca(liste):
 
 def ayristir(giris: GriGoruntu, metin: str) -> AyristirmaSonucu:
     uyarilar: list[str] = []
-    beklenenler = ["".join(c for c in s if not _kt_bosluk_mu(c)) for s in _satirlar(metin)]
-    beklenenler = [s for s in beklenenler if s]
+    ham_satirlar = [s for s in _satirlar(metin) if any(not _kt_bosluk_mu(c) for c in s)]
+    beklenenler = ["".join(c for c in s if not _kt_bosluk_mu(c)) for s in ham_satirlar]
+    # Her satırda, boşluk sonrası gelen (yeni kelimeyi başlatan) harflerin sırası.
+    kelime_baslari = []
+    for s in ham_satirlar:
+        l: list[bool] = []
+        bosluk = False
+        for c in s:
+            if _kt_bosluk_mu(c):
+                bosluk = True
+            else:
+                l.append(bosluk and bool(l))
+                bosluk = False
+        kelime_baslari.append(l)
     if not beklenenler:
         return AyristirmaSonucu([], [], 0.0, ["Fotoğrafta ne yazdığını yazmalısın."])
 
@@ -224,6 +241,7 @@ def ayristir(giris: GriGoruntu, metin: str) -> AyristirmaSonucu:
     tani = os.environ.get("KALEM_TANI")
     glifler: list[Glif] = []
     raporlar: list[SatirRaporu] = []
+    olcumler: list[tuple[int, stl.SatirOlcumu]] = []
     for ji, beklenen in enumerate(beklenenler):
         si = eslesme[ji]
         if si < 0:
@@ -247,15 +265,16 @@ def ayristir(giris: GriGoruntu, metin: str) -> AyristirmaSonucu:
         if yedek_taban is None:
             yedek_taban = _ortanca([float(g.y1) for g in satir])
 
-        def taban(x: float) -> float:
-            return dogru[0] + dogru[1] * x if dogru is not None else yedek_taban
+        def taban(x: float, dogru=dogru, yedek_taban=yedek_taban) -> float:
+            # Kotlin Float: a + b·x
+            return float(F32(dogru[0]) + F32(dogru[1]) * F32(x)) if dogru is not None else yedek_taban
 
         xler = [float(satir[k].boy) for k in range(len(satir)) if beklenen[k] in X_HARFLERI]
         yuksekler = [float(satir[k].boy) for k in range(len(satir)) if beklenen[k] in YUKSEK]
         xy = _ortanca(xler)
         if xy is None:
             yk = _ortanca(yuksekler)
-            xy = yk * 0.62 if yk is not None else h * 0.6
+            xy = float(F32(yk) * F32(0.62)) if yk is not None else float(F32(h) * F32(0.6))
         for k, g in enumerate(satir):
             # Tabana oturan harf kendi alt ucunu taban sayar (satırın iniş çıkışı harfe yapışmasın).
             tb = float(g.y1) if beklenen[k] in TABAN_HARFLERI else taban(g.mx)
@@ -264,11 +283,60 @@ def ayristir(giris: GriGoruntu, metin: str) -> AyristirmaSonucu:
                 glifler.append(glif)
         raporlar.append(SatirRaporu(ji + 1, beklenen, ilk_sayi, True,
                                     "Düzeltilerek eşlendi." if ilk_sayi != len(beklenen) else ""))
+        olcumler.append((ji, _satir_olc(satir, beklenen, kelime_baslari[ji], xy, len(xler) >= 3, dogru, taban, n.en)))
     if not any(r.basarili for r in raporlar):
         uyarilar.append("Hiçbir satır eşlenemedi. Harfler arasında boşluk bırakıp satırları ayrı yazdığından emin ol.")
     if kalinlik >= 12:
         uyarilar.append("Kalem çok kalın görünüyor; tükenmez ya da ince uçlu kalem daha iyi sonuç verir.")
-    return AyristirmaSonucu(glifler, raporlar, egim, uyarilar)
+    return AyristirmaSonucu(glifler, raporlar, egim, uyarilar,
+                            stl.Olcum([o for _, o in olcumler], _satir_araliklari(olcumler)))
+
+
+def _satir_olc(satir: list[_Grup], beklenen: str, kelime_basi: list[bool], xy: float, xy_guvenilir: bool,
+               dogru, taban, sayfa_eni: int) -> stl.SatirOlcumu:
+    """Bir satırın yazma davranışı ölçümü (x yüksekliği cinsinden, Kotlin Float hesabıyla)."""
+    xyf = F32(xy)
+    harf: list[stl.HarfBoslugu] = []
+    kelime: list[float] = []
+    ayrik: list[float] = []
+    # Kelime numarası ve uzunluğu: örnek sayfadaki tek harflik "kelimeler" arasındaki boşluk gerçek kelime
+    # aralığı değildir (harfler kasten ayrı yazılır), ayrı tutulur.
+    kelime_no = [0] * len(satir)
+    for k in range(1, len(satir)):
+        kelime_no[k] = kelime_no[k - 1] + (1 if (k < len(kelime_basi) and kelime_basi[k]) else 0)
+    uzunluk: dict[int, int] = {}
+    for x in kelime_no:
+        uzunluk[x] = uzunluk.get(x, 0) + 1
+    for k in range(1, len(satir)):
+        b = float(F32(satir[k].x0 - satir[k - 1].x1 - 1) / xyf)
+        if kelime_no[k] == kelime_no[k - 1]:
+            harf.append(stl.HarfBoslugu(beklenen[k - 1], beklenen[k], b))
+        elif uzunluk[kelime_no[k]] >= 2 and uzunluk[kelime_no[k - 1]] >= 2:
+            kelime.append(b)
+        else:
+            ayrik.append(b)
+    artiklar = [] if dogru is None else [
+        float((F32(satir[k].y1) - F32(taban(satir[k].mx))) / xyf)
+        for k in range(len(satir)) if beklenen[k] in TABAN_HARFLERI and beklenen[k] not in ".:!?"]
+    egim_derece = None if dogru is None else float(F32(math.degrees(math.atan(float(dogru[1])))))
+    return stl.SatirOlcumu(
+        xy=float(xyf), xy_guvenilir=xy_guvenilir, taban_y=taban(float(F32(sayfa_eni) / F32(2))),
+        sol_x=float(F32(satir[0].x0) / xyf), egim_derece=egim_derece, harf_bosluklari=harf,
+        kelime_bosluklari=kelime, ayrik_bosluklar=ayrik, taban_artiklari=artiklar)
+
+
+def _satir_araliklari(olcumler) -> list[float]:
+    """Ardışık iki satırın taban çizgileri arasındaki uzaklık, x yüksekliği cinsinden."""
+    l = []
+    for i in range(1, len(olcumler)):
+        ja, a = olcumler[i - 1]
+        jb, b = olcumler[i]
+        if jb != ja + 1:
+            continue
+        d = (F32(b.taban_y) - F32(a.taban_y)) / ((F32(a.xy) + F32(b.xy)) / F32(2))
+        if d > F32(1):
+            l.append(float(d))
+    return l
 
 
 def metin_parcalari(harita: EtiketHaritasi, m: np.ndarray, kalinlik: float) -> list[Bilesen]:
@@ -368,23 +436,36 @@ def _yalnizca(harita: EtiketHaritasi, parcalar: list[Bilesen]) -> np.ndarray:
 
 
 def taban_dogrusu(noktalar, h: float):
-    """y = a + b·x doğrusu; en az 3 nokta, eğim sınırlı. Aykırı noktalar (0.25h'den uzak) bir kez atılır."""
+    """y = a + b·x doğrusu; en az 3 nokta, eğim sınırlı. Aykırı noktalar (0.25h'den uzak) bir kez atılır.
+    Kotlin'deki gibi float32 hesaplanır (ortalama double toplamla), sonuç (a, b) float32 değerleridir."""
+    def ortalama(d):
+        t = 0.0
+        for v in d:  # Kotlin average(): sıralı double toplam (Python sum() telafili toplar, kullanılmaz)
+            t += float(v)
+        return F32(t / len(d))
+
     def uydur(p):
         if len(p) < 3:
             return None
-        mx = sum(x for x, _ in p) / len(p)
-        my = sum(y for _, y in p) / len(p)
-        sxx = sum((x - mx) ** 2 for x, _ in p)
-        sxy = sum((x - mx) * (y - my) for x, y in p)
-        if sxx < 1:
+        mx = ortalama([x for x, _ in p])
+        my = ortalama([y for _, y in p])
+        sxx = F32(0)
+        sxy = F32(0)
+        for x, y in p:
+            dx = F32(x) - mx
+            sxx = sxx + dx * dx
+            sxy = sxy + dx * (F32(y) - my)
+        if sxx < F32(1):
             return None
-        b = min(0.08, max(-0.08, sxy / sxx))
-        return my - b * mx, b
+        b = min(F32(0.08), max(F32(-0.08), sxy / sxx))
+        return float(my - b * mx), float(b)
 
     ilk = uydur(noktalar)
     if ilk is None:
         return None
-    temiz = [(x, y) for x, y in noktalar if abs(y - (ilk[0] + ilk[1] * x)) <= 0.25 * h]
+    a, b = F32(ilk[0]), F32(ilk[1])
+    esik = F32(0.25) * F32(h)
+    temiz = [(x, y) for x, y in noktalar if abs(F32(y) - (a + b * F32(x))) <= esik]
     return uydur(temiz) or ilk
 
 

@@ -57,3 +57,14 @@ tasks.register<JavaExec>("tani") {
         layout.buildDirectory.dir("tani").get().asFile.path,
     )
 }
+
+// Kotlin–Python çapraz denetimi (yalnızca sentetik sayfalar): ./gradlew :core:capraz -Pdizin=/tmp/kalem-capraz
+tasks.register<JavaExec>("capraz") {
+    group = "kalem"
+    description = "Beceri (Python) ile .klm ve yazıcı çıktısının aynı olduğunu denetlemek için referans dosyaları yazar"
+    classpath = sourceSets["test"].runtimeClasspath
+    mainClass.set("kalem.cekirdek.CaprazKt")
+    systemProperty("java.awt.headless", "true")
+    maxHeapSize = "2g"
+    args((project.findProperty("dizin") as String?) ?: "/tmp/kalem-capraz")
+}

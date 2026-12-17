@@ -18,6 +18,8 @@ from PIL import Image  # noqa: E402
 import sahte  # noqa: E402
 from kalem import ayristirici, banka, damga, fotograf, korumalar, yazici  # noqa: E402
 from kalem import ornek_metin as om  # noqa: E402
+from kalem import stil as stl  # noqa: E402
+from kalem.goruntu import GriGoruntu  # noqa: E402
 from kalem.yazici import YaziAyari  # noqa: E402
 
 TOPLAM = sum(1 for c in om.METIN if not c.isspace())
@@ -32,7 +34,7 @@ def _ayristir(img):
 def kalam():
     s, _ = _ayristir(sahte.sayfa("Kalam", om.METIN, 11, sahte.HAFIF))
     b = banka.HarfBankasi("Kalam", banka.Onay("ORNEK_YAZI_TIPI", "Kalam", 0))
-    b.ekle(s.glifler)
+    b.ekle(s)
     return b, s
 
 
@@ -210,6 +212,104 @@ def test_korumalar_imza_ve_isim_reddeder():
     assert korumalar.metin_uygun_mu("a" * 3001) is not None
     assert korumalar.onay_gecerli_mi(banka.Onay("IZINLI_BASKASI", " ", 0)) is not None
     assert korumalar.onay_gecerli_mi(banka.Onay("KENDI_YAZIM", "", 0)) is None
+
+
+def test_stil_profil_dosyasinda_saklanir_ve_stilsiz_profil_eski_surumde_kalir():
+    b, _ = kalam()
+    st = b.stil
+    assert st is not None
+    o = io.BytesIO()
+    b.yaz(o)
+    bayt = o.getvalue()
+    assert int.from_bytes(bayt[4:8], "big") == 2
+    geri = banka.oku(bayt)
+    assert geri.stil is not None
+    assert str(geri.stil) == str(st) and geri.stil == st and geri.stil.sag == st.sag
+    o2 = io.BytesIO()
+    geri.yaz(o2)
+    assert o2.getvalue() == bayt
+
+    eski = banka.HarfBankasi(b.ad, b.onay)
+    for liste in b.glifler.values():
+        for g in liste:
+            eski.ekle(g)
+    o3 = io.BytesIO()
+    eski.yaz(o3)
+    assert int.from_bytes(o3.getvalue()[4:8], "big") == 1
+    assert banka.oku(o3.getvalue()).stil is None
+
+
+def test_stil_birlestir_saglam_istatistik():
+    assert stl.ortanca([3.0, 1.0, 2.0]) == 2.0 and stl.ortanca([4.0, 1.0, 2.0, 3.0]) == 2.5
+    assert stl.sapma([1.0, 2.0]) is None
+    assert abs(stl.sapma([1.0, 2.0, 3.0, 100.0]) - 1.4826) < 1e-6  # aykırı değer sapmayı şişirmez
+
+
+# --- V2 ölçümü (Kotlin: StilKarsilastirma) ---------------------------------------
+
+def _uretilen_stil(b, metin, stil_kullan, tohum):
+    """Profille metni yazar, çıktıyı yeniden ayrıştırır, ölçülen stili döndürür."""
+    y = yazici.yaz(b, metin, YaziAyari(sayfa_eni=2200, x_yukseklik=34.0, tohum=tohum, damga=False, stil_kullan=stil_kullan))
+    s = ayristirici.ayristir(GriGoruntu.pilden(y.goruntu), "\n".join(y.satir_metinleri))
+    return stl.birlestir([s.stil_olcumu])
+
+
+def _ozellikler(gercek, uretilen):
+    l = [
+        ("Kelime/harf boşluğu", gercek.kelime_araligi, uretilen.kelime_araligi),
+        ("Boşluk oynaması", gercek.kelime_araligi_sapma, uretilen.kelime_araligi_sapma),
+        ("Taban oynaması", gercek.taban_sapma, uretilen.taban_sapma),
+        ("Satır eğimi oynaması", gercek.satir_egimi_sapma, uretilen.satir_egimi_sapma),
+        ("Satır aralığı", gercek.satir_araligi, uretilen.satir_araligi),
+        ("Satır başı oynaması", gercek.sol_kenar_sapma, uretilen.sol_kenar_sapma),
+    ]
+    if gercek.harf_araligi_var and uretilen.harf_araligi_var:
+        l.append(("Kelime içi harf aralığı", gercek.harf_araligi, uretilen.harf_araligi))
+        l.append(("Harf aralığı oynaması", gercek.harf_araligi_sapma, uretilen.harf_araligi_sapma))
+    return l
+
+
+def _ortalama(gercek, uretilenler):
+    hepsi = [_ozellikler(gercek, u) for u in uretilenler if u is not None]
+    n = min(len(h) for h in hepsi)
+    return [(hepsi[0][i][0], hepsi[0][i][1], sum(h[i][2] for h in hepsi) / len(hepsi)) for i in range(n)]
+
+
+def _fark(o):
+    return abs(o[2] - o[1]) / max(abs(o[1]), 0.1)
+
+
+def test_v2_harf_araligini_dogal_sayfadan_ogrenir():
+    y = "Kalam"
+    s, _ = _ayristir(sahte.sayfa(y, om.METIN, 21, sahte.HAFIF, harf_boslugu=0.5))
+    b = banka.HarfBankasi(y, banka.Onay("ORNEK_YAZI_TIPI", y, 0))
+    b.ekle(s)
+    assert not b.stil.harf_araligi_var, "örnek sayfada kelime içi harf aralığı yok"
+    g, _ = fotograf.hazirla(sahte.sayfa(y, om.DOGAL, 22, sahte.HAFIF, harf_boslugu=0.5))
+    b.ekle(ayristirici.ayristir(g, om.DOGAL))
+    assert b.stil.harf_araligi_var, str(b.stil)
+
+    # "Gerçek": aynı yazarın aynı ayarla, başka tohumla yazdığı bağımsız doğal sayfa.
+    g, _ = fotograf.hazirla(sahte.sayfa(y, om.DOGAL, 23, sahte.HAFIF, harf_boslugu=0.5))
+    gercek = stl.birlestir([ayristirici.ayristir(g, om.DOGAL).stil_olcumu])
+    v1 = _ortalama(gercek, [_uretilen_stil(b, om.DENEME_METNI, False, t) for t in (1, 2, 3)])
+    v2 = _ortalama(gercek, [_uretilen_stil(b, om.DENEME_METNI, True, t) for t in (1, 2, 3)])
+    harf_v2 = next(o for o in v2 if o[0] == "Kelime içi harf aralığı")
+    assert _fark(harf_v2) < 0.25, f"V2 harf aralığı {harf_v2[2]} / gerçek {harf_v2[1]}"
+    f1 = sum(_fark(o) for o in v1) / len(v1)
+    f2 = sum(_fark(o) for o in v2) / len(v2)
+    assert f2 < f1, (f2, f1)
+
+
+def test_stilsiz_ayar_stili_yok_sayar():
+    b, _ = kalam()
+    stilsiz = banka.HarfBankasi(b.ad, b.onay)
+    for liste in b.glifler.values():
+        for g in liste:
+            stilsiz.ekle(g)
+    a = np.asarray(yazici.yaz(b, "deneme yazısı", YaziAyari(tohum=4, damga=False, stil_kullan=False)).goruntu)
+    c = np.asarray(yazici.yaz(stilsiz, "deneme yazısı", YaziAyari(tohum=4, damga=False)).goruntu)
+    assert np.array_equal(a, c)
 
 
 def test_satir_esleme_atlamalari_yonetir():

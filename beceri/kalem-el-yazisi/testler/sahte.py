@@ -66,8 +66,12 @@ def _harf_katmani(font, c: str, olcek: float, aci: float):
     return k.transform(k.size, Image.AFFINE, (a, b, c0, d, e, f0), resample=Image.BILINEAR), ox, oy
 
 
-def sayfa(yazar: str, metin: str, tohum: int, bozulma: Bozulma = YOK, boyut: float = 70.0) -> Image.Image:
-    """Yazarın, verilen metni harfleri ayrı ayrı yazarak doldurduğu sayfa."""
+def sayfa(yazar: str, metin: str, tohum: int, bozulma: Bozulma = YOK, boyut: float = 70.0,
+          harf_boslugu: float = 0.30, satir_egimi: float = 0.0) -> Image.Image:
+    """Yazarın, verilen metni harfleri ayrı ayrı yazarak doldurduğu sayfa.
+
+    harf_boslugu: harfler arası boşluk (yazı tipi boyunun oranı). satir_egimi: satır eğimi en çok ±derece
+    (yalnızca V2 ölçümünde; 0 iken eski sayfalar aynen çıkar)."""
     rnd = random.Random(tohum)
     font = yazi_tipi(yazar, boyut)
     satirlar = metin.split("\n")
@@ -78,6 +82,8 @@ def sayfa(yazar: str, metin: str, tohum: int, bozulma: Bozulma = YOK, boyut: flo
     for si, satir in enumerate(satirlar):
         x = 110 + rnd.random() * 20
         taban = 90 + satir_yuk * (si + 1) - satir_yuk * 0.3
+        egim = math.radians((rnd.random() - 0.5) * 2 * satir_egimi) if satir_egimi > 0 else 0.0
+        x0 = x
         for c in satir:
             if c == " ":
                 x += boyut * 0.18
@@ -86,14 +92,17 @@ def sayfa(yazar: str, metin: str, tohum: int, bozulma: Bozulma = YOK, boyut: flo
             olcek = 1 + (rnd.random() - 0.5) * 0.12
             dy = (rnd.random() - 0.5) * boyut * 0.05
             k, ox, oy = _harf_katmani(font, c, olcek, aci)
-            px, py = int(round(x)) - ox, int(round(taban + dy)) - oy
+            px, py = int(round(x)) - ox, int(round(taban + (x - x0) * egim + dy)) - oy
             ka = np.asarray(k, np.float32) / 255
             ya, yb = max(0, py), min(boy, py + ka.shape[0])
             xa, xb = max(0, px), min(en, px + ka.shape[1])
+            if xb <= xa or yb <= ya:  # sayfa dışına taşan harf (Java2D gibi) kırpılır
+                x += font.getlength(c) * olcek + boyut * harf_boslugu
+                continue
             parca = ka[ya - py: yb - py, xa - px: xb - px]
             bolge = alfa[ya:yb, xa:xb]
             alfa[ya:yb, xa:xb] = bolge + parca * (1 - bolge)
-            x += font.getlength(c) * olcek + boyut * 0.30
+            x += font.getlength(c) * olcek + boyut * harf_boslugu
     kagit = np.array([250, 249, 245], np.float32)
     murekkep = np.array([28, 40, 110], np.float32)
     rgb = kagit * (1 - alfa[..., None]) + murekkep * alfa[..., None]

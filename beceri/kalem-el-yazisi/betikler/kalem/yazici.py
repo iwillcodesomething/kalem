@@ -3,6 +3,9 @@
 Doğallık için: her harfte rastgele bir yazılış seçilir (aynı harf art arda aynı yazılışla gelmez), küçük ölçek,
 eğim ve taban kaymaları eklenir, satırlar hafifçe eğilir, mürekkep baskısı harften harfe değişir.
 
+Profilde öğrenilmiş yazma stili (V2) varsa harf/kelime/satır aralığı, taban oynaması, satır eğimi ve satır başı
+oradan alınır (YaziAyari.stil_kullan=False ile kapatılır); stilsiz profilde davranış V1 ile aynıdır.
+
 Rastgelelik Kotlin'in üreteciyle (KotlinRastgele) aynıdır: aynı tohum ve aynı profil, Android'deki ile aynı
 yerleşimi verir. Yalnızca kâğıt gürültüsü (±2/255) numpy'den gelir; Kotlin'in bunun için tükettiği sayılar atlanır.
 """
@@ -45,6 +48,9 @@ class YaziAyari:
     satir_araligi: float = 3.4
     tohum: int = 1
     damga: bool = True  # görünmez damga; varsayılan açık (docs/KARARLAR.md K-14)
+    # Profilde öğrenilmiş yazma davranışı (V2) varsa aralık, taban oynaması, satır eğimi ve satır aralığı oradan
+    # alınır; harf_araligi, kelime_araligi, satir_araligi yalnızca öğrenilemeyenler için kullanılır.
+    stil_kullan: bool = True
 
 
 @dataclass
@@ -77,11 +83,11 @@ def _buyuk_harf(c: str) -> str:
 
 
 class _Yerlesim:
-    __slots__ = ("glif", "c", "olcek", "aci", "dy", "baski", "ilerleme", "sol_bosluk")
+    __slots__ = ("glif", "c", "olcek", "aci", "dy", "baski", "ilerleme", "sol_bosluk", "bosluk")
 
-    def __init__(self, glif, c, olcek, aci, dy, baski, ilerleme, sol_bosluk):
+    def __init__(self, glif, c, olcek, aci, dy, baski, ilerleme, sol_bosluk, bosluk=0.0):
         self.glif, self.c, self.olcek, self.aci, self.dy = glif, c, olcek, aci, dy
-        self.baski, self.ilerleme, self.sol_bosluk = baski, ilerleme, sol_bosluk
+        self.baski, self.ilerleme, self.sol_bosluk, self.bosluk = baski, ilerleme, sol_bosluk, bosluk
 
 
 def yaz(banka: HarfBankasi, metin: str, ayar: YaziAyari | None = None) -> YaziSonucu:
@@ -92,7 +98,12 @@ def yaz(banka: HarfBankasi, metin: str, ayar: YaziAyari | None = None) -> YaziSo
     d = min(2.0, max(0.0, float(ayar.dogallik)))
     xh = float(ayar.x_yukseklik)
     kenar = 2.6 * xh
-    satir_yuk = ayar.satir_araligi * xh
+    st = banka.stil if ayar.stil_kullan else None
+    harf_ogrenildi = st is not None and st.harf_araligi_var
+    kelime_ogrenildi = st is not None and st.kelime_bosluk_sayisi >= 8
+    kelime_araligi = min(2.5, max(0.4, st.kelime_araligi)) if kelime_ogrenildi else ayar.kelime_araligi
+    satir_araligi = st.satir_araligi if st is not None else ayar.satir_araligi
+    satir_yuk = satir_araligi * xh
     kullanilabilir = ayar.sayfa_eni - 2 * kenar
     eksik: list[str] = []
     yedek: list[str] = []
@@ -142,14 +153,19 @@ def yaz(banka: HarfBankasi, metin: str, ayar: YaziAyari | None = None) -> YaziSo
         g, ek = glif_sec(c)
         if g is None:
             return _Yerlesim(None, c, 1.0, 0.0, 0.0, 1.0, 0.55 * xh, 0.0)
-        olcek = xh / g.x_yukseklik * ek * (1 + 0.035 * d * gauss())
-        aci = 1.3 * d * gauss()
-        dy = 0.05 * d * xh * gauss()
+        # Stil varsa: harfin her yazılışı zaten kendi eğimini ve boyunu taşır, yapay oynama azaltılır;
+        # taban oynaması ölçülen değerden gelir.
+        olcek = xh / g.x_yukseklik * ek * (1 + (0.02 if st is not None else 0.035) * d * gauss())
+        aci = (0.5 if st is not None else 1.3) * d * gauss()
+        dy = (st.taban_sapma if st is not None else 0.05) * d * xh * gauss()
         baski = min(1.0, max(0.75, 0.93 + 0.05 * d * gauss()))
-        a, b = g.murekkep_araligi
+        a, b = g.koyu_aralik if st is not None else g.murekkep_araligi
         genislik = (b - a + 1) * olcek
-        bosluk = (ayar.harf_araligi + 0.045 * d * gauss()) * xh
-        return _Yerlesim(g, c, olcek, aci, dy, baski, genislik + bosluk, a * olcek)
+        if harf_ogrenildi:
+            bosluk = max(0.0, st.harf_araligi + st.harf_araligi_sapma * d * gauss()) * xh
+        else:
+            bosluk = (ayar.harf_araligi + 0.045 * d * gauss()) * xh
+        return _Yerlesim(g, c, olcek, aci, dy, baski, genislik + bosluk, a * olcek, bosluk)
 
     # --- Satırlara böl ---
     satirlar: list[list[list[_Yerlesim]]] = []
@@ -159,8 +175,15 @@ def yaz(banka: HarfBankasi, metin: str, ayar: YaziAyari | None = None) -> YaziSo
         gen = 0.0
         for k in kelimeler:
             y = [yerlestir(c) for c in k]
+            if harf_ogrenildi:
+                # Harfe özgü boşluk: önceki harfin sağı ve sonrakinin solu.
+                for i in range(len(y) - 1):
+                    y[i].ilerleme += max(st.sag.get(y[i].c, 0.0) + st.sol.get(y[i + 1].c, 0.0), -0.15) * xh
+            if kelime_ogrenildi and y:
+                # Öğrenilmiş kelime aralığı mürekkepten mürekkebe ölçülür: son harften sonra harf aralığı eklenmez.
+                y[-1].ilerleme -= y[-1].bosluk
             kg = sum(x.ilerleme for x in y)
-            ek = kg if not satir else kg + ayar.kelime_araligi * xh
+            ek = kg if not satir else kg + kelime_araligi * xh
             if satir and gen + ek > kullanilabilir:
                 satirlar.append(satir)
                 satir, gen = [y], kg
@@ -169,7 +192,10 @@ def yaz(banka: HarfBankasi, metin: str, ayar: YaziAyari | None = None) -> YaziSo
                 gen += ek
         satirlar.append(satir)
 
-    boy = max(int(4 * xh), math.ceil(3.2 * xh + len(satirlar) * satir_yuk + 1.5 * xh))
+    # Kotlin Float hesabıyla (tavan sınırında double farklı sonuç vermesin).
+    xh32 = F32(xh)
+    boy = max(int(F32(4) * xh32), math.ceil(float(
+        F32(3.2) * xh32 + F32(len(satirlar)) * (F32(satir_araligi) * xh32) + F32(1.5) * xh32)))
     en = int(ayar.sayfa_eni)
     rgb = _kagit_ciz(en, boy, ayar, satir_yuk, 3.2 * xh + 0.9 * xh, kenar)
     rnd.atla(en * boy)  # Kotlin kâğıt gürültüsü için piksel başına bir sayı çeker
@@ -178,17 +204,27 @@ def yaz(banka: HarfBankasi, metin: str, ayar: YaziAyari | None = None) -> YaziSo
     mr, mg, mb = _rgb(ayar.murekkep)
     for si, satir in enumerate(satirlar):
         taban0 = 3.2 * xh + 0.9 * xh + si * satir_yuk
-        egim = math.radians(0.5 * d * gauss())
-        x = kenar + min(0.3, max(-0.3, 0.15 * d * gauss())) * xh
+        egim = math.radians((st.satir_egimi_sapma if st is not None else 0.5) * d * gauss())
+        if st is not None:
+            x = kenar + min(2.0, max(-2.0, st.sol_kenar_sapma * d * gauss())) * xh
+            # Satırdan satıra boyut değişimi (yalnızca stil varsa).
+            satir_olcek = min(1.15, max(0.85, 1 + st.olcek_sapma * d * gauss()))
+        else:
+            x = kenar + min(0.3, max(-0.3, 0.15 * d * gauss())) * xh
+            satir_olcek = 1.0
         for ki, kelime in enumerate(satir):
             if ki > 0:
-                x += (ayar.kelime_araligi + 0.12 * d * gauss()) * xh
-            kelime_dy = 0.04 * d * xh * gauss()
+                if kelime_ogrenildi:
+                    x += max(0.55 * kelime_araligi, kelime_araligi + st.kelime_araligi_sapma * d * gauss()) * xh * satir_olcek
+                else:
+                    x += (ayar.kelime_araligi + 0.12 * d * gauss()) * xh
+            kelime_dy = (st.taban_sapma * 0.5 if st is not None else 0.04) * d * xh * gauss()
             for y in kelime:
                 if y.glif is not None:
                     taban = taban0 + (x - kenar) * egim + kelime_dy + y.dy
-                    _glif_ciz(rgb, alfa_toplam, y.glif, x - y.sol_bosluk, taban, y.olcek, y.aci, y.baski, (mr, mg, mb))
-                x += y.ilerleme
+                    _glif_ciz(rgb, alfa_toplam, y.glif, x - y.sol_bosluk * satir_olcek, taban, y.olcek * satir_olcek,
+                              y.aci, y.baski, (mr, mg, mb))
+                x += y.ilerleme * satir_olcek
     if ayar.damga:
         rgb = dm.ekle(rgb)
     katman = np.zeros((boy, en, 4), np.uint8)

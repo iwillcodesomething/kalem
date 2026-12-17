@@ -68,6 +68,9 @@ class KalemModel(app: Application) : AndroidViewModel(app) {
     var ozelMetin by mutableStateOf("")
     var ornekSayfaKullan by mutableStateOf(true)
 
+    /** Örnek sayfa yerine doğal yazı sayfası (V2): kelime içi harf aralığını öğretir. */
+    var dogalSayfa by mutableStateOf(false)
+
     // --- Yazma ---
     var cikti by mutableStateOf<YaziCiktisi?>(null)
         private set
@@ -85,6 +88,15 @@ class KalemModel(app: Application) : AndroidViewModel(app) {
     fun damgaAyarla(acik: Boolean) {
         damgaAcik = acik
         tercihler.edit().putBoolean("damga", acik).apply()
+    }
+
+    /** Öğrenilmiş yazma stili (V2): harf ve kelime aralığı, taban oynaması, satır eğimi. Varsayılan açık. */
+    var stilAcik by mutableStateOf(tercihler.getBoolean("stil", true))
+        private set
+
+    fun stilAyarla(acik: Boolean) {
+        stilAcik = acik
+        tercihler.edit().putBoolean("stil", acik).apply()
     }
     private var tohum = Random.nextLong()
 
@@ -137,7 +149,11 @@ class KalemModel(app: Application) : AndroidViewModel(app) {
         ekran = Ekran.Ornek
     }
 
-    val beklenenMetin: String get() = if (ornekSayfaKullan) OrnekMetin.METIN else ozelMetin
+    val beklenenMetin: String get() = when {
+        !ornekSayfaKullan -> ozelMetin
+        dogalSayfa -> OrnekMetin.DOGAL
+        else -> OrnekMetin.METIN
+    }
 
     fun fotografIsle(uri: Uri) {
         val metin = beklenenMetin
@@ -206,6 +222,7 @@ class KalemModel(app: Application) : AndroidViewModel(app) {
             taslakOnay = onay
             taslak = HarfBankasi(taslakAd, onay)
             ornekSayfaKullan = true
+            dogalSayfa = false
             sonFotograf = bmp
             sonAyristirma = sonuc
             ekran = Ekran.Sonuc
@@ -237,6 +254,7 @@ class KalemModel(app: Application) : AndroidViewModel(app) {
             dogallik = dogallik,
             tohum = tohum,
             damga = damgaAcik,
+            stilKullan = stilAcik,
         )
         val metin = yaziMetni
         calis("Yazılıyor…") {

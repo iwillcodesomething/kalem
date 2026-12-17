@@ -1,8 +1,9 @@
 """Harf bankası (el yazısı profili) ve .klm dosya biçimi (Kotlin: HarfBankasi.kt).
 
 .klm biçimi Java DataOutputStream ile birebir aynıdır (büyük uçlu):
-  int SIHIR "KLM1", int SURUM=1, UTF ad, UTF onay türü, UTF kişi, long zaman, int sayfa sayısı, int glif sayısı,
+  int SIHIR "KLM1", int SURUM (1 ya da 2), UTF ad, UTF onay türü, UTF kişi, long zaman, int sayfa sayısı, int glif sayısı,
   her glif için: char karakter, short en, short boy, float tabanY, float xYukseklik, short sayfa, en*boy bayt alfa.
+Sürüm 2'de harflerin ardından yazma stili gelir (stil.Stil.baytlar); stilsiz profil hâlâ sürüm 1 yazılır.
 UTF = 2 bayt uzunluk + değiştirilmiş UTF-8 (Java writeUTF). Python'da yazılan profil Android'de açılır, tersi de.
 """
 from __future__ import annotations
@@ -14,10 +15,11 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from . import stil as stl
 from .ornek_metin import TUM_KARAKTERLER
 
 SIHIR = 0x4B4C4D31  # "KLM1"
-SURUM = 1
+SURUM = 2  # 1: yalnızca harfler. 2: harflerin ardından Stil. Stilsiz profil hâlâ sürüm 1 yazılır.
 ONAY_TURLERI = ("KENDI_YAZIM", "IZINLI_BASKASI", "ORNEK_YAZI_TIPI")
 
 
@@ -28,7 +30,7 @@ class Glif:
     çizgisinin glif içindeki dikey konumu. x_yukseklik: harfin alındığı satırdaki küçük harf yüksekliği.
     """
 
-    __slots__ = ("karakter", "en", "boy", "alfa", "taban_y", "x_yukseklik", "sayfa", "_aralik")
+    __slots__ = ("karakter", "en", "boy", "alfa", "taban_y", "x_yukseklik", "sayfa", "_aralik", "_koyu")
 
     def __init__(self, karakter: str, en: int, boy: int, alfa, taban_y: float, x_yukseklik: float, sayfa: int = 0):
         if len(karakter) != 1:
@@ -44,6 +46,7 @@ class Glif:
         self.x_yukseklik = float(np.float32(x_yukseklik))
         self.sayfa = int(sayfa)
         self._aralik = None
+        self._koyu = None
 
     @property
     def murekkep_araligi(self) -> tuple[int, int]:
@@ -53,6 +56,17 @@ class Glif:
             idx = np.flatnonzero(sutun)
             self._aralik = (0, self.en - 1) if idx.size == 0 else (int(idx[0]), int(idx[-1]))
         return self._aralik
+
+    @property
+    def koyu_aralik(self) -> tuple[int, int]:
+        """Koyu mürekkebin yatay aralığı. Fotoğrafta harf aralığı eşiklenmiş (koyu) mürekkepten ölçüldüğü için
+        öğrenilmiş aralıklarla dizerken bu kullanılır; soluk kenar halesi aralığı şişirmesin."""
+        if self._koyu is None:
+            en_koyu = int(self.alfa.max()) if self.alfa.size else 0
+            esik = max(21, en_koyu * 2 // 5)
+            idx = np.flatnonzero((self.alfa >= esik).any(axis=0))
+            self._koyu = self.murekkep_araligi if idx.size == 0 else (int(idx[0]), int(idx[-1]))
+        return self._koyu
 
 
 @dataclass(frozen=True)
@@ -75,9 +89,19 @@ class HarfBankasi:
         self.onay = onay
         self.glifler: dict[str, list[Glif]] = {}
         self.sayfa_sayisi = 0
+        # Yazma davranışı (V2). Eski (sürüm 1) profillerde yoktur; yazıcı o zaman varsayılanları kullanır.
+        self.stil: stl.Stil | None = None
+        self._stil_olcumleri: list = []
 
     def ekle(self, g):
-        """Tek glif ekler; liste verilirse yeni bir sayfa olarak ekler (sayfa numarası atanır)."""
+        """Tek glif ekler; liste verilirse yeni bir sayfa olarak ekler (sayfa numarası atanır).
+        Ayrıştırma sonucu (AyristirmaSonucu) verilirse harfleri ve yazma davranışı ölçümünü ekler."""
+        if hasattr(g, "stil_olcumu") and hasattr(g, "glifler"):
+            self.ekle(g.glifler)
+            if g.stil_olcumu.satirlar:
+                self._stil_olcumleri.append(g.stil_olcumu)
+                self.stil = stl.birlestir(self._stil_olcumleri)
+            return
         if isinstance(g, Glif):
             self.glifler.setdefault(g.karakter, []).append(g)
             return
@@ -108,7 +132,8 @@ class HarfBankasi:
                 self.yaz(f)
             return
         o = io.BytesIO()
-        o.write(struct.pack(">ii", SIHIR, SURUM))
+        st = self.stil
+        o.write(struct.pack(">ii", SIHIR, 1 if st is None else SURUM))
         _utf_yaz(o, self.ad)
         _utf_yaz(o, self.onay.tur)
         _utf_yaz(o, self.onay.kisi)
@@ -123,6 +148,8 @@ class HarfBankasi:
                 raise ValueError(f"Desteklenmeyen karakter: {g.karakter!r}")
             o.write(struct.pack(">HHHffH", kod, g.en & 0xFFFF, g.boy & 0xFFFF, g.taban_y, g.x_yukseklik, g.sayfa & 0xFFFF))
             o.write(np.ascontiguousarray(g.alfa, np.uint8).tobytes())
+        if st is not None:
+            o.write(st.baytlar())
         hedef.write(o.getvalue())
 
 
@@ -137,7 +164,7 @@ def oku(kaynak) -> HarfBankasi:
     if i.int() != SIHIR:
         raise ValueError("Bu bir Kalem profil dosyası değil")
     surum = i.int()
-    if surum != SURUM:
+    if surum not in (1, 2):
         raise ValueError(f"Desteklenmeyen profil sürümü: {surum}")
     ad = i.utf()
     onay = Onay(i.utf(), i.utf(), i.long())
@@ -150,6 +177,8 @@ def oku(kaynak) -> HarfBankasi:
             raise ValueError("Bozuk profil dosyası")
         alfa = np.frombuffer(i.oku(en * boy), np.uint8).reshape(boy, en).copy()
         b.ekle(Glif(chr(c), en, boy, alfa, taban, xy, sayfa))
+    if surum >= 2:
+        b.stil = stl.oku(i)
     return b
 
 

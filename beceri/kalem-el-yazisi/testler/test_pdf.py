@@ -16,6 +16,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import numpy as np  # noqa: E402
+from PIL import Image  # noqa: E402
 from pypdf import PdfReader  # noqa: E402
 from reportlab.lib.pagesizes import A4  # noqa: E402
 from reportlab.pdfgen import canvas  # noqa: E402
@@ -34,7 +35,7 @@ def profil():
     g, _ = fotograf.hazirla(sahte.sayfa("Caveat", om.METIN, 5))
     s = ayristirici.ayristir(g, om.METIN)
     b = banka.HarfBankasi("Caveat", banka.Onay("ORNEK_YAZI_TIPI", "Caveat", 0))
-    b.ekle(s.glifler)
+    b.ekle(s)
     return b
 
 
@@ -129,6 +130,31 @@ def test_komut_satiri_uctan_uca():
         calistir("doldur", "--profil", str(d / "p.klm"), "--pdf", str(d / "form.pdf"), "--yerlesim", str(d / "y.json"), "--cikis", str(d / "dolu.pdf"))
         assert "var" in calistir("denetle", "--dosya", str(d / "dolu.pdf"))
         calistir("yaz", "--profil", str(d / "p.klm"), "--metin", "İmza", "--cikis", str(d / "x.png"), beklenen=2)
+
+
+def test_komut_satiri_dogal_sayfa_ve_stilsiz():
+    with tempfile.TemporaryDirectory() as d:
+        d = Path(d)
+
+        def calistir(*a, beklenen=0):
+            p = subprocess.run([sys.executable, str(CLI), *a], capture_output=True, text=True)
+            assert p.returncode == beklenen, p.stdout + p.stderr
+            return p.stdout + p.stderr
+
+        assert calistir("ornek-sayfa", "--dogal").strip() == om.DOGAL
+        assert calistir("ornek-sayfa").strip() == om.METIN
+        sahte.sayfa("PatrickHand", om.METIN, 9).save(d / "ornek.png")
+        sahte.sayfa("PatrickHand", om.DOGAL, 10).save(d / "dogal.png")
+        cikti = calistir("profil", "--foto", str(d / "ornek.png"), "--dogal-foto", str(d / "dogal.png"),
+                         "--onay", "kendi", "--cikis", str(d / "p.klm"))
+        assert "kelime içi harf aralığı öğrenildi" in cikti, cikti
+        assert banka.oku(str(d / "p.klm")).stil.harf_araligi_var
+        ortak = ("yaz", "--profil", str(d / "p.klm"), "--metin", "Merhaba, bu bir deneme.", "--tohum", "4", "--damgasiz")
+        calistir(*ortak, "--cikis", str(d / "stilli.png"))
+        assert "KAPALI" in calistir(*ortak, "--stilsiz", "--cikis", str(d / "stilsiz.png"))
+        a = np.asarray(Image.open(d / "stilli.png"))
+        b = np.asarray(Image.open(d / "stilsiz.png"))
+        assert a.shape != b.shape or not np.array_equal(a, b)
 
 
 if __name__ == "__main__":

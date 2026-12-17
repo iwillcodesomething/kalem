@@ -4,11 +4,12 @@
 Her şey bu bilgisayarda çalışır; internet ya da dış API kullanılmaz.
 
   python3 kalem_cli.py profil  --foto ornek.jpg --onay kendi --cikis profil.klm
+  python3 kalem_cli.py profil  --foto ornek.jpg --dogal-foto dogal.jpg --onay kendi --cikis profil.klm
   python3 kalem_cli.py yaz     --profil profil.klm --metin "Merhaba" --cikis yazi.pdf
   python3 kalem_cli.py incele  --pdf form.pdf
   python3 kalem_cli.py doldur  --profil profil.klm --pdf form.pdf --yerlesim yerlesim.json --cikis dolu.pdf
   python3 kalem_cli.py denetle --dosya yazi.png
-  python3 kalem_cli.py ornek-sayfa   (kâğıda yazılacak örnek metni yazdırır)
+  python3 kalem_cli.py ornek-sayfa [--dogal]   (kâğıda yazılacak örnek metni / doğal yazı sayfasını yazdırır)
 """
 from __future__ import annotations
 
@@ -42,6 +43,7 @@ def _ayar(a) -> yazici.YaziAyari:
         dogallik=a.dogallik,
         tohum=a.tohum if a.tohum is not None else int(time.time()) & 0x7FFFFFFF,
         damga=not a.damgasiz,
+        stil_kullan=not a.stilsiz,
     )
 
 
@@ -66,7 +68,8 @@ def komut_profil(a):
     tur = {"kendi": "KENDI_YAZIM", "izinli": "IZINLI_BASKASI"}[a.onay]
     metin = Path(a.metin_dosyasi).read_text(encoding="utf-8") if a.metin_dosyasi else ornek_metin.METIN
     b = banka.HarfBankasi(a.ad, banka.Onay(tur, a.kisi or "", int(time.time() * 1000)))
-    for foto in a.foto:
+    fotolar = [(f, metin) for f in a.foto] + [(f, ornek_metin.DOGAL) for f in (a.dogal_foto or [])]
+    for foto, metin in fotolar:
         img = Image.open(foto)
         g, rapor = fotograf.hazirla(img)
         print(f"{foto}: {rapor.ozet}")
@@ -80,11 +83,13 @@ def komut_profil(a):
         for u in s.uyarilar:
             print(f"  uyarı: {u}")
         if s.glifler:
-            b.ekle(s.glifler)
+            b.ekle(s)  # harfler ve yazma davranışı (aralıklar, taban, satır eğimi) birlikte
         print(f"  kesilen harf: {len(s.glifler)}")
     if b.glif_sayisi == 0:
         _hata("Hiç harf çıkarılamadı; profil kaydedilmedi.", 1)
     b.yaz(a.cikis)
+    if b.stil is not None:
+        print(b.stil.ozet())
     eksik = b.eksikler()
     print(f"Profil kaydedildi: {a.cikis} ({b.karakter_sayisi} karakter, {b.glif_sayisi} yazılış)")
     if eksik:
@@ -118,6 +123,8 @@ def komut_yaz(a):
     if yedek:
         print("Benzeriyle yazılanlar: " + " ".join(sorted(set(yedek))))
     print("Görünmez damga: " + ("KAPALI" if a.damgasiz else "açık"))
+    if a.stilsiz:
+        print("Öğrenilmiş yazma stili: KAPALI (varsayılan aralıklar)")
 
 
 def komut_incele(a):
@@ -163,11 +170,13 @@ def main(argv=None):
 
     pr = alt.add_parser("profil", help="örnek sayfa fotoğraflarından profil (.klm) çıkarır")
     pr.add_argument("--foto", action="append", required=True, help="örnek sayfa fotoğrafı (birden çok verilebilir)")
+    pr.add_argument("--dogal-foto", action="append",
+                    help="isteğe bağlı doğal yazı sayfası fotoğrafı (ornek-sayfa --dogal); harf aralığını öğretir")
     pr.add_argument("--onay", choices=["kendi", "izinli"], required=True,
                     help="kendi: yazı benim; izinli: yazı sahibinden açık izin aldım")
     pr.add_argument("--kisi", help="--onay izinli ise izin veren kişinin adı")
     pr.add_argument("--ad", default="Profil", help="profilin adı")
-    pr.add_argument("--metin-dosyasi", help="fotoğrafta yazılı metin (verilmezse örnek sayfa)")
+    pr.add_argument("--metin-dosyasi", help="--foto fotoğraflarında yazılı metin (verilmezse örnek sayfa)")
     pr.add_argument("--cikis", required=True)
     pr.set_defaults(f=komut_profil)
 
@@ -178,6 +187,8 @@ def main(argv=None):
         q.add_argument("--dogallik", type=float, default=1.0, help="0 düzgün, 1 doğal, 2 dağınık")
         q.add_argument("--tohum", type=int, help="aynı tohum aynı yazılışı verir")
         q.add_argument("--damgasiz", action="store_true", help="görünmez damgayı ve üretim kaydını kapatır")
+        q.add_argument("--stilsiz", action="store_true",
+                       help="profilde öğrenilmiş yazma stilini (aralıklar, satır eğimi) kullanmaz")
 
     yz = alt.add_parser("yaz", help="metni el yazısıyla PNG ya da yeni PDF olarak yazar")
     yazi_secenekleri(yz)
@@ -202,7 +213,9 @@ def main(argv=None):
     dn.set_defaults(f=komut_denetle)
 
     os_ = alt.add_parser("ornek-sayfa", help="kâğıda elle yazılacak örnek metni gösterir")
-    os_.set_defaults(f=lambda a: print(ornek_metin.METIN))
+    os_.add_argument("--dogal", action="store_true",
+                     help="isteğe bağlı ikinci sayfa: doğal yazı (kelimeler her zamanki gibi, harfler birbirine değmeden)")
+    os_.set_defaults(f=lambda a: print(ornek_metin.DOGAL if a.dogal else ornek_metin.METIN))
 
     a = p.parse_args(argv)
     a.f(a)

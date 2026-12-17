@@ -1,0 +1,136 @@
+package kalem.cekirdek
+
+import java.awt.image.BufferedImage
+import java.io.File
+import javax.imageio.ImageIO
+
+/**
+ * Uçtan uca ölçüm. Çalıştırma: ./gradlew :core:degerlendir
+ *
+ * Her yazar (açık lisanslı el yazısı yazı tipi) için:
+ *  1. Örnek sayfa (hafif fotoğraf bozulmasıyla) -> harf bankası B1
+ *  2. Aynı yazarın ikinci, bağımsız örnek sayfası -> başvuru bankası B2
+ *  3. B1 ile örnek sayfada geçmeyen tümceler yazılır -> çıktı
+ *  4. Çıktı yeniden ayrıştırılır -> G; G'nin hangi yazarın B2'sine en çok benzediğine bakılır
+ */
+fun main(args: Array<String>) {
+    val dizin = File(args.firstOrNull() ?: "build/degerlendirme")
+    dizin.mkdirs()
+    val rapor = StringBuilder()
+    rapor.appendLine("# Kalem ölçüm sonuçları (otomatik)\n")
+    rapor.appendLine("Yazarlar: ${Sahte.YAZARLAR.joinToString()} (OFL el yazısı yazı tipleri, harfler tek tek rastgele eğim/ölçek/kaymayla çizilir).\n")
+
+    // --- Sağlamlık: bozulma düzeyine göre satır eşleme oranı ---
+    rapor.appendLine("## 1. Örnek sayfadan harf çıkarma\n")
+    rapor.appendLine("| Bozulma | Eşlenen satır | Kesilen harf | Doğru karaktere atanan |")
+    rapor.appendLine("|---|---|---|---|")
+    val toplamSatir = OrnekMetin.SATIRLAR.size
+    for ((ad, boz) in listOf("Yok" to Sahte.Bozulma.YOK, "Hafif" to Sahte.Bozulma.HAFIF, "Kaba" to Sahte.Bozulma.KABA)) {
+        var satir = 0
+        var harf = 0
+        var dogru = 0
+        for ((wi, y) in Sahte.YAZARLAR.withIndex()) {
+            val img = Sahte.sayfa(y, OrnekMetin.METIN, 100L + wi, boz)
+            val (_, s) = Sahte.banka(y, img, OrnekMetin.METIN)
+            satir += s.basariliSatir
+            harf += s.glifler.size
+            dogru += dogruAtanan(y, s.glifler)
+        }
+        val beklenenHarf = OrnekMetin.METIN.count { !it.isWhitespace() } * Sahte.YAZARLAR.size
+        rapor.appendLine(
+            "| $ad | $satir / ${toplamSatir * Sahte.YAZARLAR.size} | $harf / $beklenenHarf | " +
+                "%.1f%% |".format(100.0 * dogru / maxOf(1, harf))
+        )
+        println("bozulma=$ad satir=$satir harf=$harf dogru=$dogru")
+    }
+
+    // --- Benzerlik ve yazar tanıma ---
+    rapor.appendLine("\n## 2. Üretilen yazının benzerliği ve yazar tanıma\n")
+    rapor.appendLine("Benzerlik: harf biçimlerinin normalleştirilmiş çapraz ilintisi (1 = aynı). \"Kendi\" = üretilen yazı ile aynı yazarın bağımsız ikinci örnek sayfası; \"En yakın başka\" = diğer 5 yazar içinde en yüksek.\n")
+    rapor.appendLine("| Yazar | Çıktı yeniden ayrışan satır | Kendi | En yakın başka | Tanınan yazar |")
+    rapor.appendLine("|---|---|---|---|---|")
+    val b1 = HashMap<String, HarfBankasi>()
+    val b2 = HashMap<String, HarfBankasi>()
+    for ((wi, y) in Sahte.YAZARLAR.withIndex()) {
+        b1[y] = Sahte.banka(y, Sahte.sayfa(y, OrnekMetin.METIN, 200L + wi, Sahte.Bozulma.HAFIF), OrnekMetin.METIN).first
+        b2[y] = Sahte.banka(y, Sahte.sayfa(y, OrnekMetin.METIN, 300L + wi, Sahte.Bozulma.HAFIF), OrnekMetin.METIN).first
+    }
+    var dogruTanima = 0
+    var kendiToplam = 0.0
+    var baskaToplam = 0.0
+    for ((wi, y) in Sahte.YAZARLAR.withIndex()) {
+        val cikti = Yazici.yaz(b1[y]!!, OrnekMetin.DENEME_METNI, YaziAyari(sayfaEni = 1800, xYukseklik = 34f, tohum = 7L + wi, harfAraligi = 0.22f))
+        val img = Sahte.bufferedImage(cikti.goruntu)
+        if (wi < 2) ImageIO.write(img, "png", File(dizin, "cikti-$y.png"))
+        val metin = cikti.satirMetinleri.joinToString("\n")
+        val (g, s) = Sahte.banka(y, img, metin)
+        val puanlar = Sahte.YAZARLAR.associateWith { Benzerlik.bankaBenzerligi(g, b2[it]!!) }
+        val enIyi = puanlar.maxBy { it.value }.key
+        val kendi = puanlar[y]!!
+        val baska = puanlar.filterKeys { it != y }.values.max()
+        if (enIyi == y) dogruTanima++
+        kendiToplam += kendi
+        baskaToplam += baska
+        rapor.appendLine("| $y | ${s.basariliSatir} / ${s.satirlar.size} | %.3f | %.3f | $enIyi |".format(kendi, baska))
+        println("yazar=$y satir=${s.basariliSatir}/${s.satirlar.size} kendi=$kendi baska=$baska tanınan=$enIyi")
+    }
+    val n = Sahte.YAZARLAR.size
+    rapor.appendLine("\nYazar tanıma doğruluğu: **$dogruTanima / $n**. Ortalama benzerlik: kendi %.3f, en yakın başka %.3f.".format(kendiToplam / n, baskaToplam / n))
+
+    // --- Damga ---
+    rapor.appendLine("\n## 3. Görünmez damga\n")
+    rapor.appendLine("Eşik: güç ≥ ${Damga.ESIK}.\n")
+    rapor.appendLine("| Durum | Güç | Bulundu |")
+    rapor.appendLine("|---|---|---|")
+    val cikti = Yazici.yaz(b1["Kalam"]!!, OrnekMetin.DENEME_METNI, YaziAyari(tohum = 3L, kagit = Kagit.CIZGILI))
+    val img = Sahte.bufferedImage(cikti.goruntu)
+    ImageIO.write(img, "png", File(dizin, "cikti-cizgili-Kalam.png"))
+    val ornekSayfa = Sahte.sayfa("Kalam", OrnekMetin.METIN, 5L, Sahte.Bozulma.HAFIF)
+    ImageIO.write(ornekSayfa, "png", File(dizin, "ornek-sayfa-Kalam.png"))
+    val durumlar = listOf(
+        "Ham PNG" to img,
+        "JPEG kalite 85" to Sahte.jpeg(img, 0.85f),
+        "JPEG kalite 60" to Sahte.jpeg(img, 0.60f),
+        "Kırpılmış (sol üst 37×51 px kesik)" to img.getSubimage(37, 51, img.width - 80, img.height - 90),
+        "Yarı boyuta küçültülmüş" to kucult(img, 0.5),
+        "Damgasız (örnek sayfa fotoğrafı)" to ornekSayfa,
+        "Damgasız (damga kapalı üretim)" to Sahte.bufferedImage(Yazici.yaz(b1["Kalam"]!!, OrnekMetin.DENEME_METNI, YaziAyari(tohum = 3L, damga = false)).goruntu),
+    )
+    for ((ad, im) in durumlar) {
+        val d = Damga.denetle(im.width, im.height, Sahte.argb(im))
+        rapor.appendLine("| $ad | %.1f | ${if (d.bulundu) "evet" else "hayır"} |".format(d.guc))
+        println("damga $ad guc=${d.guc} bulundu=${d.bulundu}")
+    }
+
+    File(dizin, "SONUC.md").writeText(rapor.toString())
+    println(rapor)
+}
+
+/** Kesilen harflerin kaçı, yazı tipinin temiz çiziminde kendi karakterine en çok benziyor. */
+fun dogruAtanan(yazar: String, glifler: List<Glif>): Int {
+    val karakterler = OrnekMetin.TUM_KARAKTERLER.toSet().filter { !it.isWhitespace() }
+    val temiz = karakterler.associateWith { Benzerlik.vektor(Sahte.temizGlif(yazar, it)) }
+    var dogru = 0
+    for (g in glifler) {
+        val v = Benzerlik.vektor(g)
+        // Biçimce özdeş çiftler (o/O, s/S, c/C, ...) ve nokta/virgül gibi işaretler ayırt edilemez; aynı aileden sayılır.
+        val enIyi = temiz.maxBy { Benzerlik.ncc(v, it.value) }.key
+        if (enIyi == g.karakter || ayniAile(enIyi, g.karakter)) dogru++
+    }
+    return dogru
+}
+
+private val AILELER = listOf("oO0", "cC", "sS", "uU", "vV", "wW", "xX", "zZ", "çÇ", "şŞ", "öÖ", "üÜ", "pP", "kK", "lI1|ı", ".,'", "jJ", "(", ")")
+private fun ayniAile(a: Char, b: Char) = AILELER.any { a in it && b in it }
+
+private fun kucult(img: BufferedImage, o: Double): BufferedImage {
+    val w = (img.width * o).toInt()
+    val h = (img.height * o).toInt()
+    val c = BufferedImage(w, h, BufferedImage.TYPE_INT_RGB)
+    val g = c.createGraphics()
+    g.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_BILINEAR)
+    g.drawImage(img, 0, 0, w, h, null)
+    g.dispose()
+    return c
+}
+

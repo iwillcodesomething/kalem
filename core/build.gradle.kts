@@ -1,0 +1,44 @@
+plugins {
+    id("org.jetbrains.kotlin.jvm")
+}
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_17
+    targetCompatibility = JavaVersion.VERSION_17
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+    }
+}
+
+// Çekirdeğin dış bağımlılığı yok: yalnızca Kotlin standart kütüphanesi.
+dependencies {
+    testImplementation(kotlin("test"))
+    testImplementation("org.junit.jupiter:junit-jupiter:5.11.3")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+}
+
+tasks.test {
+    useJUnitPlatform()
+    systemProperty("java.awt.headless", "true")
+    maxHeapSize = "2g"
+    testLogging {
+        events("passed", "failed", "skipped")
+        showStandardStreams = true
+        exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+    }
+}
+
+// Benzerlik ölçümü: 6 açık lisanslı el yazısı yazı tipini "yazar" sayar, tüm hattı uçtan uca çalıştırır.
+// Örnek: ./gradlew :core:degerlendir   (sonuç: core/build/degerlendirme/)
+tasks.register<JavaExec>("degerlendir") {
+    group = "kalem"
+    description = "Benzerlik ve sağlamlık ölçümünü çalıştırır, tabloyu ve örnek görüntüleri yazar"
+    classpath = sourceSets["test"].runtimeClasspath
+    mainClass.set("kalem.cekirdek.DegerlendirmeKt")
+    systemProperty("java.awt.headless", "true")
+    maxHeapSize = "2g"
+    args(layout.buildDirectory.dir("degerlendirme").get().asFile.path)
+}

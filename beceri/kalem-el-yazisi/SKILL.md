@@ -54,8 +54,10 @@ python3 betikler/kalem_cli.py profil --foto ornek.jpg --onay kendi --ad "Ekrem" 
 Doğal yazı sayfası da çekildiyse `--dogal-foto dogal.jpg` ekle. Çıktının son satırı öğrenilen yazma stilini
 özetler (kelime içi harf aralığının öğrenilip öğrenilmediği dahil). Birden çok `--foto` verilebilir (her
 harfin daha çok yazılışı olur). Çıktı satır satır "tamam/YOK" der.
-"YOK" olan satırda harfler birbirine değmiş ya da satır fotoğrafta kesilmiş olabilir; kullanıcıya o satırı
-yeniden yazıp çekmesini öner. Fotoğrafta örnek sayfadan başka bir metin varsa onu `--metin-dosyasi` ile ver
+Bitişik (harfleri bağlı) yazılmış sayfa da olur (V3): satır harflere bölünür, bağ noktaları profile kaydedilir
+(.klm sürüm 3) ve yazarken harfler bağ çizgisiyle birleşir.
+"YOK" olan satır fotoğrafta kesilmiş ya da harfleri ayırt edilemeyecek kadar karışmış olabilir; kullanıcıya o
+satırı yeniden yazıp çekmesini öner. Fotoğrafta örnek sayfadan başka bir metin varsa onu `--metin-dosyasi` ile ver
 (satırları fotoğraftaki satırlarla aynı olmalı).
 
 ### 3a. Yeni PNG ya da PDF
@@ -141,7 +143,7 @@ python3 betikler/kalem_cli.py denetle --dosya dolu.pdf   # PDF üretim kaydı
 
 ## Bilinen sınırlar
 
-- Bitişik (el yazısında harflerin birbirine bağlandığı) yazı ve imza biçimi üretilmez.
+- İmza biçimi üretilmez. Bitişik yazı (V3) yalnızca bitişik yazılmış örnek sayfadan öğrenilir.
 - Profilde olmayan karakter boş bırakılır; Türkçe harf yoksa benzeriyle (ğ→g) yazılır, çıktı bunu söyler.
 - Var olan PDF'e eklenen yazı katmanında görünmez desen yoktur; işaret PDF bilgisindeki üretim kaydıdır.
 - Döndürülmüş (`dondurme` ≠ 0) sayfalarda konumlar döndürülmemiş sayfaya göredir.

@@ -680,7 +680,10 @@ object Ayristirici {
             val a = ((1f - n[x, y]) / koyuluk).coerceIn(0f, 1f)
             alfa[yy * gen + xx] = (a * 255f).roundToInt().toByte()
         }
+        // Bağ koşusu bazen komşu harfin çizgisinden seçilir ve nokta bu harfin kutusunun dışına düşer: o zaman
+        // bağ noktası yok sayılır (bağ çizgisi harften uzak bir yere çekilmesin).
         fun yerel(b: BagNoktasi?) = b?.let { BagNoktasi(it.x - gx0, it.y - gy0, it.kalinlik) }
+            ?.takeIf { it.x >= 0f && it.y >= 0f && it.x < gen && it.y < gboy }
         return Glif(c, gen, gboy, alfa, taban - gy0, xy, 0, yerel(g.giris), yerel(g.cikis))
     }
 }

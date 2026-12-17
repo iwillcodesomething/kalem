@@ -8,7 +8,7 @@ Yöntem (makine öğrenmesi yok, tamamen yerel):
    en geniş parça ince yerinden bölünür.
 5. Her harf, mürekkep yoğunluğuyla (kenar yumuşaklığı korunarak) kesilir.
 
-Sınır: harflerin birbirine değmemesi gerekir. Bitişik (bağlı) el yazısı desteklenmez.
+Harfler birbirine bağlıysa (bitişik yazı) satır bitisik.bol ile bölünür (V3).
 """
 from __future__ import annotations
 
@@ -19,8 +19,9 @@ import re
 import numpy as np
 
 from . import bilesen as bl
+from . import bitisik as bt
 from . import stil as stl
-from .banka import Glif
+from .banka import BagNoktasi, Glif
 from .bilesen import BirlesimBul, Bilesen, EtiketHaritasi
 from .goruntu import (F32, GriGoruntu, arka_plani_duzelt, dondur, egim_bul, kalem_kalinligi, kucult, murekkep,
                       toplam_tablosu, yuvarla)
@@ -28,6 +29,8 @@ from .korumalar import _kt_bosluk_mu
 from .ornek_metin import BUYUK, RAKAM
 
 ISLEME_UZUN_KENAR = 2000
+# Bitişik satırlarda harf genişliklerini sayfadan öğrenme turu sayısı (Kotlin: kalem.tur, varsayılan 1).
+BITISIK_OGRENME_TURU = int(os.environ.get("KALEM_TUR", "1"))
 _EN_KUCUK = -(2 ** 31)
 _EN_BUYUK = 2 ** 31 - 1
 
@@ -70,18 +73,60 @@ class _Grup:
         self.kes_x1 = kes_x1
         self.x0 = self.y0 = self.x1 = self.y1 = self.alan = 0
         self.buyuk = False
+        # Bitişik yazıda eğik kesim (V3): u = x − egik·(y_ref − y) değeri [u0, u1) aralığında olan pikseller.
+        self.egik = F32(0)
+        self.y_ref = F32(0)
+        self.u0 = F32(-np.inf)
+        self.u1 = F32(np.inf)
+        # Bağlantıya göre dağıtılmış pikseller (y·en + x, sıralı dizi); varsa eğik kesim yerine bu kullanılır.
+        self.ozel: np.ndarray | None = None
+        # Bitişik yazıda komşu harfle bağ noktaları (işlenen görüntü koordinatı).
+        self.giris: BagNoktasi | None = None
+        self.cikis: BagNoktasi | None = None
 
     en = property(lambda s: s.x1 - s.x0 + 1)
     boy = property(lambda s: s.y1 - s.y0 + 1)
     mx = property(lambda s: (s.x0 + s.x1) / 2)
     my = property(lambda s: (s.y0 + s.y1) / 2)
+    egik_kesimli = property(lambda s: s.u0 > -np.inf or s.u1 < np.inf)
 
-    def guncelle(self):
+    def icerir(self, harita: EtiketHaritasi, wx0: int, wy0: int, wx1: int, wy1: int) -> np.ndarray:
+        """[wx0, wx1] × [wy0, wy1] penceresinde grubun içerdiği pikseller (Kotlin: Grup.icerir), (boy, en) bool."""
+        sonuc = np.zeros((wy1 - wy0 + 1, wx1 - wx0 + 1), bool)
+        ax0, ax1 = max(wx0, 0, self.kes_x0), min(wx1, harita.en - 1, self.kes_x1)
+        ay0, ay1 = max(wy0, 0), min(wy1, harita.boy - 1)
+        if ax1 < ax0 or ay1 < ay0:
+            return sonuc
+        secim = np.zeros(len(harita.alanlar) + 1, bool)
+        secim[[p.etiket for p in self.parcalar]] = True
+        secim[0] = False
+        m = secim[harita.etiket[ay0: ay1 + 1, ax0: ax1 + 1]]
+        if self.ozel is not None:
+            idx = np.arange(ay0, ay1 + 1)[:, None] * harita.en + np.arange(ax0, ax1 + 1)[None, :]
+            m &= np.isin(idx, self.ozel)
+        elif self.egik_kesimli:
+            xs = np.arange(ax0, ax1 + 1, dtype=F32)[None, :]
+            ys = np.arange(ay0, ay1 + 1, dtype=F32)[:, None]
+            u = xs - self.egik * (self.y_ref - ys)  # Kotlin Float
+            m &= (u >= self.u0) & (u < self.u1)
+        sonuc[ay0 - wy0: ay1 - wy0 + 1, ax0 - wx0: ax1 - wx0 + 1] = m
+        return sonuc
+
+    def guncelle(self, harita: EtiketHaritasi | None = None):
         self.x0 = min(max(p.x0, self.kes_x0) for p in self.parcalar)
         self.x1 = max(min(p.x1, self.kes_x1) for p in self.parcalar)
         self.y0 = min(p.y0 for p in self.parcalar)
         self.y1 = max(p.y1 for p in self.parcalar)
         self.alan = sum(p.alan for p in self.parcalar)
+        if (self.egik_kesimli or self.ozel is not None) and harita is not None:
+            # Eğik dilimin gerçek sınırları: yalnızca dilimdeki pikseller.
+            m = self.icerir(harita, self.x0, self.y0, self.x1, self.y1)
+            yy, xx = np.nonzero(m)
+            if yy.size:
+                x0, y0 = self.x0, self.y0
+                self.x0, self.x1 = int(xx.min()) + x0, int(xx.max()) + x0
+                self.y0, self.y1 = int(yy.min()) + y0, int(yy.max()) + y0
+                self.alan = int(yy.size)
 
 
 def _satirlar(metin: str) -> list[str]:
@@ -240,6 +285,9 @@ def ayristir(giris: GriGoruntu, metin: str) -> AyristirmaSonucu:
             satirlar[en_iyi].append(g)
     for s in satirlar:
         s.sort(key=lambda g: g.mx)
+    if os.environ.get("KALEM_TANI"):
+        print("bulunan satırlar: " + ", ".join(f"{len(s)}@{int(sum(g.my for g in s) / len(s))}" for s in satirlar)
+              + f" h={h}")
 
     # --- 3) Satırları metinle eşle (dinamik programlama) ---
     # Bitişik yazıda satırın parça sayısı harf sayısına değil kelime sayısına yakındır (V3).
@@ -251,6 +299,20 @@ def ayristir(giris: GriGoruntu, metin: str) -> AyristirmaSonucu:
     degerler = np.sort(n.v.reshape(-1)[::2][yazi_maskesi])
     mur = 0.2 if degerler.size == 0 else float(degerler[int(F32(degerler.size) * F32(0.15))])
     koyuluk = max(0.15, 1.0 - mur)
+
+    # Bitişik satırlar için ilk geçiş: yazarın harf genişliklerini sayfadan öğren (V3).
+    ogrenilen: dict = {}
+    for _ in range(BITISIK_OGRENME_TURU):
+        ilk = []
+        for ji, beklenen in enumerate(beklenenler):
+            si = eslesme[ji]
+            if si < 0 or len(satirlar[si]) >= len(beklenen):
+                continue
+            r_ = bt.bol([_leke(g) for g in satirlar[si]], harita, beklenen, kelime_baslari[ji], kalinlik, ogrenilen)
+            if r_ is not None:
+                ilk.append((beklenen, r_))
+        if ilk:
+            ogrenilen = bt.genislikleri_ogren(ilk)
 
     tani = os.environ.get("KALEM_TANI")
     glifler: list[Glif] = []
@@ -266,7 +328,15 @@ def ayristir(giris: GriGoruntu, metin: str) -> AyristirmaSonucu:
         if tani:
             print(f"satır {ji + 1} '{beklenen}': " + ", ".join(
                 f"[{g.x0}-{g.x1},{g.y0}-{g.y1} a={g.alan}{'' if g.buyuk else ' k'}]" for g in satir))
-        _onar(satir, len(beklenen), harita, h)
+        if len(satir) < len(beklenen):
+            # Parça harften az: harfler birbirine bağlı (bitişik yazı). Önce bitişik bölme, olmazsa eski onarım.
+            b_ = _bitisik_bol(satir, beklenen, kelime_baslari[ji], harita, kalinlik, ogrenilen, tani)
+            if b_ is not None:
+                satir[:] = b_
+            else:
+                _onar(satir, len(beklenen), harita, h)
+        else:
+            _onar(satir, len(beklenen), harita, h)
         if len(satir) != len(beklenen):
             raporlar.append(SatirRaporu(ji + 1, beklenen, ilk_sayi, False,
                                         f"{len(beklenen)} harf bekleniyordu, {ilk_sayi} parça bulundu. "
@@ -304,6 +374,37 @@ def ayristir(giris: GriGoruntu, metin: str) -> AyristirmaSonucu:
         uyarilar.append("Kalem çok kalın görünüyor; tükenmez ya da ince uçlu kalem daha iyi sonuç verir.")
     return AyristirmaSonucu(glifler, raporlar, egim, uyarilar,
                             stl.Olcum([o for _, o in olcumler], _satir_araliklari(olcumler)))
+
+
+def _leke(g: _Grup) -> bt.Leke:
+    etiketler = list(dict.fromkeys(p.etiket for p in g.parcalar))
+    return bt.Leke(etiketler, g.x0, g.y0, g.x1, g.y1)
+
+
+def _bitisik_bol(satir: list[_Grup], beklenen: str, kelime_basi: list[bool], harita: EtiketHaritasi, kalinlik,
+                 genislikler: dict, tani=None) -> list[_Grup] | None:
+    """Bitişik satırı bitisik.bol ile harflere böler; her harf için eğik kesimli bir grup döner."""
+    sonuc = bt.bol([_leke(g) for g in satir], harita, beklenen, kelime_basi, kalinlik, genislikler)
+    if sonuc is None:
+        return None
+    if tani:
+        print(f"bitişik '{beklenen}': eğik={sonuc.egik} xh={sonuc.xh} maliyet={sonuc.maliyet}")
+    gruplar = []
+    for d in sonuc.dilimler:
+        parcalar: list[Bilesen] = []
+        for k in range(d.ilk, d.son + 1):
+            for p in satir[k].parcalar:
+                if not any(p is q for q in parcalar):
+                    parcalar.append(p)
+        g = _Grup(parcalar)
+        g.egik, g.y_ref, g.u0, g.u1 = sonuc.egik, sonuc.y_ref, d.u0, d.u1
+        if d.pikseller is not None:
+            g.ozel = np.unique(d.pikseller)
+        g.giris, g.cikis = d.giris, d.cikis
+        g.buyuk = True
+        g.guncelle(harita)
+        gruplar.append(g)
+    return gruplar
 
 
 def _satir_olc(satir: list[_Grup], beklenen: str, kelime_basi: list[bool], xy: float, xy_guvenilir: bool,
@@ -597,15 +698,12 @@ def _onar(satir: list[_Grup], hedef: int, harita: EtiketHaritasi, h: float):
 
 def _kes(g: _Grup, c: str, n: GriGoruntu, harita: EtiketHaritasi, taban: float, xy: float, koyuluk: float):
     en, boy = n.en, n.boy
-    secim = np.zeros(len(harita.alanlar) + 1, bool)
-    secim[[p.etiket for p in g.parcalar]] = True
-    secim[0] = False
-    # İçerideki mürekkep: grubun parçaları, kesme sınırları içinde. Bir piksel pay ile bakılır.
+    # İçerideki mürekkep: grubun parçaları, kesme sınırları (ve bitişik yazıda eğik dilimi) içinde.
+    # Bir piksel pay ile bakılır.
     wx0, wx1 = max(0, g.x0 - 4), min(en - 1, g.x1 + 4)
     wy0, wy1 = max(0, g.y0 - 4), min(boy - 1, g.y1 + 4)
-    icinde = secim[harita.etiket[wy0: wy1 + 1, wx0: wx1 + 1]]
+    icinde = g.icerir(harita, wx0, wy0, wx1, wy1)
     xs = np.arange(wx0, wx1 + 1)
-    icinde &= ((xs >= g.kes_x0) & (xs <= g.kes_x1))[None, :]
     # Gerçek mürekkep sınırları (Kotlin: [x0-1, x1+1] kutusunda).
     kutu = icinde.copy()
     kutu[:, xs < max(g.x0, g.kes_x0) - 1] = False
@@ -645,4 +743,12 @@ def _kes(g: _Grup, c: str, n: GriGoruntu, harita: EtiketHaritasi, taban: float, 
     deger[ya - gy0: yb - gy0, xa - gx0: xb - gx0] = n.v[ya:yb, xa:xb]
     a = np.clip((F32(1) - deger) / F32(koyuluk), 0, 1)
     alfa = np.where(yakin, np.floor(a * F32(255) + F32(0.5)), 0).astype(np.uint8)
-    return Glif(c, gen, gboy, alfa, taban - gy0, xy, 0)
+
+    # Bağ koşusu bazen komşu harfin çizgisinden seçilir ve nokta bu harfin kutusunun dışına düşer: yok sayılır.
+    def yerel(b):
+        if b is None:
+            return None
+        p = BagNoktasi(b.x - F32(gx0), b.y - F32(gy0), b.kalinlik)
+        return p if 0 <= p.x < gen and 0 <= p.y < gboy else None
+
+    return Glif(c, gen, gboy, alfa, taban - gy0, xy, 0, yerel(g.giris), yerel(g.cikis))

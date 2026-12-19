@@ -53,6 +53,40 @@ depoya konmadı; yerelde `./gradlew :core:tani` ile ölçüldü (142 harf beklen
 
 "Doğru" sayımı kesilen harflerin tek tek gözle denetlenmesiyle yapıldı.
 
+## Yazma davranışı (V2)
+
+Yöntem: profille yazılan sayfa, gerçek fotoğraf gibi yeniden ayrıştırılır; ölçülen aralık, taban oynaması,
+satır eğimi ve satır aralığı gerçek sayfanınkiyle karşılaştırılır (5 tohum ortalaması). Göreli fark
+|üretilen − gerçek| / max(gerçek, 0,1); 0,1 x yüksekliğinden küçük farklar gözle seçilmez.
+
+**Ekrem'in sayfası** (yalnızca örnek sayfa; doğal yazı sayfası henüz yok, bu yüzden kelime içi harf aralığı
+öğrenilemedi). 20 tohumun ortalaması: 5 tohumluk ölçüm ±%3 oynuyor (aynı profilde %6 ile %13 arası görüldü);
+V2 ilk yayımlandığında verilen %7, 5 tohumluk iyi bir ölçümdü.
+
+| Özellik (x yüksekliği cinsinden) | Gerçek | V1 | V2.1 |
+|---|---|---|---|
+| Harfler arası boşluk (örnek sayfa) | 1,000 | 0,947 | 0,913 |
+| Boşluk oynaması | 0,285 | 0,134 | 0,271 |
+| Taban oynaması | 0,143 | 0,056 | 0,131 |
+| Satır eğimi oynaması (°) | 0,776 | 0,546 | 0,868 |
+| Satır aralığı | 3,402 | 3,216 | 3,316 |
+| Satır başı oynaması | 1,115 | 0,180 | 0,925 |
+| **Ortalama göreli fark** | | %40 | **%9** |
+
+**Yazı tipi yazarları** (örnek sayfa + doğal yazı sayfası; "gerçek" bağımsız bir sayfadan; ayrıntı `olcum.md`):
+
+| Yazar (harf boşluğu, satır eğimi) | V1 fark | V2 fark |
+|---|---|---|
+| Caveat (dar, ±1,2°) | %39 | %12 |
+| Kalam (geniş, ±0,4°) | %56 | %16 |
+| Patrick Hand (orta, ±2,0°) | %31 | %31 |
+
+Kelime içi harf aralığı V2'de gerçeğe %5–15 yakın (Kalam: gerçek 1,00, V1 0,21, V2 0,97). Patrick Hand'de
+bütün özellikler iyileşti; yalnız satır başı oynaması (gerçek 0,08, V2 0,30) fazla tahmin edildi, çünkü
+örnek sayfada satır başındaki ilk harfin sol boşluğu harften harfe değişiyor.
+
+Ölçmediklerimiz: kör insan testi (yol haritasındaki ≥ %40 karışma ölçütü) henüz yapılmadı.
+
 ## Bu ölçüm neyi göstermez
 
 - **İyimser.** Yazı tipinde aynı harf hep aynı biçimdedir; gerçek el yazısında her yazılış farklıdır ve
@@ -61,3 +95,55 @@ depoya konmadı; yerelde `./gradlew :core:tani` ile ölçüldü (142 harf beklen
   denenmedi. Bunlar S25+ denemesinde ölçülecek (S25-DENEME.md).
 - **İnsan algısı ölçülmedi.** Benzerlik sayısı, çıktının bir insana "onun yazısı" gibi görünüp görünmediğini
   söylemez. V2'de kör test planlandı.
+
+## Harf yazılışlarının kalitesi (V2.1)
+
+Bir harfin en az üç yazılışı varsa kardeşlerinden açıkça ayrılan yazılış çıktıda kullanılmaz (K-18).
+
+- **Temiz sentetik sayfalar** (6 yazar, hafif bozulma): ayrılan yazılış ≤ %3 (test: `kaliteBozukYazilisi…`).
+- **Bozuk yazılış** (noktası silinmiş i, yarı boyda a, satırdan kaymış e): üçü de ayrılır, başka sorun eklenmez.
+- **Örnek + doğal sayfalı Kalam profili:** 351 yazılıştan 20'si ayrıldı; bakıldığında bunlar doğal sayfada yanlış
+  harfe atanmış kesimlerdi (benzerlik 0,02–0,55). Yani bu denetim doğal sayfadaki kesme hatalarını da süzüyor.
+- **Ekrem'in sayfası:** 142 yazılıştan 2'si otomatik ayrıldı: noktası kesilmemiş bir `j` ve ötekilerden belirgin
+  küçük bir `n` (`./gradlew :core:kalite -Pfoto=…`).
+- **Sınır:** Ekrem'in "kötü yazdım" dediği `l` (alttan çaprazlanan ikinci yazılış) otomatik yakalanmadı. Üç
+  yazılışta biçim karşılaştırması hangisinin kötü olduğunu güvenilir söyleyemiyor (o yazılış kardeşlerine en çok
+  benzeyenlerden biriydi). Bu yüzden kullanıcı "Harflerim" ekranında (becerede `harfler` / `cikar`) bir
+  yazılışı kendisi çıkarabilir. Bir harften ne kadar çok yazılış olursa (doğal sayfa, ek sayfalar) otomatik
+  seçim o kadar güvenilir olur; beş ve üstünde biçim farkı da hesaba katılır.
+
+## Bitişik yazı (V3)
+
+Gerçek bitişik el yazısı örneğimiz henüz yok; ölçüm 6 açık lisanslı bitişik yazı tipiyle çizilmiş, gölgeli ve
+gürültülü sayfalarla yapıldı (`./gradlew :core:bitisik`, yöntem ve doğru sayılma ölçütü K-19'da). V2.1'de bu
+sayfalarda doğru bölünen harf **%27,5** idi; gerçekten bitişik yazı tiplerinde %0. Tablo 1.0 (t çizgisi düzeltmesi, K-20) sonrasıdır; V3'te toplam %92,4, denetim %91,2 idi.
+
+| Yazı tipi | Doğru bölünen harf | Bağ payı olmadan | Eşlenen satır |
+|---|---|---|---|
+| DancingScript | 319/341 (94%) | 92% | 9/9 |
+| GreatVibes | 308/341 (90%) | 88% | 9/9 |
+| Allura | 325/341 (95%) | 91% | 9/9 |
+| Sacramento | 277/341 (81%) | 60% | 9/9 |
+| KaushanScript | 330/341 (97%) | 97% | 9/9 |
+| Courgette | 341/341 (100%) | 100% | 9/9 |
+| **Toplam** | 1900/2046 (92.9%) | 87.9% | |
+
+Denetim metni (yöntem ayarlanırken hiç kullanılmadı):
+
+| Yazı tipi | Doğru bölünen harf |
+|---|---|
+| DancingScript | 212/225 (94%) |
+| GreatVibes | 188/225 (84%) |
+| Allura | 216/225 (96%) |
+| Sacramento | 183/225 (81%) |
+| KaushanScript | 215/225 (96%) |
+| Courgette | 225/225 (100%) |
+| **Toplam** | 1239/1350 (91.8%) |
+
+- "Bağ payı olmadan" sütunu, iki harf arasındaki bağ çizgisinin hangi harfe verildiğini de hata sayan katı ölçüdür.
+- Kaushan Script ve Courgette'te harflerin çoğu zaten ayrık. Gerçekten bitişik dört yazı tipinin ortalaması ayar
+  metninde ≈ %89,5, denetim metninde ≈ %88.
+- Ekrem'in (ayrık yazılmış) S25+ sayfası V3'te de 142/142; V2.1 ile aynı.
+- Bağlı yazma: DancingScript sayfasından çıkarılan profilde 341 yazılıştan ~310'u bağ noktası taşıyor; aynı profil
+  bağ noktaları silinerek yazıldığında harfler ayrı ayrı, V3'te bağ çizgileriyle birleşik çıkıyor
+  ([örnek](ornekler/v3-bitisik.jpg)). Bu, gerçek bir kişinin bitişik yazısıyla kör test değildir.

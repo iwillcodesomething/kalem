@@ -182,4 +182,131 @@ class CekirdekTest {
         assertNull(h.rapor.hata)
         assertTrue(!h.rapor.kagitKesildi, h.rapor.ozet)
     }
+
+    @Test
+    fun stilProfilDosyasindaSaklanirVeStilsizProfilEskiSurumdeKalir() {
+        val (banka, _) = kalam
+        val st = assertNotNull(banka.stil)
+        val o = ByteArrayOutputStream()
+        banka.yaz(o)
+        val bayt = o.toByteArray()
+        assertEquals(2, java.nio.ByteBuffer.wrap(bayt, 4, 4).int)
+        val geri = HarfBankasi.oku(ByteArrayInputStream(bayt))
+        val g = assertNotNull(geri.stil)
+        assertEquals(st.toString(), g.toString())
+        assertEquals(st.sag, g.sag)
+
+        val eski = HarfBankasi(banka.ad, banka.onay)
+        for (l in banka.glifler.values) l.forEach { eski.ekle(it) }
+        val o2 = ByteArrayOutputStream()
+        eski.yaz(o2)
+        assertEquals(1, java.nio.ByteBuffer.wrap(o2.toByteArray(), 4, 4).int)
+        assertNull(HarfBankasi.oku(ByteArrayInputStream(o2.toByteArray())).stil)
+    }
+
+    @Test
+    fun v2HarfAraliginiDogalSayfadanOgrenir() {
+        val y = "Kalam"
+        val (b, _) = Sahte.banka(y, Sahte.sayfa(y, OrnekMetin.METIN, 21L, Sahte.Bozulma.HAFIF, harfBoslugu = 0.5f), OrnekMetin.METIN)
+        assertFalse(b.stil!!.harfAraligiVar, "örnek sayfada kelime içi harf aralığı yok")
+        val dogal = Sahte.sayfa(y, OrnekMetin.DOGAL, 22L, Sahte.Bozulma.HAFIF, harfBoslugu = 0.5f)
+        b.ekle(Ayristirici.ayristir(dogal.width, dogal.height, Sahte.argb(dogal), OrnekMetin.DOGAL))
+        val st = b.stil!!
+        assertTrue(st.harfAraligiVar, st.toString())
+
+        // "Gerçek": aynı yazarın aynı ayarla, başka tohumla yazdığı bağımsız doğal sayfa.
+        // Altı satırlık tek sayfa oynamaları güvenilir ölçemez (satır başı oynaması bir tohumda 0.05, ötekinde 0.3
+        // çıkabilir); bu yüzden "gerçek" üç bağımsız sayfanın birleşimidir.
+        val gercek = Stil.birlestir((23L..25L).map { t ->
+            val bagimsiz = Sahte.sayfa(y, OrnekMetin.DOGAL, t, Sahte.Bozulma.HAFIF, harfBoslugu = 0.5f)
+            Ayristirici.ayristir(bagimsiz.width, bagimsiz.height, Sahte.argb(bagimsiz), OrnekMetin.DOGAL).stilOlcumu
+        })!!
+        val metin = OrnekMetin.DENEME_METNI
+        val s1 = StilKarsilastirma.uretilenStiller(b, metin, false, 1L..3L)
+        val s2 = StilKarsilastirma.uretilenStiller(b, metin, true, 1L..3L)
+        val v1 = StilKarsilastirma.ortalama(gercek, s1)
+        val v2 = StilKarsilastirma.ortalama(gercek, s2)
+        val harfV2 = v2.first { it.ad == "Kelime içi harf aralığı" }
+        assertTrue(harfV2.fark < 0.25f, "V2 harf aralığı ${harfV2.uretilen} / gerçek ${harfV2.gercek}")
+        assertTrue(StilKarsilastirma.ortalamaFark(v2) < StilKarsilastirma.ortalamaFark(v1),
+            "V2 ${StilKarsilastirma.ortalamaFark(v2)} V1 ${StilKarsilastirma.ortalamaFark(v1)}\n" + StilKarsilastirma.tablo(gercek, s1, s2))
+    }
+
+    @Test
+    fun kaliteBozukYazilisiAyirirTemizSayfadaNeredeyseHicAyirmaz() {
+        // Temiz sayfa: altı yazarda ayrılan yazılış oranı küçük olmalı (doğal fark bozukluk sayılmamalı).
+        var ayrilan = 0
+        var toplam = 0
+        for ((i, y) in Sahte.YAZARLAR.withIndex()) {
+            val (b, _) = Sahte.banka(y, Sahte.sayfa(y, OrnekMetin.METIN, 40L + i, Sahte.Bozulma.HAFIF), OrnekMetin.METIN)
+            for (d in Kalite.degerlendir(b).values) { toplam += d.size; ayrilan += d.count { !it.kullan } }
+        }
+        assertTrue(ayrilan * 100 <= toplam * 3, "temiz sayfalarda ayrılan $ayrilan / $toplam")
+
+        // Bozuk yazılışlar: noktası kesilmiş i, yarı boyda a, satırdan yukarı kaymış e.
+        val (b, _) = kalam
+        fun bozuk(g: Glif, alfa: ByteArray = g.alfa, tabanY: Float = g.tabanY, xy: Float = g.xYukseklik) =
+            Glif(g.karakter, g.en, g.boy, alfa, tabanY, xy, g.sayfa)
+        val i0 = b.glifler['i']!![0]
+        val k = Kalite.murekkepKutusu(i0)
+        val noktasiz = i0.alfa.copyOf()
+        // En üstteki parçayı (nokta) sil: gövdenin üstüne kadar olan satırlar.
+        val govdeUstu = (k[1] until k[3]).first { y -> (0 until i0.en).count { x -> (i0.alfa[y * i0.en + x].toInt() and 255) > 25 } == 0 }
+        for (y in 0..govdeUstu) for (x in 0 until i0.en) noktasiz[y * i0.en + x] = 0
+        val kucukA = b.glifler['a']!![0].let { bozuk(it, xy = it.xYukseklik * 2f) }
+        val kaymisE = b.glifler['e']!![0].let { bozuk(it, tabanY = it.tabanY - 0.8f * it.xYukseklik) }
+        val test = HarfBankasi("t", b.onay)
+        for ((c, l) in b.glifler) for (g in l) test.ekle(g)
+        test.glifler['i']!![0] = bozuk(i0, alfa = noktasiz)
+        test.glifler['a']!![0] = kucukA
+        test.glifler['e']!![0] = kaymisE
+        val d = Kalite.degerlendir(test)
+        assertEquals(listOf(Kalite.Sorun.PARCA), d['i']!![0].sorunlar)
+        assertEquals(listOf(Kalite.Sorun.BOY), d['a']!![0].sorunlar)
+        assertEquals(listOf(Kalite.Sorun.TABAN), d['e']!![0].sorunlar)
+        val k2 = Kalite.kullanilacaklar(test)
+        assertTrue(kucukA !in k2['a']!! && kaymisE !in k2['e']!! && k2['a']!!.size == b.glifler['a']!!.size - 1)
+
+        // Elle çıkarma: son yazılış çıkarılamaz.
+        assertTrue(test.cikar('a', 0))
+        assertEquals(b.glifler['a']!!.size - 1, test.glifler['a']!!.size)
+        while (test.glifler['a']!!.size > 1) assertTrue(test.cikar('a', 0))
+        assertFalse(test.cikar('a', 0))
+    }
+
+    @Test
+    fun bitisikYaziBolunurVeBaglarlaYazilir() {
+        // V3: bitişik yazı tipiyle "elle yazılmış" sayfa; harfler bölünür, bağ noktaları öğrenilir ve geri yazılır.
+        val s = SahteBitisik.sayfa("DancingScript", OrnekMetin.DOGAL, 100L)
+        val olcum = SahteBitisik.olc(s)
+        assertTrue(olcum.dogru >= 0.85f * olcum.toplam, "doğru bölünen ${olcum.dogru}/${olcum.toplam}")
+        val a = Ayristirici.ayristir(GriGoruntu.argbden(s.goruntu.width, s.goruntu.height, Sahte.argb(s.goruntu)), s.metin)
+        val b = HarfBankasi("d", Onay(OnayTuru.ORNEK_YAZI_TIPI, "DancingScript", 0))
+        b.ekle(a)
+        val hepsi = b.glifler.values.flatten()
+        val bagli = hepsi.count { it.giris != null || it.cikis != null }
+        assertTrue(bagli >= hepsi.size * 3 / 4, "bağ noktalı $bagli/${hepsi.size}")
+        // Sürüm 3 profil: bağ noktaları ve stil korunur.
+        val o = ByteArrayOutputStream(); b.yaz(o)
+        val g = HarfBankasi.oku(ByteArrayInputStream(o.toByteArray()))
+        val o2 = ByteArrayOutputStream(); g.yaz(o2)
+        assertTrue(o.toByteArray().contentEquals(o2.toByteArray()))
+        assertNotNull(g.stil)
+        assertEquals(bagli, g.glifler.values.flatten().count { it.giris != null || it.cikis != null })
+        // Kayıtlı profile sayfa eklenince eski stil ölçümü korunur (uygulamada "Sayfa ekle").
+        val s2 = SahteBitisik.sayfa("DancingScript", OrnekMetin.DENEME_METNI, 101L)
+        val eskiSatir = g.stil!!.satirSayisi
+        g.ekle(Ayristirici.ayristir(GriGoruntu.argbden(s2.goruntu.width, s2.goruntu.height, Sahte.argb(s2.goruntu)), s2.metin))
+        assertTrue(g.stil!!.satirSayisi > eskiSatir && g.sayfaSayisi == 2, "satır ${g.stil!!.satirSayisi}, sayfa ${g.sayfaSayisi}")
+        // Bağlı yazım, bağsız yazımdan daha az ayrık parça üretir (harfler birbirine bağlanır).
+        fun parca(k: HarfBankasi): Int {
+            val r = Yazici.yaz(k, "annem bahçede kitap okudu", YaziAyari(damga = false, stilKullan = false))
+            val gri = GriGoruntu.argbden(r.goruntu.en, r.goruntu.boy, r.goruntu.piksel)
+            val m = BooleanArray(gri.en * gri.boy) { gri.v[it] < 0.6f }
+            return Bilesenler.bul(m, gri.en, gri.boy).bilesenler.count { it.alan >= 20 }
+        }
+        val bagsiz = HarfBankasi("d", b.onay).also { k -> for (x in hepsi) k.ekle(Glif(x.karakter, x.en, x.boy, x.alfa, x.tabanY, x.xYukseklik, x.sayfa)) }
+        val pb = parca(b); val ps = parca(bagsiz)
+        assertTrue(pb < ps, "bağlı $pb parça, bağsız $ps parça")
+    }
 }

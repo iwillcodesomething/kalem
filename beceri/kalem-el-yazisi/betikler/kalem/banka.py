@@ -1,8 +1,12 @@
 """Harf bankası (el yazısı profili) ve .klm dosya biçimi (Kotlin: HarfBankasi.kt).
 
 .klm biçimi Java DataOutputStream ile birebir aynıdır (büyük uçlu):
-  int SIHIR "KLM1", int SURUM=1, UTF ad, UTF onay türü, UTF kişi, long zaman, int sayfa sayısı, int glif sayısı,
+  int SIHIR "KLM1", int SURUM (1, 2 ya da 3), UTF ad, UTF onay türü, UTF kişi, long zaman, int sayfa sayısı, int glif sayısı,
   her glif için: char karakter, short en, short boy, float tabanY, float xYukseklik, short sayfa, en*boy bayt alfa.
+Sürüm 2'de harflerin ardından yazma stili gelir (stil.Stil.baytlar); stilsiz profil hâlâ sürüm 1 yazılır.
+Sürüm 3 (V3, bitişik yazı): harflerin ardından boolean "stil var mı" + stil, sonra yazılış sırasıyla her glif için
+giriş ve çıkış bağ noktası: boolean var mı + (float x, float y, float kalınlık). Yalnızca bir glifte bağ noktası
+varsa sürüm 3 yazılır; yoksa sürüm 1/2 eskisi gibi (eski uygulamalar okusun).
 UTF = 2 bayt uzunluk + değiştirilmiş UTF-8 (Java writeUTF). Python'da yazılan profil Android'de açılır, tersi de.
 """
 from __future__ import annotations
@@ -14,11 +18,30 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from . import stil as stl
 from .ornek_metin import TUM_KARAKTERLER
 
 SIHIR = 0x4B4C4D31  # "KLM1"
-SURUM = 1
+SURUM = 2  # 1: yalnızca harfler. 2: harflerin ardından Stil. Stilsiz profil hâlâ sürüm 1 yazılır.
+BAGLI_SURUM = 3  # 3 (V3): stil var mı + Stil, sonra her yazılış için giriş/çıkış bağ noktaları.
 ONAY_TURLERI = ("KENDI_YAZIM", "IZINLI_BASKASI", "ORNEK_YAZI_TIPI")
+
+
+class BagNoktasi:
+    """Bitişik yazıda iki harfin birleştiği nokta ve oradaki kalem kalınlığı (piksel, float32 değerler)."""
+
+    __slots__ = ("x", "y", "kalinlik")
+
+    def __init__(self, x, y, kalinlik):
+        self.x = np.float32(x)
+        self.y = np.float32(y)
+        self.kalinlik = np.float32(kalinlik)
+
+    def __eq__(self, o):
+        return isinstance(o, BagNoktasi) and (self.x, self.y, self.kalinlik) == (o.x, o.y, o.kalinlik)
+
+    def __repr__(self):
+        return f"BagNoktasi({float(self.x)}, {float(self.y)}, {float(self.kalinlik)})"
 
 
 class Glif:
@@ -26,11 +49,15 @@ class Glif:
 
     alfa: (boy, en) uint8, 0..255 mürekkep yoğunluğu (0 = boş kâğıt). taban_y: harfin oturduğu satır
     çizgisinin glif içindeki dikey konumu. x_yukseklik: harfin alındığı satırdaki küçük harf yüksekliği.
+    giris / cikis (V3): bitişik yazıdan kesildiyse soldaki harfle bağın girdiği, sağdaki harfe bağın çıktığı
+    nokta (glif pikseli); yoksa None.
     """
 
-    __slots__ = ("karakter", "en", "boy", "alfa", "taban_y", "x_yukseklik", "sayfa", "_aralik")
+    __slots__ = ("karakter", "en", "boy", "alfa", "taban_y", "x_yukseklik", "sayfa", "giris", "cikis", "_aralik",
+                 "_koyu")
 
-    def __init__(self, karakter: str, en: int, boy: int, alfa, taban_y: float, x_yukseklik: float, sayfa: int = 0):
+    def __init__(self, karakter: str, en: int, boy: int, alfa, taban_y: float, x_yukseklik: float, sayfa: int = 0,
+                 giris: BagNoktasi | None = None, cikis: BagNoktasi | None = None):
         if len(karakter) != 1:
             raise ValueError("Glif tek karakter olmalı")
         a = np.asarray(alfa, np.uint8)
@@ -43,7 +70,10 @@ class Glif:
         self.taban_y = float(np.float32(taban_y))
         self.x_yukseklik = float(np.float32(x_yukseklik))
         self.sayfa = int(sayfa)
+        self.giris = giris
+        self.cikis = cikis
         self._aralik = None
+        self._koyu = None
 
     @property
     def murekkep_araligi(self) -> tuple[int, int]:
@@ -53,6 +83,17 @@ class Glif:
             idx = np.flatnonzero(sutun)
             self._aralik = (0, self.en - 1) if idx.size == 0 else (int(idx[0]), int(idx[-1]))
         return self._aralik
+
+    @property
+    def koyu_aralik(self) -> tuple[int, int]:
+        """Koyu mürekkebin yatay aralığı. Fotoğrafta harf aralığı eşiklenmiş (koyu) mürekkepten ölçüldüğü için
+        öğrenilmiş aralıklarla dizerken bu kullanılır; soluk kenar halesi aralığı şişirmesin."""
+        if self._koyu is None:
+            en_koyu = int(self.alfa.max()) if self.alfa.size else 0
+            esik = max(21, en_koyu * 2 // 5)
+            idx = np.flatnonzero((self.alfa >= esik).any(axis=0))
+            self._koyu = self.murekkep_araligi if idx.size == 0 else (int(idx[0]), int(idx[-1]))
+        return self._koyu
 
 
 @dataclass(frozen=True)
@@ -75,16 +116,36 @@ class HarfBankasi:
         self.onay = onay
         self.glifler: dict[str, list[Glif]] = {}
         self.sayfa_sayisi = 0
+        # Yazma davranışı (V2). Eski (sürüm 1) profillerde yoktur; yazıcı o zaman varsayılanları kullanır.
+        self.stil: stl.Stil | None = None
+        self._stil_olcumleri: list = []
 
     def ekle(self, g):
-        """Tek glif ekler; liste verilirse yeni bir sayfa olarak ekler (sayfa numarası atanır)."""
+        """Tek glif ekler; liste verilirse yeni bir sayfa olarak ekler (sayfa numarası atanır).
+        Ayrıştırma sonucu (AyristirmaSonucu) verilirse harfleri ve yazma davranışı ölçümünü ekler."""
+        if hasattr(g, "stil_olcumu") and hasattr(g, "glifler"):
+            self.ekle(g.glifler)
+            if g.stil_olcumu.satirlar:
+                self._stil_olcumleri.append(g.stil_olcumu)
+                self.stil = stl.birlestir(self._stil_olcumleri)
+            return
         if isinstance(g, Glif):
             self.glifler.setdefault(g.karakter, []).append(g)
             return
         sayfa = self.sayfa_sayisi
         for x in g:
-            self.ekle(Glif(x.karakter, x.en, x.boy, x.alfa, x.taban_y, x.x_yukseklik, sayfa))
+            self.ekle(Glif(x.karakter, x.en, x.boy, x.alfa, x.taban_y, x.x_yukseklik, sayfa,
+                           getattr(x, "giris", None), getattr(x, "cikis", None)))
         self.sayfa_sayisi += 1
+
+    def cikar(self, c: str, sira: int) -> bool:
+        """Bir yazılışı profilden çıkarır (kullanıcı "bunu kötü yazmışım" dediğinde). sira 0'dan başlar.
+        Karakterin son yazılışı çıkarılamaz; o zaman False döner."""
+        liste = self.glifler.get(c)
+        if liste is None or not (0 <= sira < len(liste)) or len(liste) <= 1:
+            return False
+        del liste[sira]
+        return True
 
     @property
     def karakter_sayisi(self) -> int:
@@ -108,14 +169,16 @@ class HarfBankasi:
                 self.yaz(f)
             return
         o = io.BytesIO()
-        o.write(struct.pack(">ii", SIHIR, SURUM))
+        st = self.stil
+        # Kotlin sortedMapOf: karakterler UTF-16 kod birimine göre sıralı.
+        hepsi = [g for c in sorted(self.glifler) for g in self.glifler[c]]
+        bagli = any(g.giris is not None or g.cikis is not None for g in hepsi)
+        o.write(struct.pack(">ii", SIHIR, BAGLI_SURUM if bagli else (1 if st is None else SURUM)))
         _utf_yaz(o, self.ad)
         _utf_yaz(o, self.onay.tur)
         _utf_yaz(o, self.onay.kisi)
         o.write(struct.pack(">q", int(self.onay.zaman)))
         o.write(struct.pack(">i", self.sayfa_sayisi))
-        # Kotlin sortedMapOf: karakterler UTF-16 kod birimine göre sıralı.
-        hepsi = [g for c in sorted(self.glifler) for g in self.glifler[c]]
         o.write(struct.pack(">i", len(hepsi)))
         for g in hepsi:
             kod = ord(g.karakter)
@@ -123,6 +186,18 @@ class HarfBankasi:
                 raise ValueError(f"Desteklenmeyen karakter: {g.karakter!r}")
             o.write(struct.pack(">HHHffH", kod, g.en & 0xFFFF, g.boy & 0xFFFF, g.taban_y, g.x_yukseklik, g.sayfa & 0xFFFF))
             o.write(np.ascontiguousarray(g.alfa, np.uint8).tobytes())
+        if bagli:
+            o.write(b"\x01" if st is not None else b"\x00")
+            if st is not None:
+                o.write(st.baytlar())
+            for g in hepsi:
+                for p in (g.giris, g.cikis):
+                    if p is None:
+                        o.write(b"\x00")
+                    else:
+                        o.write(b"\x01" + struct.pack(">fff", p.x, p.y, p.kalinlik))
+        elif st is not None:
+            o.write(st.baytlar())
         hedef.write(o.getvalue())
 
 
@@ -137,19 +212,34 @@ def oku(kaynak) -> HarfBankasi:
     if i.int() != SIHIR:
         raise ValueError("Bu bir Kalem profil dosyası değil")
     surum = i.int()
-    if surum != SURUM:
+    if surum not in (1, 2, 3):
         raise ValueError(f"Desteklenmeyen profil sürümü: {surum}")
     ad = i.utf()
     onay = Onay(i.utf(), i.utf(), i.long())
     b = HarfBankasi(ad, onay)
     b.sayfa_sayisi = i.int()
     n = i.int()
+    sirali = []
     for _ in range(n):
         c, en, boy, taban, xy, sayfa = struct.unpack(">Hhhffh", i.oku(16))
         if en < 0 or boy < 0:
             raise ValueError("Bozuk profil dosyası")
         alfa = np.frombuffer(i.oku(en * boy), np.uint8).reshape(boy, en).copy()
-        b.ekle(Glif(chr(c), en, boy, alfa, taban, xy, sayfa))
+        sirali.append(Glif(chr(c), en, boy, alfa, taban, xy, sayfa))
+    if surum == 2:
+        b.stil = stl.oku(i)
+    if surum == 3:
+        if i.boolean():
+            b.stil = stl.oku(i)
+
+        def bag():
+            return BagNoktasi(*struct.unpack(">fff", i.oku(12))) if i.boolean() else None
+
+        for g in sirali:
+            g.giris = bag()
+            g.cikis = bag()
+    for g in sirali:
+        b.ekle(g)
     return b
 
 
@@ -165,6 +255,10 @@ class _Okuyucu:
 
     def int(self) -> int:
         return struct.unpack(">i", self.oku(4))[0]
+
+    def boolean(self) -> bool:
+        """Java readBoolean: tek bayt, sıfır değilse doğru."""
+        return self.oku(1)[0] != 0
 
     def long(self) -> int:
         return struct.unpack(">q", self.oku(8))[0]

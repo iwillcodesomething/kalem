@@ -18,9 +18,19 @@ class AyristirmaSonucu(
     val satirlar: List<SatirRaporu>,
     val egimDerece: Float,
     val uyarilar: List<String>,
+    /** Yazma davranışı ölçümü (V2): aralıklar, taban oynaması, satır eğimi. */
+    val stilOlcumu: Stil.Olcum = Stil.Olcum(emptyList(), emptyList()),
+    /** Yalnızca ölçüm için (V3): her harfin işlenmiş görüntüde hangi mürekkep piksellerinden kesildiği. */
+    val tani: KesimTanisi? = null,
 ) {
     val basariliSatir get() = satirlar.count { it.basarili }
 }
+
+/** Ölçüm tanısı: işlenmiş görüntünün boyutu, küçültme oranı, düzeltilen eğim ve mürekkep maskesi. */
+class KesimTanisi(val en: Int, val boy: Int, val olcek: Float, val egim: Float, val murekkep: BooleanArray, val harfler: List<HarfKesimi>)
+
+/** Bir harfin kesildiği pikseller (işlenmiş görüntüde y·en + x). [satir] ve [sira] metindeki yeridir (boşluklar sayılmaz). */
+class HarfKesimi(val satir: Int, val sira: Int, val karakter: Char, val pikseller: IntArray)
 
 /**
  * Bir el yazısı fotoğrafını ve o fotoğrafta yazanın düz metnini alır; her harfi keser.
@@ -34,29 +44,60 @@ class AyristirmaSonucu(
  *    birleştirilir ya da en geniş parça ince yerinden bölünür.
  * 5. Her harf, mürekkep yoğunluğuyla (kenar yumuşaklığı korunarak) kesilir.
  *
- * Sınır: harflerin birbirine değmemesi gerekir. Bitişik (el yazısı bağlı) yazı V0'da desteklenmez.
+ * Harfler birbirine bağlıysa (bitişik yazı) satır [Bitisik] ile bölünür (V3).
  */
 object Ayristirici {
     const val ISLEME_UZUN_KENAR = 2000
+    /** Bitişik satırlarda harf genişliklerini sayfadan öğrenme turu sayısı. */
+    internal var BITISIK_OGRENME_TURU = (System.getProperty("kalem.tur") ?: "1").toInt()
 
     private val TABAN_HARFLERI: Set<Char> =
-        ("abcdefhiklmnorstuvwxzıöü" + "ABCDEFGHIJKLMNOPRSTUVYZQWXÖÜĞİ" + "0123456789" + ".:").toSet()
+        ("abcdefhiklmnorstuvwxzıöü" + "ABCDEFGHIJKLMNOPRSTUVYZQWXÖÜĞİ" + "0123456789" + ".:!?").toSet()
     private val X_HARFLERI: Set<Char> = "acemnorsuvwxz".toSet()
     private val YUKSEK: Set<Char> = (OrnekMetin.BUYUK + OrnekMetin.RAKAM + "QWX").toSet()
 
     private class Grup(val parcalar: MutableList<Bilesen>, var kesX0: Int = Int.MIN_VALUE, var kesX1: Int = Int.MAX_VALUE) {
         var x0 = 0; var y0 = 0; var x1 = 0; var y1 = 0; var alan = 0
         var buyuk = false
+        /** Bitişik yazıda eğik kesim (V3): u = x − egik·(yRef − y) değeri [u0, u1] aralığında olan pikseller. */
+        var egik = 0f; var yRef = 0f
+        var u0 = Float.NEGATIVE_INFINITY; var u1 = Float.POSITIVE_INFINITY
         val en get() = x1 - x0 + 1
         val boy get() = y1 - y0 + 1
         val mx get() = (x0 + x1) / 2f
         val my get() = (y0 + y1) / 2f
+        val egikKesimli get() = u0 > Float.NEGATIVE_INFINITY || u1 < Float.POSITIVE_INFINITY
+        /** Bağlantıya göre dağıtılmış pikseller (V3); varsa eğik kesim yerine bu kullanılır. */
+        var ozel: Set<Int>? = null
+        /** Bitişik yazıda komşu harfle bağ noktaları (işlenen görüntü koordinatı). */
+        var giris: BagNoktasi? = null
+        var cikis: BagNoktasi? = null
 
-        fun guncelle() {
+        fun icerir(x: Int, y: Int, harita: EtiketHaritasi, etiketler: Set<Int>): Boolean {
+            if (x < kesX0 || x > kesX1 || x < 0 || y < 0 || x >= harita.en || y >= harita.boy) return false
+            if (harita.etiket[y * harita.en + x] !in etiketler) return false
+            ozel?.let { return (y * harita.en + x) in it }
+            if (egikKesimli) {
+                val u = x - egik * (yRef - y)
+                if (u < u0 || u >= u1) return false
+            }
+            return true
+        }
+
+        fun guncelle(harita: EtiketHaritasi? = null) {
             x0 = Int.MAX_VALUE; y0 = Int.MAX_VALUE; x1 = Int.MIN_VALUE; y1 = Int.MIN_VALUE; alan = 0
             for (p in parcalar) {
                 x0 = min(x0, max(p.x0, kesX0)); x1 = max(x1, min(p.x1, kesX1))
                 y0 = min(y0, p.y0); y1 = max(y1, p.y1); alan += p.alan
+            }
+            if ((egikKesimli || ozel != null) && harita != null) {
+                // Eğik dilimin gerçek sınırları: yalnızca dilimdeki pikseller.
+                val etiketler = parcalar.map { it.etiket }.toSet()
+                var a0 = Int.MAX_VALUE; var b0 = Int.MAX_VALUE; var a1 = Int.MIN_VALUE; var b1 = Int.MIN_VALUE; var n = 0
+                for (y in y0..y1) for (x in x0..x1) if (icerir(x, y, harita, etiketler)) {
+                    a0 = min(a0, x); a1 = max(a1, x); b0 = min(b0, y); b1 = max(b1, y); n++
+                }
+                if (n > 0) { x0 = a0; x1 = a1; y0 = b0; y1 = b1; alan = n }
             }
         }
     }
@@ -64,12 +105,22 @@ object Ayristirici {
     fun ayristir(en: Int, boy: Int, argb: IntArray, metin: String): AyristirmaSonucu =
         ayristir(GriGoruntu.argbden(en, boy, argb), metin)
 
-    fun ayristir(giris: GriGoruntu, metin: String): AyristirmaSonucu {
+    fun ayristir(giris: GriGoruntu, metin: String, taniTopla: Boolean = false): AyristirmaSonucu {
         val uyarilar = ArrayList<String>()
-        val beklenenler = metin.lines().map { s -> s.filterNot { it.isWhitespace() } }.filter { it.isNotEmpty() }
+        val hamSatirlar = metin.lines().filter { s -> s.any { !it.isWhitespace() } }
+        val beklenenler = hamSatirlar.map { s -> s.filterNot { it.isWhitespace() } }
+        // Her satırda, boşluk sonrası gelen (yeni kelimeyi başlatan) harflerin sırası.
+        val kelimeBaslari = hamSatirlar.map { s ->
+            val l = ArrayList<Boolean>()
+            var bosluk = false
+            for (c in s) {
+                if (c.isWhitespace()) bosluk = true else { l.add(bosluk && l.isNotEmpty()); bosluk = false }
+            }
+            l
+        }
         if (beklenenler.isEmpty()) return AyristirmaSonucu(emptyList(), emptyList(), 0f, listOf("Fotoğrafta ne yazdığını yazmalısın."))
 
-        val (kucuk, _) = Islem.kucult(giris, ISLEME_UZUN_KENAR)
+        val (kucuk, olcek) = Islem.kucult(giris, ISLEME_UZUN_KENAR)
         var n = Islem.arkaPlaniDuzelt(kucuk)
         val r = max(12, max(n.en, n.boy) / 80)
         var m = Islem.murekkep(n, r)
@@ -92,7 +143,7 @@ object Ayristirici {
         val ortAlan = alanlar[alanlar.size / 2].toFloat()
         val buyukMu = BooleanArray(parcalar.size) { parcalar[it].alan >= 0.3f * ortAlan }
         val boylar = parcalar.indices.filter { buyukMu[it] }.map { parcalar[it].boy }.sorted()
-        val h = boylar[boylar.size / 2].toFloat().coerceAtLeast(4f)
+        val h = max(boylar[boylar.size / 2].toFloat(), yaziBoyu(parcalar))
 
         // --- 1) Parçaları harf gruplarına topla ---
         val uf = BirlesimBul(parcalar.size)
@@ -167,6 +218,18 @@ object Ayristirici {
             satirlar.last().add(g)
             oncekiMy = g.my
         }
+        // Bitişik yazıda aynı satırın kelimelerinin ortası inen/çıkan harflere göre oynar; dikeyde büyük ölçüde
+        // örtüşen ardışık iki küme aynı satırdır (V3).
+        run {
+            var i = 0
+            while (i < satirlar.size - 1) {
+                val a = satirlar[i]; val b = satirlar[i + 1]
+                val au = a.minOf { it.y0 }; val aa = a.maxOf { it.y1 }
+                val bu = b.minOf { it.y0 }; val ba = b.maxOf { it.y1 }
+                val ortusme = min(aa, ba) - max(au, bu)
+                if (ortusme >= 0.5f * min(aa - au, ba - bu)) { a.addAll(b); satirlar.removeAt(i + 1) } else i++
+            }
+        }
         class Bant(val ust: Float, val alt: Float)
         val bantlar = satirlar.map { s ->
             Bant(s.map { it.y0 }.sorted()[s.size / 2].toFloat(), s.map { it.y1 }.sorted()[s.size / 2].toFloat())
@@ -189,9 +252,14 @@ object Ayristirici {
             if (enIyi >= 0 && enIyiUzaklik <= 0.8f * h) satirlar[enIyi].add(g)
         }
         satirlar.forEach { s -> s.sortBy { it.mx } }
+        if (System.getProperty("kalem.tani") != null) {
+            println("bulunan satırlar: " + satirlar.joinToString { s -> "${s.size}@${s.map { it.my }.average().toInt()}" } + " h=$h")
+        }
 
         // --- 3) Satırları metinle eşle (dinamik programlama) ---
-        val eslesme = satirEsle(satirlar.map { it.size }, beklenenler.map { it.length })
+        // Bitişik yazıda satırın parça sayısı harf sayısına değil kelime sayısına yakındır (V3).
+        val kelimeSayilari = kelimeBaslari.map { l -> 1 + l.count { it } }
+        val eslesme = satirEsle(satirlar.map { it.size }, beklenenler.map { it.length }, kelimeSayilari)
 
         // Mürekkep koyuluğu: yalnızca yazı parçalarının piksellerinden (kablo, gölge gibi koyu nesneler
         // ölçüyü bozup harfleri soluk göstermesin) 15. yüzdelik.
@@ -202,8 +270,24 @@ object Ayristirici {
         val murekkep = if (murekkepDegerleri.isEmpty()) 0.2f else murekkepDegerleri[(murekkepDegerleri.size * 0.15f).toInt()]
         val koyuluk = max(0.15f, 1f - murekkep)
 
+        // Bitişik satırlar için ilk geçiş: yazarın harf genişliklerini sayfadan öğren (V3).
+        var ogrenilen: Map<Char, Float> = emptyMap()
+        repeat(BITISIK_OGRENME_TURU) {
+            val ilk = ArrayList<Pair<String, Bitisik.Sonuc>>()
+            for ((ji, beklenen) in beklenenler.withIndex()) {
+                val si = eslesme[ji]
+                if (si < 0 || satirlar[si].size >= beklenen.length) continue
+                val r = Bitisik.bol(satirlar[si].map { leke(it) }, harita, beklenen, kelimeBaslari[ji], kalinlik, ogrenilen) ?: continue
+                ilk.add(beklenen to r)
+            }
+            if (ilk.isEmpty()) return@repeat
+            ogrenilen = Bitisik.genislikleriOgren(ilk)
+        }
+
         val glifler = ArrayList<Glif>()
         val raporlar = ArrayList<SatirRaporu>()
+        val olcumler = ArrayList<Pair<Int, Stil.SatirOlcumu>>()
+        val kesimler = ArrayList<HarfKesimi>()
         for ((ji, beklenen) in beklenenler.withIndex()) {
             val si = eslesme[ji]
             if (si < 0) {
@@ -215,7 +299,13 @@ object Ayristirici {
             if (System.getProperty("kalem.tani") != null) {
                 println("satır ${ji + 1} '$beklenen': " + satir.joinToString { "[${it.x0}-${it.x1},${it.y0}-${it.y1} a=${it.alan}${if (it.buyuk) "" else " k"}]" })
             }
-            onar(satir, beklenen.length, harita, h)
+            if (satir.size < beklenen.length) {
+                // Parça harften az: harfler birbirine bağlı (bitişik yazı). Önce bitişik bölme, olmazsa eski onarım.
+                val b = bitisikBol(satir, beklenen, kelimeBaslari[ji], harita, kalinlik, ogrenilen)
+                if (b != null) { satir.clear(); satir.addAll(b) } else onar(satir, beklenen.length, harita, h)
+            } else {
+                onar(satir, beklenen.length, harita, h)
+            }
             if (satir.size != beklenen.length) {
                 raporlar.add(
                     SatirRaporu(
@@ -244,14 +334,88 @@ object Ayristirici {
                 if (glif != null) {
                     glifler.add(glif); kesilen++
                 }
+                if (taniTopla) kesimler.add(HarfKesimi(ji, k, beklenen[k], pikseller(g, harita)))
             }
             raporlar.add(SatirRaporu(ji + 1, beklenen, ilkSayi, true, if (ilkSayi != beklenen.length) "Düzeltilerek eşlendi." else ""))
+            olcumler.add(ji to satirOlc(satir, beklenen, kelimeBaslari[ji], xy, xler.size >= 3, tabanDogrusu, ::taban, n.en))
         }
         if (raporlar.none { it.basarili }) {
             uyarilar.add("Hiçbir satır eşlenemedi. Harfler arasında boşluk bırakıp satırları ayrı yazdığından emin ol.")
         }
         if (kalinlik >= 12f) uyarilar.add("Kalem çok kalın görünüyor; tükenmez ya da ince uçlu kalem daha iyi sonuç verir.")
-        return AyristirmaSonucu(glifler, raporlar, egim, uyarilar)
+        val tani = if (taniTopla) KesimTanisi(n.en, n.boy, olcek, egim, m, kesimler) else null
+        return AyristirmaSonucu(glifler, raporlar, egim, uyarilar, Stil.Olcum(olcumler.map { it.second }, satirAraliklari(olcumler)), tani)
+    }
+
+    private fun pikseller(g: Grup, harita: EtiketHaritasi): IntArray {
+        val etiketler = g.parcalar.map { it.etiket }.toSet()
+        val l = ArrayList<Int>()
+        for (y in g.y0..g.y1) for (x in max(g.x0, g.kesX0)..min(g.x1, g.kesX1)) {
+            if (g.icerir(x, y, harita, etiketler)) l.add(y * harita.en + x)
+        }
+        return l.toIntArray()
+    }
+
+    /** Bitişik satırı [Bitisik] ile harflere böler; her harf için eğik kesimli bir grup döner. */
+    private fun leke(g: Grup) = Bitisik.Leke(g.parcalar.map { it.etiket }.toSet(), g.x0, g.y0, g.x1, g.y1)
+
+    private fun bitisikBol(
+        satir: List<Grup>, beklenen: String, kelimeBasi: List<Boolean>, harita: EtiketHaritasi, kalinlik: Float,
+        genislikler: Map<Char, Float>,
+    ): List<Grup>? {
+        val sonuc = Bitisik.bol(satir.map { leke(it) }, harita, beklenen, kelimeBasi, kalinlik, genislikler) ?: return null
+        if (System.getProperty("kalem.tani") != null) {
+            println("bitişik '$beklenen': eğik=${sonuc.egik} xh=${sonuc.xh} maliyet=${sonuc.maliyet}")
+        }
+        return sonuc.dilimler.map { d ->
+            val parcalar = (d.ilk..d.son).flatMap { satir[it].parcalar }.distinct().toMutableList()
+            val g = Grup(parcalar)
+            g.egik = sonuc.egik; g.yRef = sonuc.yRef; g.u0 = d.u0; g.u1 = d.u1
+            d.pikseller?.let { g.ozel = it.toHashSet() }
+            g.giris = d.giris; g.cikis = d.cikis
+            g.buyuk = true
+            g.guncelle(harita)
+            g
+        }
+    }
+
+    private fun satirOlc(
+        satir: List<Grup>, beklenen: String, kelimeBasi: List<Boolean>, xy: Float, xyGuvenilir: Boolean,
+        dogru: Pair<Float, Float>?, taban: (Float) -> Float, sayfaEni: Int,
+    ): Stil.SatirOlcumu {
+        val harf = ArrayList<Stil.HarfBoslugu>()
+        val kelime = ArrayList<Float>()
+        val ayrik = ArrayList<Float>()
+        // Kelime numarası ve uzunluğu: örnek sayfadaki tek harflik "kelimeler" arasındaki boşluk gerçek kelime
+        // aralığı değildir (harfler kasten ayrı yazılır), ayrı tutulur.
+        val kelimeNo = IntArray(satir.size)
+        for (k in 1 until satir.size) kelimeNo[k] = kelimeNo[k - 1] + if (kelimeBasi.getOrElse(k) { false }) 1 else 0
+        val uzunluk = kelimeNo.toList().groupingBy { it }.eachCount()
+        for (k in 1 until satir.size) {
+            val b = (satir[k].x0 - satir[k - 1].x1 - 1) / xy
+            if (kelimeNo[k] == kelimeNo[k - 1]) harf.add(Stil.HarfBoslugu(beklenen[k - 1], beklenen[k], b))
+            else if (uzunluk[kelimeNo[k]]!! >= 2 && uzunluk[kelimeNo[k - 1]]!! >= 2) kelime.add(b)
+            else ayrik.add(b)
+        }
+        val artiklar = if (dogru == null) emptyList() else
+            satir.indices.filter { beklenen[it] in TABAN_HARFLERI && beklenen[it] !in ".:!?" }.map { (satir[it].y1 - taban(satir[it].mx)) / xy }
+        val egimDerece = dogru?.let { Math.toDegrees(kotlin.math.atan(it.second.toDouble())).toFloat() }
+        return Stil.SatirOlcumu(
+            xy = xy, xyGuvenilir = xyGuvenilir, tabanY = taban(sayfaEni / 2f), solX = satir.first().x0 / xy,
+            egimDerece = egimDerece, harfBosluklari = harf, kelimeBosluklari = kelime, ayrikBosluklar = ayrik, tabanArtiklari = artiklar,
+        )
+    }
+
+    /** Ardışık iki satırın taban çizgileri arasındaki uzaklık, x yüksekliği cinsinden. */
+    private fun satirAraliklari(olcumler: List<Pair<Int, Stil.SatirOlcumu>>): List<Float> {
+        val l = ArrayList<Float>()
+        for (i in 1 until olcumler.size) {
+            val (ja, a) = olcumler[i - 1]; val (jb, b) = olcumler[i]
+            if (jb != ja + 1) continue
+            val d = (b.tabanY - a.tabanY) / ((a.xy + b.xy) / 2f)
+            if (d > 1f) l.add(d)
+        }
+        return l
     }
 
     /**
@@ -299,7 +463,7 @@ object Ayristirici {
         }
         if (ince.size < 3) return ince
         val boylar = ince.map { it.boy }.sorted()
-        val h = boylar[boylar.size / 2].toFloat().coerceAtLeast(4f)
+        val h = yaziBoyu(ince)
         // Yakınlık kümeleri: yatayda 3h, dikeyde 2.5h'den yakın parçalar aynı kümede.
         val sirali = ince.sortedBy { it.x0 }
         val uf = BirlesimBul(sirali.size)
@@ -353,6 +517,20 @@ object Ayristirici {
         return secili + ekler + minikEk
     }
 
+    /**
+     * Yazı boyu: parça boylarının ortancası, ama nokta ve şapka gibi küçük işaretler sayılmadan (alanı, parçaların
+     * dörtte üçünden büyük olanın onda birinden az olanlar). Bitişik yazıda parçaların çoğu noktadır, kelimeler
+     * ise az ama büyüktür (V3); ayrık harfli sayfada bu ölçü harf boyunu verir.
+     */
+    private fun yaziBoyu(p: List<Bilesen>): Float {
+        if (p.isEmpty()) return 4f
+        val alanlar = p.map { it.alan }.sorted()
+        val esik = 0.1f * alanlar[(alanlar.size * 3) / 4]
+        val boylar = p.filter { it.alan >= esik }.map { it.boy }.sorted()
+        if (boylar.isEmpty()) return 4f
+        return boylar[boylar.size / 2].toFloat().coerceAtLeast(4f)
+    }
+
     private fun yalnizca(harita: EtiketHaritasi, parcalar: List<Bilesen>): BooleanArray {
         val etiketler = HashSet<Int>(parcalar.map { it.etiket })
         return BooleanArray(harita.etiket.size) { harita.etiket[it] in etiketler }
@@ -377,7 +555,7 @@ object Ayristirici {
     private fun ortanca(l: List<Float>): Float? = if (l.isEmpty()) null else l.sorted()[l.size / 2]
 
     /** Bulunan satır sayılarını beklenen satır uzunluklarına sıralı olarak eşler. Sonuç: beklenen -> bulunan (ya da -1). */
-    internal fun satirEsle(bulunan: List<Int>, beklenen: List<Int>): IntArray {
+    internal fun satirEsle(bulunan: List<Int>, beklenen: List<Int>, kelimeler: List<Int>? = null): IntArray {
         val a = bulunan.size
         val b = beklenen.size
         val sonsuz = Double.MAX_VALUE / 4
@@ -392,7 +570,13 @@ object Ayristirici {
             var yol = 0
             if (i > 0 && j > 0) {
                 val e = beklenen[j - 1].toDouble()
-                val c = d[i - 1][j - 1] + min(2.5, abs(bulunan[i - 1] - e) / max(1.0, e) * 3.0)
+                var fark = abs(bulunan[i - 1] - e) / max(1.0, e)
+                if (kelimeler != null) {
+                    // Bitişik: her kelime (ve ayrı noktalama) bir parça; birkaç kopukluk olabilir.
+                    val k = kelimeler[j - 1].toDouble()
+                    if (bulunan[i - 1] >= k && bulunan[i - 1] < e) fark = min(fark, 0.5 * (bulunan[i - 1] - k) / max(1.0, e))
+                }
+                val c = d[i - 1][j - 1] + min(2.5, fark * 3.0)
                 if (c < en) { en = c; yol = 1 }
             }
             if (i > 0 && d[i - 1][j] + atlaBulunan < en) { en = d[i - 1][j] + atlaBulunan; yol = 2 }
@@ -472,10 +656,7 @@ object Ayristirici {
         val bx1 = min(en - 1, min(g.x1, g.kesX1) + 1)
         val by0 = max(0, g.y0 - 1)
         val by1 = min(n.boy - 1, g.y1 + 1)
-        fun icinde(x: Int, y: Int): Boolean {
-            if (x < g.kesX0 || x > g.kesX1 || x < 0 || y < 0 || x >= en || y >= n.boy) return false
-            return harita.etiket[y * en + x] in etiketler
-        }
+        fun icinde(x: Int, y: Int): Boolean = g.icerir(x, y, harita, etiketler)
         // Gerçek mürekkep sınırları
         var mx0 = Int.MAX_VALUE; var my0 = Int.MAX_VALUE; var mx1 = -1; var my1 = -1
         for (y in by0..by1) for (x in bx0..bx1) if (icinde(x, y)) {
@@ -499,6 +680,10 @@ object Ayristirici {
             val a = ((1f - n[x, y]) / koyuluk).coerceIn(0f, 1f)
             alfa[yy * gen + xx] = (a * 255f).roundToInt().toByte()
         }
-        return Glif(c, gen, gboy, alfa, taban - gy0, xy, 0)
+        // Bağ koşusu bazen komşu harfin çizgisinden seçilir ve nokta bu harfin kutusunun dışına düşer: o zaman
+        // bağ noktası yok sayılır (bağ çizgisi harften uzak bir yere çekilmesin).
+        fun yerel(b: BagNoktasi?) = b?.let { BagNoktasi(it.x - gx0, it.y - gy0, it.kalinlik) }
+            ?.takeIf { it.x >= 0f && it.y >= 0f && it.x < gen && it.y < gboy }
+        return Glif(c, gen, gboy, alfa, taban - gy0, xy, 0, yerel(g.giris), yerel(g.cikis))
     }
 }

@@ -3,6 +3,8 @@ name: Derle ve sına
 on:
   push:
     branches: ["**"]
+    # Kararlı sürüm: "v1.0.0" gibi bir etiket itilince (K-20).
+    tags: ["v*"]
   pull_request:
   workflow_dispatch:
 
@@ -20,7 +22,8 @@ jobs:
     timeout-minutes: 40
     env:
       KALEM_SURUM_KODU: ${{ github.run_number }}
-      KALEM_SURUM_ADI: 0.1.${{ github.run_number }}-v0
+      # Etiketli derleme kararlı sürüm adını taşır (v1.0.0 -> 1.0.0); dal derlemeleri geliştirme sürümüdür.
+      KALEM_SURUM_ADI: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('1.0.0-gelistirme.{0}', github.run_number) }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-java@v5
@@ -54,6 +57,7 @@ jobs:
           mkdir -p dagitim
           cp "$APK" dagitim/kalem.apk
           cp core/build/degerlendirme/SONUC.md dagitim/olcum.md
+          cp docs/SURUM-NOTLARI.md dagitim/SURUM-NOTLARI.md
           ls -la dagitim
 
       - uses: actions/upload-artifact@v4
@@ -140,14 +144,33 @@ jobs:
         with:
           name: kalem-beceri
           path: dagitim
-      - uses: softprops/action-gh-release@v2
+      # Kararlı sürüm (etiket v*): ön sürüm değildir ve "latest" olur; sabit indirme bağlantısı ona gider.
+      - name: Kararlı sürüm
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
         with:
-          tag_name: kalem-v0.1.${{ github.run_number }}
-          target_commitish: ${{ github.sha }}
-          name: Kalem 0.1.${{ github.run_number }} (${{ github.ref_name }})
+          tag_name: ${{ github.ref_name }}
+          name: Kalem ${{ github.ref_name }}
+          prerelease: false
           make_latest: "true"
+          body_path: dagitim/SURUM-NOTLARI.md
+          files: |
+            dagitim/kalem.apk
+            dagitim/olcum.md
+            dagitim/kalem-beceri.zip
+      # Dal derlemeleri: ön sürüm olarak yayınlanır, sabit bağlantıyı (latest) değiştirmez.
+      - name: Geliştirme derlemesi
+        if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: kalem-gelistirme-${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
+          name: Kalem geliştirme derlemesi ${{ github.run_number }} (${{ github.ref_name }})
+          prerelease: true
+          make_latest: "false"
           body: |
-            Otomatik derleme. Dal: `${{ github.ref_name }}`, kayıt: `${{ github.sha }}`.
+            Geliştirme derlemesi (ön sürüm). Dal: `${{ github.ref_name }}`, kayıt: `${{ github.sha }}`.
+            Günlük kullanım için kararlı sürümü indirin: https://github.com/${{ github.repository }}/releases/latest/download/kalem.apk
 
             - `kalem.apk`: Android uygulaması (internet izni yok). Eski sürümün üstüne kurulur, profiller korunur.
             - `olcum.md`: bu derlemenin benzerlik ve damga ölçümü.

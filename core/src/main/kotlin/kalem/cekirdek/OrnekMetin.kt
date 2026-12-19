@@ -31,6 +31,22 @@ object OrnekMetin {
 
     val METIN: String = SATIRLAR.joinToString("\n")
 
+    /**
+     * İkinci (isteğe bağlı) sayfa: doğal yazı. Kelimeler her zamanki gibi yazılır; harfler yalnızca
+     * birbirine değmez. Bu sayfadan kişinin kelime içi harf aralığı, harfe özgü boşlukları ve kelime
+     * aralığı öğrenilir (V2, docs/KARARLAR.md K-17).
+     */
+    val DOGAL_SATIRLAR: List<String> = listOf(
+        "Bugün hava çok güzeldi, parkta yürüdük.",
+        "Akşam kitabımı okuyup erkenden yattım.",
+        "Yarın sabah işe gitmeden markete uğrarım.",
+        "Pazar günü ailemle kahvaltı yapacağız.",
+        "Öğle arası bir fincan çay içip dinlendim.",
+        "Haftaya ödevlerimi bitirip size yazarım.",
+    )
+
+    val DOGAL: String = DOGAL_SATIRLAR.joinToString("\n")
+
     /** Ölçümde kullanılan, örnek sayfada geçmeyen tümceler. */
     const val DENEME_METNI =
         "Güneşli bir sabah, kuşlar çiçeklerin üstünde uçuyordu.\n" +

@@ -58,13 +58,14 @@ object Bitisik {
     class Sonuc(val egik: Float, val yRef: Float, val xh: Float, val dilimler: List<Dilim>, val maliyet: Float, val olcek: Float)
 
     private const val SONSUZ = 1e9f
+    private const val T_CIZGI_MALIYETI = 1.0f
     private const val ISARET_CEZASI = 1f
     /** Üstünde ayrı nokta/şapka olan harfler (ı, l gibi işaretsizlerden ayırmak için). */
     private const val UST_ISARETLI = "ijöüğİÖÜĞ"
     private const val ALT_ISARETLI = "çşÇŞ"
     private const val SIGMA = 0.45f
 
-    private class Profil(val u0: Int, val sayi: IntArray, val kosu: IntArray, val ust: IntArray, val alt: IntArray) {
+    private class Profil(val u0: Int, val sayi: IntArray, val kosu: IntArray, val ust: IntArray, val alt: IntArray, val ince: IntArray) {
         val genislik get() = sayi.size
     }
 
@@ -123,16 +124,28 @@ object Bitisik {
             val sutunlar = Array(w) { ArrayList<Int>() }
             for (k in xs.indices) if (sahip[k] == li) sutunlar[u(xs[k], ys[k]) - a].add(ys[k])
             val sayi = IntArray(w); val kosu = IntArray(w); val ust = IntArray(w); val alt = IntArray(w)
+            val ince = IntArray(w)
+            val inceSinir = 1.5f * max(1f, kalinlik)
             for (c in 0 until w) {
                 val l = sutunlar[c]
                 if (l.isEmpty()) continue
                 l.sort()
                 sayi[c] = l.size; ust[c] = l.first(); alt[c] = l.last()
-                var r = 1
-                for (i in 1 until l.size) if (l[i] - l[i - 1] > 1) r++
+                // Koşular; bandın üst kenarındaki ince yatay koşular (t çizgisi) ayrıca sayılır.
+                var r = 0
+                var bas = 0
+                for (i in 1..l.size) {
+                    if (i == l.size || l[i] - l[i - 1] > 1) {
+                        r++
+                        val boy = l[i - 1] - l[bas] + 1
+                        val orta = (l[i - 1] + l[bas]) / 2f
+                        if (boy <= inceSinir && orta >= yUst - 0.25f * xh && orta <= yUst + 0.35f * xh) ince[c]++
+                        bas = i
+                    }
+                }
                 kosu[c] = r
             }
-            Profil(a, sayi, kosu, ust, alt)
+            Profil(a, sayi, kosu, ust, alt, ince)
         }
 
         // --- İşaretler: i/j noktası, ö/ü noktaları, ğ şapkası (yazı bandının üstünde), ç/ş çengeli (altında) ---
@@ -169,7 +182,11 @@ object Bitisik {
             val n = p.sayi[c]
             if (n == 0) return 0f
             var m = 0.6f * n / max(1f, kalinlik)
-            if (p.kosu[c] > 1) m += 2.5f * (p.kosu[c] - 1)
+            if (p.kosu[c] > 1) {
+                // t çizgisi (çoğu zaman iki harfin üstünden geçer) kesilebilir: ek koşu sayılırken ucuzdur.
+                val incEk = min(p.ince[c], p.kosu[c] - 1)
+                m += 2.5f * (p.kosu[c] - 1 - incEk) + T_CIZGI_MALIYETI * incEk
+            }
             val orta = (p.ust[c] + p.alt[c]) / 2f
             if (orta < yUst - 0.25f * xh || orta > yTaban + 0.25f * xh) m += 1.5f
             return m

@@ -47,6 +47,7 @@ GENISLIK: dict[str, np.float32] = {k: F32(v) for k, v in {
 
 SONSUZ = F32(1e9)
 ISARET_CEZASI = F32(1)
+T_CIZGI_MALIYETI = F32(1)
 # Üstünde ayrı nokta/şapka olan harfler (ı, l gibi işaretsizlerden ayırmak için).
 UST_ISARETLI = "ijöüğİÖÜĞ"
 ALT_ISARETLI = "çşÇŞ"
@@ -90,10 +91,10 @@ class Sonuc:
 
 
 class _Profil:
-    __slots__ = ("u0", "sayi", "kosu", "ust", "alt")
+    __slots__ = ("u0", "sayi", "kosu", "ust", "alt", "ince")
 
-    def __init__(self, u0, sayi, kosu, ust, alt):
-        self.u0, self.sayi, self.kosu, self.ust, self.alt = u0, sayi, kosu, ust, alt
+    def __init__(self, u0, sayi, kosu, ust, alt, ince):
+        self.u0, self.sayi, self.kosu, self.ust, self.alt, self.ince = u0, sayi, kosu, ust, alt, ince
 
     @property
     def genislik(self) -> int:
@@ -201,7 +202,17 @@ def bol(lekeler: list[Leke], harita: EtiketHaritasi, beklenen: str, kelime_basi:
         bosluk[1:] = (ys_s[1:] - ys_s[:-1]) > 1
         kosu[dolu] = 1
         np.add.at(kosu, cs[ayni & bosluk], 1)
-        profiller.append(_Profil(a, sayi, kosu, ust, alt))
+        # Bandın üst kenarındaki ince yatay koşular (t çizgisi) ayrıca sayılır.
+        ince = np.zeros(w, np.int64)
+        if cs.size:
+            bas = np.nonzero(~ayni | bosluk)[0]
+            bitis = np.append(bas[1:], cs.size) - 1
+            boy = ys_s[bitis] - ys_s[bas] + 1
+            orta = (ys_s[bitis] + ys_s[bas]).astype(F32) / F32(2)
+            ince_sinir = F32(1.5) * max(F32(1), kalinlik)
+            uygun = (boy.astype(F32) <= ince_sinir) & (orta >= y_ust - F32(0.25) * xh) & (orta <= y_ust + F32(0.35) * xh)
+            np.add.at(ince, cs[bas[uygun]], 1)
+        profiller.append(_Profil(a, sayi, kosu, ust, alt, ince))
 
     # --- İşaretler: i/j noktası, ö/ü noktaları, ğ şapkası (yazı bandının üstünde), ç/ş çengeli (altında) ---
     # Harfin üstündeki/altındaki küçük ayrı parçalar, o harfin yerini gösteren güçlü ipuçlarıdır.
@@ -240,7 +251,10 @@ def bol(lekeler: list[Leke], harita: EtiketHaritasi, beklenen: str, kelime_basi:
     def kesim_maliyetleri(p: _Profil) -> np.ndarray:
         w = p.genislik
         m = F32(0.6) * p.sayi.astype(F32) / max(F32(1), kalinlik)
-        m = np.where(p.kosu > 1, m + F32(2.5) * (p.kosu - 1).astype(F32), m)
+        # t çizgisi (çoğu zaman iki harfin üstünden geçer) kesilebilir: ek koşu sayılırken ucuzdur.
+        inc_ek = np.minimum(p.ince, p.kosu - 1)
+        ek = F32(2.5) * (p.kosu - 1 - inc_ek).astype(F32) + T_CIZGI_MALIYETI * inc_ek.astype(F32)
+        m = np.where(p.kosu > 1, m + ek, m)
         orta = (p.ust + p.alt).astype(F32) / F32(2)
         disari = (orta < y_ust - F32(0.25) * xh) | (orta > y_taban + F32(0.25) * xh)
         m = np.where(disari, m + F32(1.5), m)

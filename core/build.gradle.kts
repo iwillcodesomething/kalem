@@ -80,3 +80,16 @@ tasks.register<JavaExec>("kalite") {
     maxHeapSize = "2g"
     args(rootProject.file((project.findProperty("foto") as String?) ?: "gercek-ornekler/ekrem-1.jpg").path)
 }
+
+// Bitişik yazı ölçümü (V3): ./gradlew :core:bitisik   (sonuç: core/build/bitisik/)
+tasks.register<JavaExec>("bitisik") {
+    group = "kalem"
+    description = "Bitişik yazı tiplerinde harflerin doğru bölünme oranını ölçer"
+    classpath = sourceSets["test"].runtimeClasspath
+    mainClass.set("kalem.cekirdek.SahteBitisikKt")
+    systemProperty("java.awt.headless", "true")
+    if (System.getenv("KALEM_AYRINTI") != null) systemProperty("kalem.tani", "1")
+    System.getenv("KALEM_TUR")?.let { systemProperty("kalem.tur", it) }
+    maxHeapSize = "3g"
+    args(layout.buildDirectory.dir("bitisik").get().asFile.path)
+}

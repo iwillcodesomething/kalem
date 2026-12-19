@@ -67,6 +67,9 @@ class KalemModel(app: Application) : AndroidViewModel(app) {
     var sonRapor by mutableStateOf<FotografRaporu?>(null)
         private set
     var taslakOnay: Onay? = null
+    /** Var olan profile sayfa ekleniyorsa onun kimliği (kaydedince aynı profilin üstüne yazılır). */
+    var taslakId by mutableStateOf<String?>(null)
+        private set
     var taslakAd: String = ""
     var ozelMetin by mutableStateOf("")
     var ornekSayfaKullan by mutableStateOf(true)
@@ -185,6 +188,7 @@ class KalemModel(app: Application) : AndroidViewModel(app) {
     // ---------------- Profil oluşturma ----------------
 
     fun yeniProfilBaslat() {
+        taslakId = null
         taslak = null
         sonAyristirma = null
         sonFotograf = null
@@ -252,9 +256,10 @@ class KalemModel(app: Application) : AndroidViewModel(app) {
             hata = "Profilde hiç harf yok."; return
         }
         calis("Kaydediliyor…") {
-            val id = withContext(Dispatchers.IO) { depo.kaydet(t) }
+            val id = withContext(Dispatchers.IO) { depo.kaydet(t, taslakId) }
             profiller = withContext(Dispatchers.IO) { depo.liste() }
             taslak = null
+            taslakId = null
             cikti = null
             ekran = Ekran.Yaz(id)
         }
@@ -281,6 +286,55 @@ class KalemModel(app: Application) : AndroidViewModel(app) {
             ekran = Ekran.Sonuc
         }
     }
+
+    /** Var olan profile yeni sayfa (ör. doğal yazı sayfası) eklemeye başlar. */
+    fun sayfaEkleBaslat(id: String) {
+        calis("Profil açılıyor…") {
+            val b = withContext(Dispatchers.IO) { depo.yukle(id) }
+            taslak = b
+            taslakId = id
+            taslakAd = b.ad
+            taslakOnay = b.onay
+            sonAyristirma = null
+            sonFotograf = null
+            sonRapor = null
+            ornekSayfaKullan = true
+            dogalSayfa = b.stil?.harfAraligiVar != true
+            ekran = Ekran.Ornek
+        }
+    }
+
+    fun profilDisaAktar(id: String, uri: Uri) {
+        calis("Profil dışa aktarılıyor…") {
+            val ctx = getApplication<Application>()
+            withContext(Dispatchers.IO) {
+                val cikis = ctx.contentResolver.openOutputStream(uri) ?: error("Dosya açılamadı")
+                cikis.use { depo.disaAktar(id, it) }
+            }
+            bilgi = "Profil kaydedildi. Bu dosyayı başka bir telefondaki Kalem'e ya da PDF becerisine verebilirsin."
+        }
+    }
+
+    fun profilIceAktar(uri: Uri) {
+        calis("Profil içe aktarılıyor…") {
+            val ctx = getApplication<Application>()
+            val sonuc = withContext(Dispatchers.IO) {
+                runCatching {
+                    val giris = ctx.contentResolver.openInputStream(uri) ?: error("Dosya açılamadı")
+                    giris.use { depo.iceAktar(it) }
+                }
+            }
+            if (sonuc.isFailure) {
+                hata = "Bu dosya bir Kalem profili değil ya da bozuk (${sonuc.exceptionOrNull()?.message ?: "okunamadı"})."
+            } else {
+                profiller = withContext(Dispatchers.IO) { depo.liste() }
+                bilgi = "Profil eklendi."
+            }
+        }
+    }
+
+    /** Bilgi iletisi (hata değil): ör. dışa aktarma tamamlandı. */
+    var bilgi by mutableStateOf<String?>(null)
 
     fun profilSil(id: String) {
         calis("Siliniyor…") {
@@ -356,7 +410,7 @@ class KalemModel(app: Application) : AndroidViewModel(app) {
     fun geri() {
         val e = ekran
         ekran = when (e) {
-            Ekran.Ornek -> Ekran.Onay
+            Ekran.Ornek -> if (taslakId != null) Ekran.Ana else Ekran.Onay
             Ekran.Sonuc -> Ekran.Ornek
             is Ekran.Harfler -> if (e.yazdan) Ekran.Yaz(e.profilId) else Ekran.Ana
             else -> Ekran.Ana

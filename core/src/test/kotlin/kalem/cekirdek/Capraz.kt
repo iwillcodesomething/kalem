@@ -17,6 +17,10 @@ import javax.imageio.ImageIO
  * V2.1 (harf kalitesi): kotlin-kalite.txt (kotlin.klm, kotlin-ornek.klm ve bozuk yazılışlı kotlin-bozuk.klm için
  * her yazılışın Kalite kararı: kullan, sorunlar, benzerlik bitleri) ve kotlin-bozuk-secimli.png /
  * kotlin-bozuk-tum.png (bozuk profilden, otomatik seçim açık / kapalı; damgasız, tohum 7).
+ *
+ * V3 (bitişik): bitisik.png (DancingScript, SahteBitisik), ondan kotlin-bitisik.klm (bağ noktalı, sürüm 3),
+ * kotlin-bitisik.txt (satır raporları, her yazılışın boyutu, tabanı ve bağ noktaları bit bit) ve
+ * kotlin-bitisik-stil.png / kotlin-bitisik-stilsiz.png (bağlı yazım; damgasız, tohum 7).
  */
 fun main(args: Array<String>) {
     val dizin = File(args[0]).apply { mkdirs() }
@@ -97,6 +101,32 @@ fun main(args: Array<String>) {
     }
     ciz(b, "kotlin-stil.png", true)
     ciz(b, "kotlin-stilsiz.png", false)
+
+    // V3 (bitişik): DancingScript sahte sayfası, ondan Kotlin profili (bağ noktalı, sürüm 3) ve bağlı yazım.
+    // kotlin-bitisik.txt: her satırın raporu ve her yazılışın karakteri, boyutu, tabanı, bağ noktaları.
+    run {
+        val sb = SahteBitisik.sayfa("DancingScript", OrnekMetin.DOGAL, 100L)
+        ImageIO.write(sb.goruntu, "png", File(dizin, "bitisik.png"))
+        val img = ImageIO.read(File(dizin, "bitisik.png"))
+        val s = Ayristirici.ayristir(img.width, img.height, Sahte.argb(img), OrnekMetin.DOGAL)
+        val t = HarfBankasi("DancingScript", Onay(OnayTuru.ORNEK_YAZI_TIPI, "DancingScript", 0L))
+        t.ekle(s)
+        File(dizin, "kotlin-bitisik.klm").outputStream().use { t.yaz(it) }
+        println("bitisik.png: satır ${s.basariliSatir}/${s.satirlar.size}, harf ${s.glifler.size}, " +
+            "bağ noktalı ${s.glifler.count { it.giris != null || it.cikis != null }}")
+        File(dizin, "kotlin-bitisik.txt").printWriter().use { w ->
+            for (r in s.satirlar) w.println("satir ${r.sira} ${r.bulunan} ${r.basarili}")
+            fun bag(p: BagNoktasi?) = if (p == null) "-" else String.format(java.util.Locale.ROOT, "%08x,%08x,%08x",
+                java.lang.Float.floatToRawIntBits(p.x), java.lang.Float.floatToRawIntBits(p.y), java.lang.Float.floatToRawIntBits(p.kalinlik))
+            for (g in s.glifler) w.println(String.format(java.util.Locale.ROOT, "glif %04X %d %d %08x %s %s", g.karakter.code,
+                g.en, g.boy, java.lang.Float.floatToRawIntBits(g.tabanY), bag(g.giris), bag(g.cikis)))
+        }
+        for ((ad, stilli) in listOf("kotlin-bitisik-stil.png" to true, "kotlin-bitisik-stilsiz.png" to false)) {
+            val y = Yazici.yaz(t, OrnekMetin.DENEME_METNI, YaziAyari(tohum = 7L, damga = false, stilKullan = stilli))
+            ImageIO.write(Sahte.bufferedImage(y.goruntu), "png", File(dizin, ad))
+            println("$ad: ${y.goruntu.en}x${y.goruntu.boy}")
+        }
+    }
 
     val py = File(dizin, "python.klm")
     if (py.exists()) {

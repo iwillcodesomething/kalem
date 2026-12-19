@@ -205,3 +205,60 @@ CI'da aynı durumun açık lisanslı benzeri ("kareli defter" testi) çalışır
   boşluğu farklıysa bu, oynama sayılmamalı). Tek sayfalı profilde sonuç değişmez.
 - Kotlin ve Python aynı kararları verir (çapraz denetim: 844 yazılışta farklı karar 0, benzerlik bit bit aynı).
 
+## K-19 — V3: bitişik yazıyı harflere bölme ve bağlı yazma (18 Aralık 2026)
+
+- İstek (Ekrem): bitişik yazıdan da okusun, çıktı bitişik yazılabilsin.
+- **Ne zaman devreye girer:** bir satırda bulunan ayrık parça sayısı o satırın harf sayısından azsa satır bitişik
+  sayılır ve `Bitisik` ile bölünür; değilse V2.1'in yolu aynen çalışır (ayrık yazılmış sayfaların sonucu değişmez).
+- **Yöntem (model yok, kural ve dinamik programlama):**
+  - Satırın yazı bandı (küçük harf gövdesi) satır yoğunluğundan, yatıklığı sütunlardaki kesintisiz dikey çizgi
+    uzunluklarını en çoğa çıkaran kaydırmadan bulunur. Kesimler bu eğik eksende yapılır.
+  - Her kelime parçasında aday kesim yerleri: sütundaki mürekkebin az olduğu (bağ çizgisi), tek koşulu ve bant
+    içinde kalan yerler; ayrıca düzenli yedek adaylar.
+  - Harf genişliği önbilgisi: 12 açık lisanslı yazı tipinden her harfin ortanca göreli genişliği. Satırda önce bu
+    önbilgiyle bölünür, sonra yazarın kendi harf genişlikleri öğrenilip (0,6–1,6 kat sınırıyla) bir tur daha bölünür.
+  - `i j ö ü ğ İ Ö Ü Ğ` noktaları ve `ç ş` çengelleri çapa olarak kullanılır: işaretli harf, ayrı küçük parçanın
+    altına/üstüne denk gelmeli.
+  - Satırın tamamı tek bir dinamik programlamayla çözülür (parça atlama, bir parçadan birkaç harf, kopuk yazılmış
+    bir harfin birkaç parçası).
+  - Eğik kesim bir harfin kuyruğunu komşusuna verebileceği için kesim yerindeki bağ koşusu silinir, kalan mürekkebin
+    bağlı parçaları en çok hangi harfteyse oraya verilir.
+- **Bağ noktaları:** silinen bağ koşusunun ortası, soldaki harfin çıkışı ve sağdakinin girişidir; kalınlığıyla
+  birlikte yazılışa kaydedilir. Harfin kutusu dışına düşen ya da tek piksellik (güvenilmez) noktalar yok sayılır.
+- **Profil sürüm 3:** bağ noktası taşıyan yazılış varsa `.klm` sürüm 3 yazılır (harfler, stil var mı + stil, sonra her
+  yazılışın giriş/çıkış noktası). Bağ noktası yoksa eskisi gibi sürüm 1/2 yazılır; yeni uygulama eski profilleri okur.
+- **Bağlı yazma:** bir kelimede önceki harfin bağı hangi yükseklikte çıkıyorsa girişi o yüksekliğe en yakın yazılış
+  seçilir, harf oraya dizilir ve aradaki boşluk yumuşak, harfle aynı kalınlık ve tonda kısa bir çizgiyle kapanır.
+  Yükseklik farkı 0,45 x yüksekliğinden büyükse bağlanmaz. Noktalama hiç bağlanmaz. Ayrık yazılmış profillerin
+  çıktısı bayt bayt aynı kalır.
+- **Ölçüm:** gerçek bitişik el yazısı örneğimiz olmadığı için deneme 6 açık lisanslı bitişik yazı tipiyle çizilmiş,
+  gölgeli ve gürültülü sayfalarla yapıldı (`./gradlew :core:bitisik`). Doğru sayılma: harfin kesilen pikselleri
+  gerçek pikselleriyle en az %70 örtüşüyor (IoU). Bağ çizgisinin iki harfe de ait sayılabileceği, aynı parçada komşu
+  harfe 0,25 x yüksekliğinden yakın pikseller ölçüme katılmaz; bu pay olmadan da sonuç verilir. Yöntem ayarlanırken
+  hiç kullanılmamış ayrı bir denetim metniyle de ölçüldü. Sonuçlar DEGERLENDIRME.md'de.
+- **Dürüst not:** Kaushan Script ve Courgette'te harflerin çoğu zaten ayrık; gerçekten bitişik dört yazı tipinin
+  ortalaması ayar metninde ≈ %89,5, denetim metninde ≈ %88. Bilinen hatalar: `t` çizgisi, büyük harf süsleri (Y, A),
+  `g/ğ` halkası, çok ince yazıda dar `i/l` kayması. Gerçek bir kişinin bitişik sayfasında henüz denenmedi.
+- Python becerisi aynı algoritmayı taşır; çapraz denetimde bitişik deneme sayfasının profili iki tarafta bayt bayt aynı
+  (209/209 kesim), çizimler en çok 1 ton farklı.
+
+## K-20 — Kararlı sürüm düzeni ve 1.0.0 (19 Aralık 2026)
+
+- İstek (Ekrem): ön sürüm değil, gerçek ve çalışan bir sürüm. Taslak PR'lerin (#1–#4) main'e birleştirilmesini
+  19 Aralık'ta kendisi onayladı.
+- **Sürüm düzeni:** `v1.0.0` gibi bir etiket itilince CI kararlı sürüm yayınlar: ön sürüm değildir, "latest"
+  olur, sabit indirme bağlantısı (`releases/latest/download/kalem.apk`) ona gider; notları `docs/SURUM-NOTLARI.md`.
+  Dal derlemeleri artık **ön sürüm** olarak yayınlanır ve sabit bağlantıyı değiştirmez (adları
+  "Kalem geliştirme derlemesi N"). Uygulamanın sürüm adı etiketten gelir (`1.0.0`); sürüm kodu CI çalıştırma
+  numarasıdır, hep artar.
+- **İmza anahtarı:** 1.0.0 de K-09'daki herkese açık geliştirme anahtarıyla imzalanır. Neden: Ekrem'in telefonundaki
+  Kalem bu anahtarla kurulu; özel bir anahtara geçmek, uygulamanın bir kez silinip yeniden kurulmasını (ve
+  dışa aktarılmamış profillerin kaybolmasını) gerektirir. Bedeli: başkası da aynı anahtarla "Kalem" imzalı bir APK
+  üretebilir; bu yüzden APK yalnızca bu reponun Release sayfasından indirilmelidir. Özel anahtara geçiş istenirse
+  CI'a `KALEM_KEYSTORE_*` gizli değişkenleri eklenir (altyapı hazır), kullanıcı önce profillerini dışa aktarır.
+- **1.0 için eklenenler:** var olan profile sayfa ekleme (stil ölçümü eski sayfayla örnek sayısına göre
+  karıştırılır, `Stil.karistir`), profili `.klm` olarak dışa/içe aktarma (bozuk dosya reddedilir, mevcut profiller
+  etkilenmez), bitişik yazıyı da anlatan arayüz metinleri, emülatörde bitişik hat / aktarma / sayfa ekleme /
+  büyük fotoğraf testleri.
+- **Bitişik yazıda t çizgisi:** bandın üst kenarındaki ince yatay koşular kesim maliyetinde tam ek koşu sayılmaz
+  (t çizgisi çoğu zaman iki t'yi birden keser). Doğru bölünen harf %92,4 → %92,9, denetim metninde %91,2 → %91,8.

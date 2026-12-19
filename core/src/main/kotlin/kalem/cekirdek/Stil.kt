@@ -73,6 +73,36 @@ class Stil(
             )
         }
 
+        /**
+         * Kayıtlı bir profilin stiline yeni sayfanın stilini katar (uygulamada "Sayfa ekle"). Ham ölçümler profilde
+         * saklanmadığı için alanlar örnek sayılarıyla ağırlıklı ortalanır; harfe özgü boşluklar daha çok harf
+         * boşluğu ölçülmüş taraftan alınır.
+         */
+        fun karistir(eski: Stil?, yeni: Stil?): Stil? {
+            if (eski == null) return yeni
+            if (yeni == null) return eski
+            fun ort(a: Float, na: Int, b: Float, nb: Int): Float = if (na + nb <= 0) (a + b) / 2f else (a * na + b * nb) / (na + nb)
+            val hEski = eski.harfBoslukSayisi; val hYeni = yeni.harfBoslukSayisi
+            val kEski = eski.kelimeBoslukSayisi; val kYeni = yeni.kelimeBoslukSayisi
+            val sEski = eski.satirSayisi; val sYeni = yeni.satirSayisi
+            val harfKaynak = if (hYeni > hEski) yeni else eski
+            return Stil(
+                harfAraligi = ort(eski.harfAraligi, hEski, yeni.harfAraligi, hYeni),
+                harfAraligiSapma = ort(eski.harfAraligiSapma, hEski, yeni.harfAraligiSapma, hYeni),
+                harfBoslukSayisi = hEski + hYeni,
+                kelimeAraligi = ort(eski.kelimeAraligi, kEski, yeni.kelimeAraligi, kYeni),
+                kelimeAraligiSapma = ort(eski.kelimeAraligiSapma, kEski, yeni.kelimeAraligiSapma, kYeni),
+                kelimeBoslukSayisi = kEski + kYeni,
+                tabanSapma = ort(eski.tabanSapma, sEski, yeni.tabanSapma, sYeni),
+                satirEgimiSapma = ort(eski.satirEgimiSapma, sEski, yeni.satirEgimiSapma, sYeni),
+                olcekSapma = ort(eski.olcekSapma, sEski, yeni.olcekSapma, sYeni),
+                satirAraligi = ort(eski.satirAraligi, sEski, yeni.satirAraligi, sYeni),
+                solKenarSapma = ort(eski.solKenarSapma, sEski, yeni.solKenarSapma, sYeni),
+                satirSayisi = sEski + sYeni,
+                sag = harfKaynak.sag, sol = harfKaynak.sol,
+            )
+        }
+
         /** Birden çok sayfanın ölçümlerini birleştirir. */
         fun birlestir(olcumler: List<Olcum>): Stil? {
             val satirlar = olcumler.flatMap { it.satirlar }

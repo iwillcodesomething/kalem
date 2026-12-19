@@ -317,6 +317,111 @@ def test_satir_esleme_atlamalari_yonetir():
     assert ayristirici.satir_esle([18, 2, 14, 18], [18, 14, 18, 10]) == [0, 2, 3, -1]
 
 
+# --- V3: bitişik yazı ------------------------------------------------------------------------------------------
+
+def _bitisik_sayfa(metin: str, boyut: float = 64.0) -> Image.Image:
+    """Bitişik (OFL DancingScript) sahte sayfa: kelimeler yazı tipinin kendi bağlarıyla, satır satır."""
+    from PIL import ImageDraw
+
+    font = sahte.yazi_tipi("DancingScript", boyut)
+    satirlar = metin.split("\n")
+    sy = int(boyut * 2.1)
+    img = Image.new("RGB", (1900, sy * (len(satirlar) + 1) + 100), (250, 249, 245))
+    d = ImageDraw.Draw(img)
+    for i, s in enumerate(satirlar):
+        d.text((100, 70 + sy * (i + 1) - sy * 0.3), s, font=font, fill=(28, 40, 110), anchor="ls")
+    return img
+
+
+@functools.lru_cache(maxsize=None)
+def bitisik():
+    s = ayristirici.ayristir(GriGoruntu.pilden(_bitisik_sayfa(om.DOGAL)), om.DOGAL)
+    b = banka.HarfBankasi("DancingScript", banka.Onay("ORNEK_YAZI_TIPI", "DancingScript", 0))
+    b.ekle(s)
+    return b, s
+
+
+def test_bitisik_sayfa_harflere_bolunur_ve_bag_noktalari_kaydedilir():
+    b, s = bitisik()
+    toplam = sum(1 for c in om.DOGAL if not c.isspace())
+    assert s.basarili_satir == len(om.DOGAL_SATIRLAR)
+    assert len(s.glifler) == toplam
+    bagli = [g for g in s.glifler if g.giris is not None or g.cikis is not None]
+    assert len(bagli) >= 0.8 * toplam
+    # Bağ noktaları glif pikseli cinsinden ve hepsi glifin kutusunda (dışına düşenler yok sayılır).
+    noktalar = [(g, p) for g in bagli for p in (g.giris, g.cikis) if p is not None]
+    assert all(0 <= p.x < g.en and 0 <= p.y < g.boy and p.kalinlik > 0 for g, p in noktalar)
+
+
+def test_v3_profil_gidip_gelir_bag_noktalari_korunur():
+    b, _ = bitisik()
+    o = io.BytesIO()
+    b.yaz(o)
+    bayt = o.getvalue()
+    assert int.from_bytes(bayt[4:8], "big") == 3
+    geri = banka.oku(bayt)
+    assert geri.stil == b.stil and geri.glif_sayisi == b.glif_sayisi
+    for c, liste in b.glifler.items():
+        for g, h in zip(liste, geri.glifler[c]):
+            assert g.giris == h.giris and g.cikis == h.cikis
+            assert np.array_equal(g.alfa, h.alfa)
+    o2 = io.BytesIO()
+    geri.yaz(o2)
+    assert o2.getvalue() == bayt
+
+    # Stilsiz ama bağ noktalı profil de sürüm 3 (stil yok bayrağıyla).
+    stilsiz = banka.oku(bayt)
+    stilsiz.stil = None
+    o3 = io.BytesIO()
+    stilsiz.yaz(o3)
+    assert int.from_bytes(o3.getvalue()[4:8], "big") == 3
+    g3 = banka.oku(o3.getvalue())
+    assert g3.stil is None and sum(1 for v in g3.glifler.values() for g in v if g.cikis is not None) > 0
+
+
+def test_bag_noktasi_yoksa_eski_surumler_yazilir():
+    b, _ = bitisik()
+    duz = banka.oku(_baytlar(b))
+    for liste in duz.glifler.values():
+        for g in liste:
+            g.giris = g.cikis = None
+    assert int.from_bytes(_baytlar(duz)[4:8], "big") == 2
+    duz.stil = None
+    bayt = _baytlar(duz)
+    assert int.from_bytes(bayt[4:8], "big") == 1
+    assert _baytlar(banka.oku(bayt)) == bayt
+
+
+def _baytlar(b) -> bytes:
+    o = io.BytesIO()
+    b.yaz(o)
+    return o.getvalue()
+
+
+def test_bitisik_profille_harfler_bag_cizgisiyle_yazilir():
+    b, _ = bitisik()
+    metin = "bugün parkta yürüdük"
+    ayar = YaziAyari(tohum=5, damga=False)
+    bagli = yazici.yaz(b, metin, ayar)
+    # Aynı profilin bağ noktaları silinince çıktı farklı (bağlar ve harf dizilişi), yine de eksiksiz.
+    duz = banka.oku(_baytlar(b))
+    for liste in duz.glifler.values():
+        for g in liste:
+            g.giris = g.cikis = None
+    ayrik = yazici.yaz(duz, metin, ayar)
+    assert not bagli.eksikler and not ayrik.eksikler
+    assert bagli.satir_metinleri == ayrik.satir_metinleri == [metin]
+    a = np.asarray(bagli.goruntu)
+    c = np.asarray(ayrik.goruntu)
+    assert a.shape == c.shape and not np.array_equal(a, c)
+    # Bağlı yazıda kelimeler daha sıkı: mürekkebin yatay kapladığı alan ayrık yazıdakinden küçük.
+    def murekkep_eni(r):
+        sutun = (np.asarray(r.murekkep_katmani)[..., 3] > 60).any(axis=0)
+        i = np.flatnonzero(sutun)
+        return i[-1] - i[0]
+    assert murekkep_eni(bagli) < murekkep_eni(ayrik)
+
+
 if __name__ == "__main__":
     hatali = 0
     for ad, f in list(globals().items()):

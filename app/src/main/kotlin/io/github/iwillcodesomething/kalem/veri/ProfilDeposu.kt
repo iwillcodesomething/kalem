@@ -38,6 +38,27 @@ class ProfilDeposu(ctx: Context) {
         return yeniId
     }
 
+    /** Profil dosyasını olduğu gibi verir (dışa aktarma; becerideki `.klm` ile aynı biçim). */
+    fun disaAktar(id: String, cikis: java.io.OutputStream) {
+        File(dizin, "$id.klm").inputStream().use { it.copyTo(cikis) }
+    }
+
+    /**
+     * Başka bir telefondan ya da beceriden gelen `.klm` dosyasını yeni bir profil olarak kaydeder. Dosya önce
+     * okunarak denetlenir (bozuk ya da başka bir dosyaysa hata verir); onay kaydı dosyanın içinde kalır.
+     */
+    fun iceAktar(giris: java.io.InputStream): String {
+        val baytlar = giris.readBytes()
+        require(baytlar.size <= 64 * 1024 * 1024) { "Dosya çok büyük" }
+        val b = HarfBankasi.oku(baytlar.inputStream())
+        require(b.glifSayisi > 0) { "Profilde hiç harf yok" }
+        val id = "p${System.currentTimeMillis()}"
+        val gecici = File(dizin, "$id.klm.yeni")
+        gecici.writeBytes(baytlar)
+        gecici.renameTo(File(dizin, "$id.klm"))
+        return id
+    }
+
     fun sil(id: String) {
         File(dizin, "$id.klm").delete()
     }

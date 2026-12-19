@@ -90,11 +90,29 @@ fun main(args: Array<String>) {
             bi.setRGB(0, 0, y.goruntu.en, y.goruntu.boy, y.goruntu.piksel, 0, y.goruntu.en)
             ImageIO.write(bi, "png", File(dizin, ad))
         }
+        // Elle çıkarma (V2.1): -Pcikar=l:2,a:1 ile verilen yazılışlar çıkarılmadan ve çıkarılınca.
+        System.getProperty("kalem.cikar")?.takeIf { it.isNotBlank() }?.let { liste ->
+            val metin = cumle + "\nKalem ile yollar, lale, bilgi, kalemlik ve ilk el yazısı."
+            fun ciz(b: HarfBankasi, ad: String, enIyi: Boolean) {
+                val y = Yazici.yaz(b, metin, YaziAyari(sayfaEni = 1600, xYukseklik = 32f, tohum = 7L, damga = false, enIyiYazilislar = enIyi))
+                val bi = BufferedImage(y.goruntu.en, y.goruntu.boy, BufferedImage.TYPE_INT_RGB)
+                bi.setRGB(0, 0, y.goruntu.en, y.goruntu.boy, y.goruntu.piksel, 0, y.goruntu.en)
+                ImageIO.write(bi, "png", File(dizin, ad))
+            }
+            ciz(banka, "cikarma-once.png", false)
+            val ikinci = HarfBankasi("tani", banka.onay).also { it.stil = banka.stil }
+            for ((_, l) in banka.glifler) for (g in l) ikinci.ekle(g)
+            for (p in liste.split(',').map { it.trim().split(':') }.sortedByDescending { it[1].toInt() }) {
+                println("çıkar ${p[0]}${p[1]}: " + ikinci.cikar(p[0][0], p[1].toInt() - 1))
+            }
+            ciz(ikinci, "cikarma-sonra.png", true)
+        }
         val gercek = banka.stil
         if (gercek != null) {
             val tablo = StilKarsilastirma.tablo(gercek,
-                StilKarsilastirma.uretilenStiller(banka, OrnekMetin.METIN, false),
-                StilKarsilastirma.uretilenStiller(banka, OrnekMetin.METIN, true))
+                // 20 tohum: 5 tohumluk ölçüm ±%3 oynuyor (aynı profilde %6 ile %13 arası görüldü).
+                StilKarsilastirma.uretilenStiller(banka, OrnekMetin.METIN, false, 1L..20L),
+                StilKarsilastirma.uretilenStiller(banka, OrnekMetin.METIN, true, 1L..20L))
             println(tablo)
             File(dizin, "stil.md").writeText(tablo)
         }

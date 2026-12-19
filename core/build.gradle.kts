@@ -51,6 +51,7 @@ tasks.register<JavaExec>("tani") {
     mainClass.set("kalem.cekirdek.TaniKt")
     systemProperty("java.awt.headless", "true")
     systemProperty("kalem.tani", "1")
+    systemProperty("kalem.cikar", (project.findProperty("cikar") as String?) ?: "")
     maxHeapSize = "2g"
     args(
         rootProject.file((project.findProperty("foto") as String?) ?: "gercek-ornekler/sayfa.jpg").path,
@@ -67,4 +68,28 @@ tasks.register<JavaExec>("capraz") {
     systemProperty("java.awt.headless", "true")
     maxHeapSize = "2g"
     args((project.findProperty("dizin") as String?) ?: "/tmp/kalem-capraz")
+}
+
+// Harf kalitesi tanısı (V2.1): ./gradlew :core:kalite -Pfoto=gercek-ornekler/sayfa.jpg
+tasks.register<JavaExec>("kalite") {
+    group = "kalem"
+    description = "Bir örnek sayfa fotoğrafında hangi yazılışların otomatik ayrıldığını yazar"
+    classpath = sourceSets["test"].runtimeClasspath
+    mainClass.set("kalem.cekirdek.KaliteTaniKt")
+    systemProperty("java.awt.headless", "true")
+    maxHeapSize = "2g"
+    args(rootProject.file((project.findProperty("foto") as String?) ?: "gercek-ornekler/ekrem-1.jpg").path)
+}
+
+// Bitişik yazı ölçümü (V3): ./gradlew :core:bitisik   (sonuç: core/build/bitisik/)
+tasks.register<JavaExec>("bitisik") {
+    group = "kalem"
+    description = "Bitişik yazı tiplerinde harflerin doğru bölünme oranını ölçer"
+    classpath = sourceSets["test"].runtimeClasspath
+    mainClass.set("kalem.cekirdek.SahteBitisikKt")
+    systemProperty("java.awt.headless", "true")
+    if (System.getenv("KALEM_AYRINTI") != null) systemProperty("kalem.tani", "1")
+    System.getenv("KALEM_TUR")?.let { systemProperty("kalem.tur", it) }
+    maxHeapSize = "3g"
+    args(layout.buildDirectory.dir("bitisik").get().asFile.path)
 }

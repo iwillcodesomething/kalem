@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Tema.Kalem" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/kagit</item>
+        <item name="android:statusBarColor">@color/kagit</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+    <color name="kagit">#FFF8F6F0</color>
+    <color name="murekkep">#FF1F3A8A</color>
+</resources>

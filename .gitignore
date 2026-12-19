@@ -1,0 +1,16 @@
+.gradle/
+build/
+local.properties
+.idea/
+*.iml
+.DS_Store
+captures/
+.kotlin/
+# Gerçek el yazısı örnekleri ve kişisel profiller repoya girmez
+gercek-ornekler/
+*.klm
+!app/imza/gelistirme.p12
+*.jks
+*.keystore
+__pycache__/
+*.pyc

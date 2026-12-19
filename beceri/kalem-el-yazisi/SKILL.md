@@ -36,16 +36,19 @@ python3 betikler/kalem_cli.py <komut> ...
 ### 1. Örnek sayfa
 
 Kullanıcının profili yoksa örnek metni göster: `python3 betikler/kalem_cli.py ornek-sayfa`.
-Kâğıda yazarken: her satır ayrı satıra, harfler birbirine değmeden, aralarında küçük boşlukla; düz ya da
-kareli kâğıt olur. Fotoğraf: sayfanın tamamı kadrajda, gölge az, kâğıdın üstünde kablo/kalem olmasın
+Kâğıda yazarken: her satır ayrı satıra; ayrık ya da bitişik yazılabilir (ayrık yazı en güvenilir sonucu
+verir); düz ya da kareli kâğıt olur. Fotoğraf: sayfanın tamamı kadrajda, gölge az, kâğıdın üstünde kablo/kalem olmasın
 (olursa da çoğu zaman ayıklanır).
 
 İsteğe bağlı ikinci sayfa (doğal yazı): `python3 betikler/kalem_cli.py ornek-sayfa --dogal`. Kişi bu
-cümleleri her zamanki gibi yazar, yalnızca harfler birbirine değmez. Bu sayfa verilirse kelime içindeki
+cümleleri her zamanki gibi (ayrık ya da bitişik) yazar. Bu sayfa verilirse kelime içindeki
 harf aralığı, harfe özgü boşluklar ve kelime aralığı kişinin yazısına benzer; verilmezse varsayılan aralık
 kullanılır. Kullanıcıya önermekte fayda var.
 
 ### 2. Profil çıkar
+
+Kullanıcının Kalem uygulamasında zaten profili varsa, uygulamadaki **Dışa aktar** ile kaydettiği `.klm`
+dosyası doğrudan `--profil` olarak kullanılır; yeniden çıkarmaya gerek yoktur.
 
 ```
 python3 betikler/kalem_cli.py profil --foto ornek.jpg --onay kendi --ad "Ekrem" --cikis profil.klm

@@ -116,29 +116,29 @@ Bir harfin en az üç yazılışı varsa kardeşlerinden açıkça ayrılan yaz�
 
 Gerçek bitişik el yazısı örneğimiz henüz yok; ölçüm 6 açık lisanslı bitişik yazı tipiyle çizilmiş, gölgeli ve
 gürültülü sayfalarla yapıldı (`./gradlew :core:bitisik`, yöntem ve doğru sayılma ölçütü K-19'da). V2.1'de bu
-sayfalarda doğru bölünen harf **%27,5** idi; gerçekten bitişik yazı tiplerinde %0.
+sayfalarda doğru bölünen harf **%27,5** idi; gerçekten bitişik yazı tiplerinde %0. Tablo 1.0 (t çizgisi düzeltmesi, K-20) sonrasıdır; V3'te toplam %92,4, denetim %91,2 idi.
 
 | Yazı tipi | Doğru bölünen harf | Bağ payı olmadan | Eşlenen satır |
 |---|---|---|---|
-| DancingScript | 313/341 (92%) | 91% | 9/9 |
-| GreatVibes | 300/341 (88%) | 82% | 9/9 |
-| Allura | 327/341 (96%) | 92% | 9/9 |
-| Sacramento | 280/341 (82%) | 60% | 9/9 |
+| DancingScript | 319/341 (94%) | 92% | 9/9 |
+| GreatVibes | 308/341 (90%) | 88% | 9/9 |
+| Allura | 325/341 (95%) | 91% | 9/9 |
+| Sacramento | 277/341 (81%) | 60% | 9/9 |
 | KaushanScript | 330/341 (97%) | 97% | 9/9 |
 | Courgette | 341/341 (100%) | 100% | 9/9 |
-| **Toplam** | 1891/2046 (92.4%) | 87.0% | |
+| **Toplam** | 1900/2046 (92.9%) | 87.9% | |
 
 Denetim metni (yöntem ayarlanırken hiç kullanılmadı):
 
 | Yazı tipi | Doğru bölünen harf |
 |---|---|
-| DancingScript | 211/225 (94%) |
-| GreatVibes | 179/225 (80%) |
-| Allura | 218/225 (97%) |
+| DancingScript | 212/225 (94%) |
+| GreatVibes | 188/225 (84%) |
+| Allura | 216/225 (96%) |
 | Sacramento | 183/225 (81%) |
 | KaushanScript | 215/225 (96%) |
 | Courgette | 225/225 (100%) |
-| **Toplam** | 1231/1350 (91.2%) |
+| **Toplam** | 1239/1350 (91.8%) |
 
 - "Bağ payı olmadan" sütunu, iki harf arasındaki bağ çizgisinin hangi harfe verildiğini de hata sayan katı ölçüdür.
 - Kaushan Script ve Courgette'te harflerin çoğu zaten ayrık. Gerçekten bitişik dört yazı tipinin ortalaması ayar

@@ -241,3 +241,24 @@ CI'da aynı durumun açık lisanslı benzeri ("kareli defter" testi) çalışır
   `g/ğ` halkası, çok ince yazıda dar `i/l` kayması. Gerçek bir kişinin bitişik sayfasında henüz denenmedi.
 - Python becerisi aynı algoritmayı taşır; çapraz denetimde bitişik deneme sayfasının profili iki tarafta bayt bayt aynı
   (209/209 kesim), çizimler en çok 1 ton farklı.
+
+## K-20 — Kararlı sürüm düzeni ve 1.0.0 (19 Aralık 2026)
+
+- İstek (Ekrem): ön sürüm değil, gerçek ve çalışan bir sürüm. Taslak PR'lerin (#1–#4) main'e birleştirilmesini
+  19 Aralık'ta kendisi onayladı.
+- **Sürüm düzeni:** `v1.0.0` gibi bir etiket itilince CI kararlı sürüm yayınlar: ön sürüm değildir, "latest"
+  olur, sabit indirme bağlantısı (`releases/latest/download/kalem.apk`) ona gider; notları `docs/SURUM-NOTLARI.md`.
+  Dal derlemeleri artık **ön sürüm** olarak yayınlanır ve sabit bağlantıyı değiştirmez (adları
+  "Kalem geliştirme derlemesi N"). Uygulamanın sürüm adı etiketten gelir (`1.0.0`); sürüm kodu CI çalıştırma
+  numarasıdır, hep artar.
+- **İmza anahtarı:** 1.0.0 de K-09'daki herkese açık geliştirme anahtarıyla imzalanır. Neden: Ekrem'in telefonundaki
+  Kalem bu anahtarla kurulu; özel bir anahtara geçmek, uygulamanın bir kez silinip yeniden kurulmasını (ve
+  dışa aktarılmamış profillerin kaybolmasını) gerektirir. Bedeli: başkası da aynı anahtarla "Kalem" imzalı bir APK
+  üretebilir; bu yüzden APK yalnızca bu reponun Release sayfasından indirilmelidir. Özel anahtara geçiş istenirse
+  CI'a `KALEM_KEYSTORE_*` gizli değişkenleri eklenir (altyapı hazır), kullanıcı önce profillerini dışa aktarır.
+- **1.0 için eklenenler:** var olan profile sayfa ekleme (stil ölçümü eski sayfayla örnek sayısına göre
+  karıştırılır, `Stil.karistir`), profili `.klm` olarak dışa/içe aktarma (bozuk dosya reddedilir, mevcut profiller
+  etkilenmez), bitişik yazıyı da anlatan arayüz metinleri, emülatörde bitişik hat / aktarma / sayfa ekleme /
+  büyük fotoğraf testleri.
+- **Bitişik yazıda t çizgisi:** bandın üst kenarındaki ince yatay koşular kesim maliyetinde tam ek koşu sayılmaz
+  (t çizgisi çoğu zaman iki t'yi birden keser). Doğru bölünen harf %92,4 → %92,9, denetim metninde %91,2 → %91,8.

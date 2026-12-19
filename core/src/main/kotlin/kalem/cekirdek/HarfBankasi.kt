@@ -88,9 +88,12 @@ class HarfBankasi(val ad: String, val onay: Onay) {
         ekle(sonuc.glifler)
         if (sonuc.stilOlcumu.satirlar.isNotEmpty()) {
             stilOlcumleri.add(sonuc.stilOlcumu)
-            stil = Stil.birlestir(stilOlcumleri)
+            stil = Stil.karistir(kayitliStil, Stil.birlestir(stilOlcumleri))
         }
     }
+
+    /** Dosyadan okunan profilin stili: üstüne sayfa eklenirse yeni ölçümlerle karıştırılır. */
+    private var kayitliStil: Stil? = null
 
     fun ekle(g: Glif) {
         glifler.getOrPut(g.karakter) { mutableListOf() }.add(g)
@@ -192,6 +195,7 @@ class HarfBankasi(val ad: String, val onay: Onay) {
                 }
             }
             for (g in sirali) b.ekle(g)
+            b.kayitliStil = b.stil
             return b
         }
     }

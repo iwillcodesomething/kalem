@@ -102,6 +102,13 @@ fun KalemUygulamasi(model: KalemModel) {
                 Ekran.Bilgi -> BilgiEkrani(model)
             }
             model.mesgul?.let { MesgulKatmani(it) }
+            model.bilgi?.let { b ->
+                AlertDialog(
+                    onDismissRequest = { model.bilgi = null },
+                    confirmButton = { TextButton(onClick = { model.bilgi = null }) { Text("Tamam") } },
+                    text = { Text(b) },
+                )
+            }
             model.hata?.let { h ->
                 AlertDialog(
                     onDismissRequest = { model.hata = null },
@@ -162,6 +169,15 @@ private fun BilgiKarti(metin: String) {
 @Composable
 private fun AnaEkran(model: KalemModel) {
     var silinecek by remember { mutableStateOf<String?>(null) }
+    var aktarilacak by rememberSaveable { mutableStateOf<String?>(null) }
+    val disaAktar = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { u ->
+        val id = aktarilacak
+        if (u != null && id != null) model.profilDisaAktar(id, u)
+        aktarilacak = null
+    }
+    val iceAktar = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { u ->
+        if (u != null) model.profilIceAktar(u)
+    }
     Sayfa("Kalem", null) {
         Text("Kendi el yazınla yeni yazılar üretir. İnternete çıkmaz, her şey telefonda olur.", fontSize = 15.sp)
         Button(onClick = { model.yeniProfilBaslat() }, modifier = Modifier.fillMaxWidth()) { Text("Yeni el yazısı profili") }
@@ -178,13 +194,21 @@ private fun AnaEkran(model: KalemModel) {
                 Column(Modifier.padding(14.dp)) {
                     Text(p.ad, fontWeight = FontWeight.SemiBold)
                     Text("${p.karakter} karakter · ${p.glif} yazılış · ${p.sayfa} sayfa", fontSize = 13.sp)
-                    Row {
+                    FlowRow {
                         TextButton(onClick = { model.yaziyaGit(p.id) }) { Text("Yaz") }
                         TextButton(onClick = { model.harflereGit(p.id, yazdan = false) }) { Text("Harflerim") }
+                        TextButton(onClick = { model.sayfaEkleBaslat(p.id) }) { Text("Sayfa ekle") }
+                        TextButton(onClick = {
+                            aktarilacak = p.id
+                            disaAktar.launch(dosyaAdi(p.ad))
+                        }) { Text("Dışa aktar") }
                         TextButton(onClick = { silinecek = p.id }) { Text("Sil") }
                     }
                 }
             }
+        }
+        OutlinedButton(onClick = { iceAktar.launch(arrayOf("*/*")) }, modifier = Modifier.fillMaxWidth()) {
+            Text("Profil dosyası içe aktar (.klm)")
         }
         HorizontalDivider()
         Row {
@@ -200,6 +224,12 @@ private fun AnaEkran(model: KalemModel) {
             text = { Text("Bu profil ve içindeki tüm harfler telefondan silinir. Geri alınamaz.") },
         )
     }
+}
+
+/** Dışa aktarılan profil dosyasının önerilen adı: profil adından, dosya adına uygun karakterlerle. */
+internal fun dosyaAdi(ad: String): String {
+    val temiz = ad.trim().replace(Regex("[^\\p{L}\\p{N} _-]"), "").replace(' ', '-').take(40).ifEmpty { "profil" }
+    return "$temiz.klm"
 }
 
 // ------------------------------------------------------------------ Onay
@@ -272,7 +302,7 @@ private fun OrnekEkrani(model: KalemModel) {
                 "Bu sayfa, kelimelerin içindeki harf aralığını ve harflere özgü boşlukları öğretir; çıktı senin " +
                     "yazına daha çok benzer. Örnek sayfadan sonra ikinci sayfa olarak ekle.\n" +
                     "1. Aşağıdaki cümleleri her zamanki gibi, aynı satır düzeninde yaz.\n" +
-                    "2. Harfler birbirine değmesin; aralarını kendi alışkanlığınla bırak.\n" +
+                    "2. Her zamanki gibi yaz: ayrık ya da bitişik, harf aralığını kendi alışkanlığınla bırak.\n" +
                     "3. Fotoğrafı gün ışığında, kâğıdın tam üstünden çek."
             )
             Card(Modifier.fillMaxWidth()) {
@@ -283,7 +313,7 @@ private fun OrnekEkrani(model: KalemModel) {
         } else if (model.ornekSayfaKullan) {
             BilgiKarti(
                 "1. Beyaz kâğıda tükenmez ya da jel kalemle aşağıdaki satırları aynı satır düzeninde yaz.\n" +
-                    "2. Harflerin arasında küçük boşluk bırak; harfler birbirine değmesin.\n" +
+                    "2. Ayrık ya da bitişik, her zamanki gibi yaz; uygulama bitişik satırları kendisi harflere böler.\n" +
                     "3. Fotoğrafı gün ışığında, kâğıdın tam üstünden, sayfa ekranı dolduracak biçimde çek."
             )
             Card(Modifier.fillMaxWidth()) {
@@ -294,7 +324,7 @@ private fun OrnekEkrani(model: KalemModel) {
         } else {
             BilgiKarti(
                 "Elindeki bir el yazısının fotoğrafını kullan ve fotoğrafta yazanı satır satır aynen aşağıya yaz. " +
-                    "Harfler birbirinden ayrık olmalı; bitişik el yazısı bu sürümde desteklenmiyor."
+                    "Harfler ayrık ya da bitişik olabilir."
             )
             OutlinedTextField(
                 value = model.ozelMetin,
@@ -596,9 +626,11 @@ private fun BilgiEkrani(model: KalemModel) {
         )
         Text("Nasıl çalışır", fontWeight = FontWeight.SemiBold)
         Text(
-            "Fotoğraftaki her harf ayrı ayrı kesilir ve profilde saklanır. Yazarken her harf için kendi yazılışlarından biri seçilir; " +
-                "boyut, eğim ve satır çizgisinde küçük doğal oynamalar eklenir. Yapay zekâ modeli ya da internet kullanılmaz; " +
-                "profillerin yalnızca bu telefondadır.",
+            "Fotoğraftaki her harf ayrı ayrı kesilir ve profilde saklanır; bitişik yazılmış satırlar harflere bölünür ve harfler " +
+                "arası bağ noktaları da saklanır. Yazarken her harf için kendi yazılışlarından biri seçilir, bitişik yazıda harfler " +
+                "bağ çizgisiyle birleştirilir; aralık, eğim ve satır çizgisi senin sayfandan öğrenilir. Yapay zekâ modeli ya da " +
+                "internet kullanılmaz; profillerin yalnızca bu telefondadır.\n" +
+                "Profil dosyasını \"Dışa aktar\" ile kaydedip başka bir telefondaki Kalem'e ya da PDF becerisine verebilirsin.",
             fontSize = 14.sp,
         )
         Text("Lisanslar", fontWeight = FontWeight.SemiBold)

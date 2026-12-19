@@ -293,6 +293,11 @@ class CekirdekTest {
         assertTrue(o.toByteArray().contentEquals(o2.toByteArray()))
         assertNotNull(g.stil)
         assertEquals(bagli, g.glifler.values.flatten().count { it.giris != null || it.cikis != null })
+        // Kayıtlı profile sayfa eklenince eski stil ölçümü korunur (uygulamada "Sayfa ekle").
+        val s2 = SahteBitisik.sayfa("DancingScript", OrnekMetin.DENEME_METNI, 101L)
+        val eskiSatir = g.stil!!.satirSayisi
+        g.ekle(Ayristirici.ayristir(GriGoruntu.argbden(s2.goruntu.width, s2.goruntu.height, Sahte.argb(s2.goruntu)), s2.metin))
+        assertTrue(g.stil!!.satirSayisi > eskiSatir && g.sayfaSayisi == 2, "satır ${g.stil!!.satirSayisi}, sayfa ${g.sayfaSayisi}")
         // Bağlı yazım, bağsız yazımdan daha az ayrık parça üretir (harfler birbirine bağlanır).
         fun parca(k: HarfBankasi): Int {
             val r = Yazici.yaz(k, "annem bahçede kitap okudu", YaziAyari(damga = false, stilKullan = false))

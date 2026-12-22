@@ -504,3 +504,27 @@ def test_kor_test_satir_sayisi_tutmazsa_hata():
         raise AssertionError("satır sayısı tutmadığı halde kabul edildi")
     except kor_test.KorTestHatasi as e:
         assert "2 satır" in str(e)
+
+
+def test_v4_yazilis_modeli_yeni_yazilis_uretir():
+    from kalem import benzerlik, kalite
+    from kalem import model as mdl
+
+    b, _ = kalam()
+    glifler = kalite.kullanilacaklar(b)
+    m = mdl.egit(glifler)
+    assert m is not None and m.cift_sayisi >= mdl.EN_AZ_CIFT and m.bilesenler
+    assert all(a >= c for a, c in zip(m.varyanslar, m.varyanslar[1:]))
+    g = glifler["a"][0]
+    z = [1.5] + [0.5] * (len(m.bilesenler) - 1)
+    yeni = m.uret(g, m.bukulme(z, 0.5))
+    s = benzerlik.ncc(benzerlik.vektor(g), benzerlik.vektor(yeni))
+    assert 0.8 <= s <= 0.999
+    metin = "Yarın saat dokuzda buluşalım"
+    r1 = yazici.yaz(b, metin, YaziAyari(damga=False, tohum=9, yeni_yazilislar=True))
+    r2 = yazici.yaz(b, metin, YaziAyari(damga=False, tohum=9, yeni_yazilislar=True))
+    r0 = yazici.yaz(b, metin, YaziAyari(damga=False, tohum=9))
+    assert not r1.eksikler
+    assert np.array_equal(np.asarray(r1.goruntu), np.asarray(r2.goruntu))
+    assert not np.array_equal(np.asarray(r1.goruntu), np.asarray(r0.goruntu))
+    assert mdl.egit({c: l[:1] for c, l in glifler.items()}) is None

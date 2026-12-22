@@ -171,3 +171,31 @@ karşılaştırılır (`KALEM_BAG=1 ./gradlew :core:bitisik`, yöntem K-23). Yal
 
 - Ayrık sayfa (Ekrem'in S25+ sayfası) 142/142; bölme sonuçları değişmedi, bağ yönü yalnızca ek bilgi.
 - Gerçek bir kişinin bağlarıyla ölçülmedi.
+
+## Yeni yazılışlar (V4)
+
+Her yazar için eğitim sayfası (B1) ve hiç görülmemiş ikinci sayfa (B2). B2'deki her yazılış için B1'den bir
+yazılış ya olduğu gibi alınır (kopya, eski davranış) ya da modelle yeniden üretilir (`./gradlew :core:yazilisModeli`,
+yöntem K-24, kat 0,5).
+
+- **Yenilik:** yazılışın B1'deki en benzer yazılışa benzerliği. Kopya 1'dir; gerçek B2 yazılışları ≈ 0,976.
+- **Ayırt etme:** gerçek (B2) ve aday yazılışlar karıştırılır, her birinin türü en yakın komşusunun türüyle
+  tahmin edilir. %50 = ayırt edilemez.
+- **Rastgele bükme:** aynı toplam büyüklükte ama öğrenilmemiş (her düğüm bağımsız) bükme; öğrenilen yapının
+  katkısını görmek için.
+
+| Yazar | Çift | Bileşen | Eğitim | Gerçek yenilik | Kopya | Üretilmiş yenilik | Ayırt etme (kopya) | Ayırt etme (üretilmiş) | Ayırt etme (rastgele bükme) | Tanınan yazar |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Caveat | 87 | 10 | 3225 ms | 0.975 | 1.000 | 0.975 | 60% | 48% | 45% | Caveat |
+| Kalam | 87 | 10 | 3400 ms | 0.982 | 1.000 | 0.981 | 55% | 49% | 46% | Kalam |
+| PatrickHand | 87 | 10 | 3032 ms | 0.979 | 1.000 | 0.984 | 60% | 47% | 45% | PatrickHand |
+| IndieFlower | 87 | 10 | 3035 ms | 0.971 | 1.000 | 0.973 | 58% | 45% | 52% | IndieFlower |
+| ArchitectsDaughter | 87 | 10 | 2673 ms | 0.974 | 1.000 | 0.977 | 60% | 41% | 48% | ArchitectsDaughter |
+| ShadowsIntoLight | 87 | 10 | 2495 ms | 0.977 | 1.000 | 0.977 | 58% | 44% | 51% | ShadowsIntoLight |
+| **Toplam** | | | | 0.976 | 1.000 | 0.978 | 59% | 46% | 48% | 6/6 |
+
+Bir satır (41 karakter, Caveat): modelle 15 ms, modelsiz 9 ms (model önbellekte).
+
+- Ekrem'in gerçek sayfasında (depoda değil) model kuruluyor: 142 harf, 83 çift, 10 bileşen, eğitim 2,8 sn.
+- Rastgele bükme de ayırt edilemiyor (%48): deneme yazarlarının yazılışları arasındaki fark yapay olduğu için
+  bu veri öğrenilen yapıyı sınamaya yetmiyor. Gerçek bir kişinin iki sayfasıyla ölçülmeli.

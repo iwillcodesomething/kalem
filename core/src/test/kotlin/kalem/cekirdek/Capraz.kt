@@ -102,6 +102,21 @@ fun main(args: Array<String>) {
     ciz(b, "kotlin-stil.png", true)
     ciz(b, "kotlin-stilsiz.png", false)
 
+    // V4: aynı profilden yazılış modeli (bileşenler bit bit) ve modelle yazım.
+    run {
+        val m = YazilisModeli.egit(Kalite.kullanilacaklar(b))!!
+        val sb = StringBuilder("cift ${m.ciftSayisi}\n")
+        for (k in m.bilesenler.indices) {
+            sb.append(java.lang.Long.toHexString(m.varyanslar[k].toRawBits()))
+            for (v in m.bilesenler[k]) sb.append(' ').append(java.lang.Long.toHexString(v.toRawBits()))
+            sb.append('\n')
+        }
+        File(dizin, "kotlin-model.txt").writeText(sb.toString())
+        val y = Yazici.yaz(b, OrnekMetin.DENEME_METNI, YaziAyari(tohum = 7L, damga = false, yeniYazilislar = true))
+        ImageIO.write(Sahte.bufferedImage(y.goruntu), "png", File(dizin, "kotlin-yeni.png"))
+        println("kotlin-model.txt: ${m.ciftSayisi} çift, ${m.bilesenler.size} bileşen; kotlin-yeni.png: ${y.goruntu.en}x${y.goruntu.boy}")
+    }
+
     // V3 (bitişik): DancingScript sahte sayfası, ondan Kotlin profili (bağ noktalı, sürüm 3) ve bağlı yazım.
     // kotlin-bitisik.txt: her satırın raporu ve her yazılışın karakteri, boyutu, tabanı, bağ noktaları.
     run {

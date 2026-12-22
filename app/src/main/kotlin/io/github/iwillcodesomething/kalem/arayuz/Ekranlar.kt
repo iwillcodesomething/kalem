@@ -547,6 +547,16 @@ private fun YazEkrani(model: KalemModel, profilId: String) {
         }
         Row(
             verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth().clickable { model.yeniYazilisAyarla(!model.yeniYazilisAcik) },
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text("Yeni yazılışlar", fontSize = 14.sp)
+                Text("Her harf, yalnızca senin yazılışlarından öğrenilen oynamayla yeniden çizilir; aynı harf hiç iki kez aynı çıkmaz.", fontSize = 12.sp, color = Color(0xFF6B7280))
+            }
+            Switch(checked = model.yeniYazilisAcik, onCheckedChange = { model.yeniYazilisAyarla(it) })
+        }
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.fillMaxWidth().clickable { model.damgaAyarla(!model.damgaAcik) },
         ) {
             Column(Modifier.weight(1f)) {

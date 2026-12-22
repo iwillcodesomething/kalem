@@ -47,6 +47,7 @@ def _ayar(a) -> yazici.YaziAyari:
         damga=not a.damgasiz,
         stil_kullan=not a.stilsiz,
         en_iyi_yazilislar=not a.tum_yazilislar,
+        yeni_yazilislar=a.yeni_yazilislar,
     )
 
 
@@ -130,6 +131,8 @@ def komut_yaz(a):
         print("Öğrenilmiş yazma stili: KAPALI (varsayılan aralıklar)")
     if a.tum_yazilislar:
         print("Otomatik yazılış seçimi: KAPALI (profildeki tüm yazılışlar kullanıldı)")
+    if a.yeni_yazilislar:
+        print("Yeni yazılışlar (V4): açık")
 
 
 def komut_incele(a):
@@ -397,6 +400,8 @@ def main(argv=None):
                        help="profilde öğrenilmiş yazma stilini (aralıklar, satır eğimi) kullanmaz")
         q.add_argument("--tum-yazilislar", action="store_true",
                        help="otomatik seçimi kapatır: kardeşlerinden açıkça ayrılan (bozuk) yazılışlar da kullanılır")
+        q.add_argument("--yeni-yazilislar", action="store_true",
+                       help="V4: her harfi kişinin kendi yazılışlarından öğrenilen modelle yeni bir yazılışa çevirir")
 
     yz = alt.add_parser("yaz", help="metni el yazısıyla PNG ya da yeni PDF olarak yazar")
     yazi_secenekleri(yz)

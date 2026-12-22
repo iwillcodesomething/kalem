@@ -326,3 +326,35 @@ CI'da aynı durumun açık lisanslı benzeri ("kareli defter" testi) çalışır
 - Kotlin ve Python aynı yönü hesaplar: bitişik profil bayt bayt aynı (15/15 denetim).
 - **Sınır:** yazı tipleriyle ölçüldü; gerçek bir kişinin bağlarıyla (1.2 fotoğrafları) denenmedi. Görsel fark
   küçük: bağ çizgileri harflerin içine daha doğal girer, harf seçimi değişmez.
+
+## K-24 — V4: kişinin kendi yazılışlarından öğrenilen yazılış modeli (22 Aralık 2026)
+
+- Amaç: örnekte her harfin 1–3 yazılışı var; uzun bir metinde aynı yazılışlar tekrar eder. V4, örnekte olmayan
+  ama kişinin elinden çıkmış gibi duran yeni yazılışlar üretir.
+- **Neden sinir ağı değil:** telefonda, internetsiz ve hazır model kullanmadan, tek bir sayfadaki ≈ 140 harften
+  eğitilebilmesi gerekiyor. Bu kadar veriyle eğitilen bir üretici ağ ya ezberler ya bozuk harf üretir; başkasının
+  yazısıyla önceden eğitilmiş ağ ise ilkemize (yalnızca kişinin kendi yazısı) aykırı. Bunun yerine küçük, açık
+  bir istatistik model seçildi.
+- **Model:** her harf 40×40'lık kanonik bir kareye konur (x yüksekliği 14 piksel, taban sabit). Aynı harfin iki
+  yazılışı, 5×5 düğümlü esnek bir ızgarayla biri ötekine bükülerek hizalanır (düğümler çeyrek piksel adımlarla
+  aranır; az kayma ödüllendirilir). Hizalandıktan sonra benzerliği 0,7'nin altında kalan çift ayrı biçim sayılır
+  (ör. iki farklı "a" yazılışı) ve alınmaz. Her çiftin 50 sayılık bükülmesi, kişinin bir harfi iki kez yazarken
+  ne kadar ve hangi yönde oynadığıdır. Tüm harflerin çiftlerinden ana bileşenler (Jacobi yöntemiyle özvektörler)
+  çıkarılır; varyansın %95'ini açıklayan en çok 10 bileşen tutulur. Model ≈ 4 KB'tır, profilden her açılışta
+  yeniden kurulur (dosya biçimi değişmedi) ve bellekte saklanır.
+- **Üretim:** yazarken seçilen yazılış, bileşenlerden örneklenen bir bükülmeyle değiştirilir. Bükülmenin
+  büyüklüğü, iki gerçek yazılış arasındaki farkın yarısı (kat 0,5): bu katta üretilen yazılışların eğitim
+  yazılışlarına benzerliği, hiç görülmemiş gerçek yazılışlarınkiyle aynı (0,978 / 0,976); kat 1,0'da gerçekten
+  uzaklaşıyor (0,971). Komşu düğümlerin farkı sınırlanır ki çizgi kendi üstüne katlanmasın. Bağ noktaları da
+  bükülmeyle taşınır.
+- **Ölçüm** (`./gradlew :core:yazilisModeli`, DEGERLENDIRME.md): 6 yazar, eğitim için bir sayfa, karşılaştırma
+  için hiç görülmemiş ikinci bir sayfa. Gerçek ve üretilmiş yazılışlar karıştırılıp her birinin türü en yakın
+  komşusuyla tahmin edildiğinde doğruluk %46 (%50 = ayırt edilemez); eski davranışta (yazılışı olduğu gibi
+  kullanma) %59. Üretilmiş yazılışlar 6 yazarın 6'sında doğru yazara atandı. Eğitim ≈ 3 sn, bir satır 15 ms
+  (bilgisayarda JVM; S25+'ta ölçülmedi). Ekrem'in gerçek sayfasında model kuruluyor (83 çift, 2,8 sn).
+- **Sınır:** deneme yazarları yazı tipi olduğu için onların yazılışları arasındaki fark yapaydır (rastgele
+  eğim, ölçek, kayma). Bu testte rastgele (yapısız) bükme de %48 verdi; yani öğrenilen yapının katkısı bu
+  veriyle gösterilemiyor, ancak gerçek bir kişinin yazısıyla (1.2) ölçülebilir. Bu yüzden ayar varsayılan
+  kapalı; Ekrem açıp kendi yazısında denediğinde karar verilir.
+- Kotlin ve Python aynı modeli bit bit kurar (hizalama tamsayı aritmetiğiyle); çizim en çok 1 ton farklı.
+  Python'da eğitim daha yavaş (bir sayfa ≈ 23 sn).

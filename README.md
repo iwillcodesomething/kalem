@@ -78,7 +78,11 @@ aralığını öğretir.
 5. Yazarken her harf için senin yazılışlarından biri seçilir (aynısı art arda gelmez). Noktası kesilmiş, boyu ya
    da yeri kardeşlerinden çok farklı yazılışlar kullanılmaz (V2.1). Boyut, eğim,
    taban çizgisi ve mürekkep baskısında küçük doğal oynamalar eklenir. Profil bitişik yazıdan çıktıysa harfler
-   bağ noktalarından kısa bir bağ çizgisiyle birleştirilir (V3).
+   bağ noktalarından kısa bir bağ çizgisiyle, yazarın kendi bağ açısıyla birleştirilir (V3, 1.3).
+6. **Yeni yazılışlar** açıksa (V4, varsayılan kapalı; beceride `--yeni-yazilislar`) her harf, yalnızca senin
+   yazılışlarından öğrenilen küçük bir modelle yeniden çizilir: aynı harfin iki yazılışı arasındaki oynamanın
+   sana özgü biçimi öğrenilir ve her harf bu oynamayla hafifçe bükülür. Böylece örnekte olmayan, ama senin
+   elinden çıkmış gibi duran yazılışlar elde edilir. Hazır bir model ya da başkasının yazısı kullanılmaz.
 
 ## Kurallar
 
@@ -100,6 +104,9 @@ Kötüye kullanım riskine karşı ([docs/ETIK.md](docs/ETIK.md)):
 - Damga ham PNG'de, JPEG (kalite 60–85) ve kırpmada bulundu; yarı boyuta küçültmede kayboldu.
 - Bitişik yazı (V3, 6 bitişik yazı tipi): harflerin %93,7'si doğru bölündü, ayarlarda hiç kullanılmamış metinde %92,4
   (V2.1'de %27). Gerçekten bitişik dört yazı tipinde ≈ %88–90.
+- Yeni yazılışlar (V4): üretilen ve gerçek yazılışlar karıştırıldığında en yakın komşu yöntemi %46 oranında
+  doğru ayırdı (%50 = ayırt edilemez); üretilen yazılışlar 6 yazarın 6'sında doğru yazara atandı. Eğitim
+  ≈ 3 sn, model ≈ 4 KB.
 
 Gerçek el yazısında harfler her seferinde daha farklıdır; bu ölçüm iyimserdir. Gerçek kâğıt ve telefon
 kamerasıyla sonuç henüz ölçülmedi ([docs/S25-DENEME.md](docs/S25-DENEME.md)).
@@ -110,7 +117,7 @@ kamerasıyla sonuç henüz ölçülmedi ([docs/S25-DENEME.md](docs/S25-DENEME.md
   hatalı kesimleri **Harflerim**'den çıkarabilirsin.
 - Bitişik yazı yalnızca deneme yazı tipleriyle ölçüldü; gerçek bir kişinin bitişik sayfasında henüz denenmedi.
   `t` çizgisi, büyük harf süsleri ve `g/ğ` halkası en sık bölme hataları.
-- Bağ çizgisi öğrenilen noktalar arasında düz bir eğridir; kişinin bağ biçimi (uzun kuyruk, döngü) taklit edilmiyor.
+- Bağ çizgisi öğrenilen noktalar arasında yazarın bağ açısıyla çizilen bir eğridir; döngülü bağlar taklit edilmiyor.
 - Profilde olmayan karakterler benzeriyle (Ğ yerine G gibi) yazılır ya da boş bırakılır; uygulama bunu söyler.
 
 Sonraki adımlar: [docs/YOL-HARITASI.md](docs/YOL-HARITASI.md).

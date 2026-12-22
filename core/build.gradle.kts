@@ -93,3 +93,15 @@ tasks.register<JavaExec>("bitisik") {
     maxHeapSize = "3g"
     args(layout.buildDirectory.dir("bitisik").get().asFile.path)
 }
+
+tasks.register<JavaExec>("yazilisModeli") {
+    group = "kalem"
+    description = "V4 yazılış modelini ölçer: yenilik, gerçekten ayırt edilememe, yazar tanıma, süre"
+    classpath = sourceSets["test"].runtimeClasspath
+    mainClass.set("kalem.cekirdek.ModelOlcumKt")
+    systemProperty("java.awt.headless", "true")
+    System.getenv("KALEM_KAT")?.let { systemProperty("kalem.kat", it) }
+    System.getenv("KALEM_FOTO")?.let { systemProperty("kalem.foto", rootProject.file(it).path) }
+    maxHeapSize = "3g"
+    args(layout.buildDirectory.dir("model").get().asFile.path)
+}

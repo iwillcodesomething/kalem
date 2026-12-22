@@ -382,6 +382,10 @@ object Bitisik {
             for ((t, d) in parca.withIndex()) if (uu >= d.u0 && uu < d.u1) return t
             return if (uu < parca.first().u1) 0 else parca.size - 1
         }
+        // Bağ yönü için: x sütunu -> o sütundaki mürekkebin y'leri (sıralı).
+        val sutunlar = HashMap<Int, MutableList<Int>>()
+        for (i in idx) sutunlar.getOrPut(xs[i]) { ArrayList() }.add(ys[i])
+        for (l in sutunlar.values) l.sort()
         // Kesim yerlerindeki bağ koşularını sil.
         val silindi = BooleanArray(idx.size)
         val bantUst = yUst - 0.25f * xh; val bantAlt = yTaban + 0.25f * xh
@@ -406,7 +410,7 @@ object Bitisik {
             // Bağın ortası iki harfin birleşme noktasıdır: soldakinin çıkışı, sağdakinin girişi.
             val bx = bag.sumOf { xs[idx[it]] }.toFloat() / bag.size
             val by = bag.sumOf { ys[idx[it]] }.toFloat() / bag.size
-            val nokta = BagNoktasi(bx, by, min(bag.size.toFloat(), 0.25f * xh))
+            val nokta = BagNoktasi(bx, by, min(bag.size.toFloat(), 0.25f * xh), bagYonu(sutunlar, bx, by, xh))
             parca[t - 1].cikis = nokta
             parca[t].giris = nokta
         }
@@ -444,6 +448,50 @@ object Bitisik {
             listeler[t].add(ys[idx[k]] * en + xs[idx[k]])
         }
         for ((t, d) in parca.withIndex()) d.pikseller = listeler[t].toIntArray()
+    }
+
+    /**
+     * Bağ çizgisinin yönü (1.3): kesim noktasının çevresindeki (0,3 x yüksekliği) mürekkebin ana ekseni, radyan;
+     * sağa doğru yükselen bağ artı. Yazar bağlarını hangi açıyla çekiyorsa yazarken bağ çizgisi de öyle çizilir.
+     */
+    internal fun bagYonu(sutunlar: Map<Int, List<Int>>, bx: Float, by: Float, xh: Float): Float {
+        // Bağ çizgisini kesim noktasından iki yana sütun sütun izler: her sütunda bir önceki ortaya en yakın koşu.
+        val w = max(3, (0.3f * xh).roundToInt())
+        val x0 = bx.roundToInt()
+        val noktaX = ArrayList<Int>(); val noktaY = ArrayList<Float>()
+        for (yon in intArrayOf(-1, 1)) {
+            var onceki = by
+            for (d in 0..w) {
+                if (yon == 1 && d == 0) continue
+                val x = x0 + yon * d
+                val l = sutunlar[x] ?: break
+                // Sütundaki koşular; öncekine en yakın ortalı olan.
+                var enIyi = Float.NaN; var enIyiUzak = Float.MAX_VALUE
+                var bas = 0
+                for (k in 1..l.size) {
+                    if (k == l.size || l[k] - l[k - 1] > 1) {
+                        val orta = (l[bas] + l[k - 1]) / 2f
+                        val uzak = abs(orta - onceki)
+                        if (uzak < enIyiUzak) { enIyiUzak = uzak; enIyi = orta }
+                        bas = k
+                    }
+                }
+                if (enIyi.isNaN() || enIyiUzak > max(2f, 0.15f * xh)) break
+                noktaX.add(x); noktaY.add(enIyi); onceki = enIyi
+            }
+        }
+        if (noktaX.size < 4) return Float.NaN
+        // En küçük kareler eğimi (y aşağı); dışarıya y yukarı açı olarak.
+        val n = noktaX.size.toDouble()
+        var sx = 0.0; var sy = 0.0; var sxx = 0.0; var sxy = 0.0
+        for (k in noktaX.indices) {
+            val x = noktaX[k].toDouble(); val y = noktaY[k].toDouble()
+            sx += x; sy += y; sxx += x * x; sxy += x * y
+        }
+        val payda = n * sxx - sx * sx
+        if (payda <= 0.0) return Float.NaN
+        val egim = (n * sxy - sx * sy) / payda
+        return kotlin.math.atan(-egim).toFloat()
     }
 
     /**

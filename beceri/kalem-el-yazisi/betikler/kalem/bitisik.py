@@ -505,6 +505,51 @@ def bol(lekeler: list[Leke], harita: EtiketHaritasi, beklenen: str, kelime_basi:
     return Sonuc(egik, y_taban, xh, dilimler, D[L, H], P)
 
 
+
+def _bag_yonu(sutunlar, bx, by, xh):
+    """Bağ çizgisinin yönü (1.3), radyan; sağa doğru yükselen artı. Kesim noktasından iki yana sütun sütun,
+    her sütunda bir öncekine en yakın koşunun ortasını izler; en küçük kareler eğimi (Kotlin ile aynı hesap)."""
+    xh = F32(xh)
+    w = max(3, math.floor(float(F32(0.3) * xh) + 0.5))
+    x0 = math.floor(float(bx) + 0.5)
+    esik = max(F32(2), F32(0.15) * xh)
+    nx, ny = [], []
+    for yon in (-1, 1):
+        onceki = F32(by)
+        for d in range(w + 1):
+            if yon == 1 and d == 0:
+                continue
+            x = x0 + yon * d
+            l = sutunlar.get(x)
+            if l is None:
+                break
+            en_iyi, en_iyi_uzak = None, None
+            bas = 0
+            for k in range(1, len(l) + 1):
+                if k == len(l) or l[k] - l[k - 1] > 1:
+                    orta = F32(l[bas] + l[k - 1]) / F32(2)
+                    uzak = abs(orta - onceki)
+                    if en_iyi_uzak is None or uzak < en_iyi_uzak:
+                        en_iyi_uzak, en_iyi = uzak, orta
+                    bas = k
+            if en_iyi is None or en_iyi_uzak > esik:
+                break
+            nx.append(x)
+            ny.append(en_iyi)
+            onceki = en_iyi
+    if len(nx) < 4:
+        return F32(np.nan)
+    n = float(len(nx))
+    sx = sy = sxx = sxy = 0.0
+    for x, y in zip(nx, ny):
+        x, y = float(x), float(y)
+        sx += x; sy += y; sxx += x * x; sxy += x * y
+    payda = n * sxx - sx * sx
+    if payda <= 0.0:
+        return F32(np.nan)
+    egim = (n * sxy - sx * sy) / payda
+    return F32(math.atan(-egim))
+
 def _baglantiyla_dagit(parca: list[Dilim], li: int, xs, ys, sahip, egik, y_taban, y_ust, xh, en: int):
     """Eğik dikey kesim, bir harfin kuyruğunu ya da süsünü (büyük harfin altından uzanan kavisi, g'nin halkası)
     komşu harfe verebilir. Bunu düzeltmek için her kesim yerindeki bağ çizgisi (o sütunda orta banda en yakın,
@@ -521,6 +566,12 @@ def _baglantiyla_dagit(parca: list[Dilim], li: int, xs, ys, sahip, egik, y_taban
     # Dilim numarası: u, [u0, u1) aralığına düşen dilim (dilimler bitişik ve tüm ekseni kaplar).
     ic_sinirlar = np.array([d.u0 for d in parca[1:]], F32)
     dilimi = np.searchsorted(ic_sinirlar, u, "right")
+    # Bağ yönü için: x sütunu -> o sütundaki mürekkebin y'leri (sıralı).
+    sutunlar: dict[int, list[int]] = {}
+    for xx, yy in zip(px.tolist(), py.tolist()):
+        sutunlar.setdefault(xx, []).append(yy)
+    for l in sutunlar.values():
+        l.sort()
     # Kesim yerlerindeki bağ koşularını sil.
     silindi = np.zeros(idx.size, bool)
     bant_ust = y_ust - F32(0.25) * xh
@@ -552,7 +603,7 @@ def _baglantiyla_dagit(parca: list[Dilim], li: int, xs, ys, sahip, egik, y_taban
         # Bağın ortası iki harfin birleşme noktasıdır: soldakinin çıkışı, sağdakinin girişi.
         bx = F32(int(px[bag].sum())) / F32(bag.size)
         by = F32(int(py[bag].sum())) / F32(bag.size)
-        nokta = BagNoktasi(bx, by, min(F32(bag.size), F32(0.25) * xh))
+        nokta = BagNoktasi(bx, by, min(F32(bag.size), F32(0.25) * xh), _bag_yonu(sutunlar, bx, by, xh))
         parca[t - 1].cikis = nokta
         parca[t].giris = nokta
     # Kalan mürekkebin bağlı parçaları (8-komşuluk, özgün x,y düzleminde). Parça numaraları sonucu etkilemez.

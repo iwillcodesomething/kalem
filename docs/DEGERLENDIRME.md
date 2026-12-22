@@ -155,3 +155,19 @@ Harf sınıflarına göre doğru bölünen (tüm yazı tipleri):
 - Bağlı yazma: DancingScript sayfasından çıkarılan profilde 341 yazılıştan ~310'u bağ noktası taşıyor; aynı profil
   bağ noktaları silinerek yazıldığında harfler ayrı ayrı, V3'te bağ çizgileriyle birleşik çıkıyor
   ([örnek](ornekler/v3-bitisik.jpg)). Bu, gerçek bir kişinin bitişik yazısıyla kör test değildir.
+
+## Bağ yönü (1.3)
+
+Profil üç ayar metninden çıkarılır; denetim metnindeki gerçek bağların açısıyla, profille çizilen bağın açısı
+karşılaştırılır (`KALEM_BAG=1 ./gradlew :core:bitisik`, yöntem K-23). Yalnızca gerçekten bitişik 4 yazı tipi.
+
+| Yazı tipi | Bağ sayısı | Yatay çizimde ortalama açı farkı | Öğrenilmiş yönle | İyileşme |
+|---|---|---|---|---|
+| DancingScript | 166 | 26.1° | 8.2° | %68 |
+| GreatVibes | 143 | 30.2° | 11.5° | %62 |
+| Allura | 127 | 29.0° | 7.8° | %73 |
+| Sacramento | 167 | 29.3° | 11.2° | %62 |
+| **Toplam** | 603 | 28.6° | 9.7° | %66 |
+
+- Ayrık sayfa (Ekrem'in S25+ sayfası) 142/142; bölme sonuçları değişmedi, bağ yönü yalnızca ek bilgi.
+- Gerçek bir kişinin bağlarıyla ölçülmedi.

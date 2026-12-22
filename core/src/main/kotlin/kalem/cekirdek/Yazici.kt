@@ -1,5 +1,7 @@
 package kalem.cekirdek
 
+import java.util.Optional
+
 import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.floor
@@ -37,6 +39,11 @@ class YaziAyari(
      * kullanılmaz (V2.1, docs/KARARLAR.md K-18). Kapalıyken profildeki tüm yazılışlar kullanılır.
      */
     val enIyiYazilislar: Boolean = true,
+    /**
+     * V4: her harf, kişinin kendi yazılışlarından öğrenilen bükülme modeliyle örnekte olmayan yeni bir yazılışa
+     * çevrilir (docs/KARARLAR.md K-24). Model kurulamıyorsa (yeterli yazılış yok) yazılışlar olduğu gibi kullanılır.
+     */
+    val yeniYazilislar: Boolean = false,
 ) {
     companion object {
         const val MAVI = 0xFF1F3A8A.toInt()
@@ -79,6 +86,31 @@ object Yazici {
         var girisBag: BagNoktasi? = null
     }
 
+    /** Üretilen yazılışın kaynak yazılıştan uzaklığı: kişinin iki yazılışı arasındaki farkın bu katı (K-24). */
+    const val YENI_YAZILIS_KATI = 0.5f
+
+    private val modelOnbellegi = object : LinkedHashMap<Long, Optional<YazilisModeli>>(8, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Long, Optional<YazilisModeli>>?) = size > 4
+    }
+
+    /**
+     * Profilin modeli; aynı yazılışlar için bir kez eğitilir. Anahtar içerikten çıkar (uygulama profili her
+     * yazışta dosyadan yeniden yükler).
+     */
+    fun modelAl(banka: HarfBankasi, glifler: Map<Char, List<Glif>> = Kalite.kullanilacaklar(banka)): YazilisModeli? {
+        var imza = 17L
+        for ((c, l) in glifler.toSortedMap()) for (g in l) {
+            imza = imza * 31 + c.code
+            imza = imza * 31 + g.en * 7919 + g.boy
+            imza = imza * 31 + g.alfa.contentHashCode()
+            imza = imza * 31 + g.tabanY.toRawBits() + 3L * g.xYukseklik.toRawBits()
+        }
+        synchronized(modelOnbellegi) { modelOnbellegi[imza]?.let { return it.orElse(null) } }
+        val m = YazilisModeli.egit(glifler)
+        synchronized(modelOnbellegi) { modelOnbellegi[imza] = Optional.ofNullable(m) }
+        return m
+    }
+
     fun yaz(banka: HarfBankasi, metin: String, ayar: YaziAyari = YaziAyari()): YaziSonucu {
         val rnd = Random(ayar.tohum)
         val d = ayar.dogallik.coerceIn(0f, 2f)
@@ -94,6 +126,7 @@ object Yazici {
         val glifler: Map<Char, List<Glif>> = if (ayar.enIyiYazilislar) Kalite.kullanilacaklar(banka) else banka.glifler
         val yedek = LinkedHashSet<Char>()
         val sonSecim = HashMap<Char, Int>()
+        val model = if (ayar.yeniYazilislar) modelAl(banka, glifler) else null
 
         fun gauss(): Float {
             // Box–Muller; uçları kırpılmış.
@@ -135,6 +168,10 @@ object Yazici {
                 k = l.indices.minBy { puan(it) }
             }
             sonSecim[c] = k
+            if (model != null && c.isLetterOrDigit()) {
+                val z = FloatArray(model.bilesenler.size) { gauss() }
+                return model.uret(l[k], model.bukulme(z, YENI_YAZILIS_KATI)) to ekOlcek
+            }
             return l[k] to ekOlcek
         }
 

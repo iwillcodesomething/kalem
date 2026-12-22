@@ -321,4 +321,32 @@ class CekirdekTest {
         val pb = parca(b); val ps = parca(bagsiz)
         assertTrue(pb < ps, "bağlı $pb parça, bağsız $ps parça")
     }
+
+    @Test
+    fun yazilisModeliYeniYazilislarUretir() {
+        // V4: model yalnızca profilin kendi yazılışlarından kurulur; üretilen yazılış kaynağından farklı ama ona benzer.
+        val b = kalam.first
+        val glifler = Kalite.kullanilacaklar(b)
+        val m = YazilisModeli.egit(glifler)
+        assertNotNull(m)
+        assertTrue(m.ciftSayisi >= YazilisModeli.EN_AZ_CIFT && m.bilesenler.isNotEmpty(), "çift ${m.ciftSayisi}")
+        assertTrue(m.varyanslar.toList().zipWithNext().all { (a, c) -> a >= c })
+        val g = glifler['a']!!.first()
+        val yeni = m.uret(g, m.bukulme(FloatArray(m.bilesenler.size) { if (it == 0) 1.5f else 0.5f }, 0.5f))
+        val s = Benzerlik.ncc(Benzerlik.vektor(g), Benzerlik.vektor(yeni))
+        assertTrue(s in 0.8f..0.999f, "benzerlik $s")
+        // Sıfır bükülme: aynı yazılış (yalnızca kenar payı eklenir).
+        val ayni = m.uret(g, FloatArray(YazilisModeli.PARAM))
+        assertTrue(Benzerlik.ncc(Benzerlik.vektor(g), Benzerlik.vektor(ayni)) > 0.999f)
+        // Yazımda: eksiksiz, aynı tohumla aynı sonuç, modelsiz yazımdan farklı.
+        val metin = "Yarın saat dokuzda buluşalım"
+        val r1 = Yazici.yaz(b, metin, YaziAyari(damga = false, tohum = 9, yeniYazilislar = true))
+        val r2 = Yazici.yaz(b, metin, YaziAyari(damga = false, tohum = 9, yeniYazilislar = true))
+        val r0 = Yazici.yaz(b, metin, YaziAyari(damga = false, tohum = 9))
+        assertTrue(r1.eksikler.isEmpty())
+        assertTrue(r1.goruntu.piksel.contentEquals(r2.goruntu.piksel))
+        assertFalse(r1.goruntu.piksel.contentEquals(r0.goruntu.piksel))
+        // Tek yazılışlı harfler yetmez: çift yoksa model kurulmaz.
+        assertNull(YazilisModeli.egit(glifler.mapValues { it.value.take(1) }))
+    }
 }

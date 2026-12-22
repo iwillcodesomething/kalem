@@ -73,7 +73,9 @@ python3 betikler/kalem_cli.py yaz --profil profil.klm --metin-dosyasi metin.txt 
 Seçenekler: `--murekkep mavi|siyah`, `--kagit duz|cizgili`, `--dogallik 0..2` (0 düzgün, 1 doğal,
 2 dağınık), `--tohum N` (aynı tohum aynı yazılış), `--damgasiz`, `--stilsiz` (profilde öğrenilmiş aralık
 ve satır eğimini kullanmaz; varsayılan düzen), `--tum-yazilislar` (otomatik yazılış seçimini kapatır, bkz.
-"Kötü yazılmış harfler"). PDF A4'tür, uzun metin sayfalara bölünür.
+"Kötü yazılmış harfler"), `--yeni-yazilislar` (V4: her harfi, kişinin yalnızca kendi yazılışlarından öğrenilen
+küçük bir modelle örnekte olmayan yeni bir yazılışa çevirir; ilk yazışta model ≈ 20–30 sn'de kurulur, uzun metinde
+aynı yazılışların tekrarını önler). PDF A4'tür, uzun metin sayfalara bölünür.
 En fazla 3000 karakter.
 
 ### 3b. Var olan PDF'e yaz

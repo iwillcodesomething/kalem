@@ -113,6 +113,18 @@ class KalemModel(app: Application) : AndroidViewModel(app) {
         tercihler.edit().putBoolean("eniyi", acik).apply()
     }
 
+    /**
+     * V4: her harfi kişinin kendi yazılışlarından öğrenilen modelle örnekte olmayan yeni bir yazılışa çevirir
+     * (K-24). Varsayılan kapalı; ilk yazışta model birkaç saniyede eğitilir.
+     */
+    var yeniYazilisAcik by mutableStateOf(tercihler.getBoolean("yeniyazilis", false))
+        private set
+
+    fun yeniYazilisAyarla(acik: Boolean) {
+        yeniYazilisAcik = acik
+        tercihler.edit().putBoolean("yeniyazilis", acik).apply()
+    }
+
     // --- Harflerim ---
     /** Harflerim ekranında açık profil ve her yazılışın otomatik değerlendirmesi. */
     var harfProfili by mutableStateOf<HarfBankasi?>(null)
@@ -363,6 +375,7 @@ class KalemModel(app: Application) : AndroidViewModel(app) {
             damga = damgaAcik,
             stilKullan = stilAcik,
             enIyiYazilislar = enIyiAcik,
+            yeniYazilislar = yeniYazilisAcik,
         )
         val metin = yaziMetni
         calis("Yazılıyor…") {

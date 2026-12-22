@@ -153,6 +153,24 @@ def karsilastir(banka_, png, stilli, **ek):
 
 karsilastir(kb, "kotlin-stil.png", True)
 karsilastir(kb, "kotlin-stilsiz.png", False)
+
+# --- V4: yazılış modeli (aynı profilden, bileşenler bit bit) ve modelle yazım ---
+if (dizin / "kotlin-model.txt").exists():
+    from kalem import kalite, model as mdl
+
+    pm = mdl.egit(kalite.kullanilacaklar(kb))
+    satirlar = (dizin / "kotlin-model.txt").read_text().split("\n")
+    k_cift = int(satirlar[0].split()[1])
+    k_bil = [s_.split() for s_ in satirlar[1:] if s_.strip()]
+
+    def bit(x):
+        return format(struct.unpack(">q", struct.pack(">d", float(x)))[0] & 0xFFFFFFFFFFFFFFFF, "x")
+
+    p_bil = [[bit(pm.varyanslar[k])] + [bit(v) for v in pm.bilesenler[k]] for k in range(len(pm.bilesenler))]
+    ayni_model = pm.cift_sayisi == k_cift and p_bil == k_bil
+    print(f"model: python {pm.cift_sayisi} çift {len(p_bil)} bileşen, kotlin {k_cift} çift {len(k_bil)} bileşen, bit bit aynı {ayni_model}")
+    kontrol("Yazılış modeli (V4)", ayni_model, f"{k_cift} çift, {len(k_bil)} bileşen, bit bit aynı" if ayni_model else "farklı")
+    karsilastir(kb, "kotlin-yeni.png", True, yeni_yazilislar=True)
 if (dizin / "python-profil-kotlin.png").exists():
     karsilastir(b, "python-profil-kotlin.png", True)
 

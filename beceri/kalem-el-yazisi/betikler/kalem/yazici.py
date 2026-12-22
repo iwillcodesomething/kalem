@@ -62,6 +62,9 @@ class YaziAyari:
     # Bir harfin kardeşlerinden açıkça ayrılan (parçası eksik, boyu ya da tabanı çok farklı) yazılışları
     # kullanılmaz (V2.1, docs/KARARLAR.md K-18). Kapalıyken profildeki tüm yazılışlar kullanılır.
     en_iyi_yazilislar: bool = True
+    # V4: her harf, kişinin kendi yazılışlarından öğrenilen bükülme modeliyle örnekte olmayan yeni bir yazılışa
+    # çevrilir (docs/KARARLAR.md K-24). Model kurulamıyorsa yazılışlar olduğu gibi kullanılır.
+    yeni_yazilislar: bool = False
 
 
 @dataclass
@@ -105,6 +108,25 @@ class _Yerlesim:
         self.giris_bag: BagNoktasi | None = None
 
 
+YENI_YAZILIS_KATI = F32(0.5)  # üretilen yazılışın kaynaktan uzaklığı: iki yazılış arası farkın bu katı (K-24)
+_model_onbellegi: dict = {}
+
+
+def model_al(banka: HarfBankasi, glifler=None):
+    """Profilin V4 modeli; profil değişmedikçe bir kez eğitilir."""
+    from . import model as mdl
+
+    if glifler is None:
+        glifler = kalite.kullanilacaklar(banka)
+    imza = tuple((c, tuple(id(g.alfa) for g in glifler[c])) for c in sorted(glifler))
+    o = _model_onbellegi.get(id(banka))
+    if o is not None and o[0] is banka and o[1] == imza:
+        return o[2]
+    m = mdl.egit(glifler)
+    _model_onbellegi[id(banka)] = (banka, imza, m)
+    return m
+
+
 def yaz(banka: HarfBankasi, metin: str, ayar: YaziAyari | None = None) -> YaziSonucu:
     from PIL import Image
 
@@ -124,6 +146,7 @@ def yaz(banka: HarfBankasi, metin: str, ayar: YaziAyari | None = None) -> YaziSo
     glifler = kalite.kullanilacaklar(banka) if ayar.en_iyi_yazilislar else banka.glifler
     yedek: list[str] = []
     son_secim: dict[str, int] = {}
+    model = model_al(banka, glifler) if ayar.yeni_yazilislar else None
 
     def gauss() -> float:
         # Box–Muller; uçları kırpılmış.
@@ -180,6 +203,9 @@ def yaz(banka: HarfBankasi, metin: str, ayar: YaziAyari | None = None) -> YaziSo
             puanlar = [puan(i) for i in range(len(liste))]
             k = min(range(len(liste)), key=lambda i: puanlar[i])  # ilk en küçük
         son_secim[c] = k
+        if model is not None and c.isalnum():
+            z = [F32(gauss()) for _ in range(len(model.bilesenler))]
+            return model.uret(liste[k], model.bukulme(z, YENI_YAZILIS_KATI)), ek_olcek
         return liste[k], ek_olcek
 
     def yerlestir(c: str, onceki: Glif | None = None) -> _Yerlesim:

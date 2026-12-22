@@ -304,3 +304,25 @@ CI'da aynı durumun açık lisanslı benzeri ("kareli defter" testi) çalışır
   reddedildi (`testler/test_pdf_duzen.py`). Kabul ölçütü (≥ %95) tutuyor.
 - **Sınır:** taranmış (resim) PDF'te çizgi bulunmaz; eğri ya da döndürülmüş tablolar desteklenmez. Gerçek bir
   resmî form üzerinde denenmedi.
+
+## K-23 — 1.3: kişiye özgü bağ yönü (22 Aralık 2026)
+
+- Amaç: bitişik yazıda harfleri birleştiren çizgi her yazarda farklı açıyla çıkar (kimi yatay, kimi yukarı
+  doğru). V3'te bağ hep yatay teğetle çiziliyordu.
+- **Öğrenme:** sayfa bölünürken her kesim noktasında bağ çizgisi sütun sütun iki yana izlenir (0,3 x yüksekliği
+  kadar; her sütunda bir öncekine en yakın mürekkep koşusunun ortası, sıçrama 0,15 x yüksekliğini geçerse durur).
+  En az 4 noktaya en küçük kareler doğrusu oturtulur; açısı bağ noktasıyla birlikte kaydedilir (radyan, sağa doğru
+  yükselen artı). Önce denenen, çevredeki mürekkebin ana eksenini alan yöntem harfin gövdesine kapıldığı için yalnız
+  %15 iyileştirdi; izleme yöntemi tutuldu.
+- **Yazma:** bağ çizgisinin iki ucundaki teğet, soldaki harfin çıkış yönü ve sağdaki harfin giriş yönüdür (glifin
+  kendi dönmesi de katılır). Dike yakın yönler bağ değil gövde olduğundan en çok 70°'ye kırpılır. Yönü bilinmeyen
+  bağ (eski profil, tahmini bağ) eskisi gibi yatay çizilir.
+- **Dosya biçimi:** `.klm` sürüm 4 = sürüm 3 + her bağ noktasının ardından yön. Yönü olan bağ yoksa sürüm 3 ve
+  öncesi yazılır; sürüm 1–3 profiller açılmaya ve yazmaya devam eder (Kotlin ve Python testlerinde).
+- **Ölçüm** (`KALEM_BAG=1 ./gradlew :core:bitisik`): profil üç ayar metninden çıkarılır, denetim metnindeki
+  gerçek bağların açısıyla karşılaştırılır. 4 gerçekten bitişik yazı tipinde 603 bağda ortalama açı farkı yatay
+  çizimle 28,6°, öğrenilmiş yönle 9,7°: **%66 azalma** (hedef ≥ %50). Eğrilik ayrı bir ölçü olarak ölçülmedi;
+  eğri, iki uç teğetiyle belirlendiği için açıyla birlikte değişir.
+- Kotlin ve Python aynı yönü hesaplar: bitişik profil bayt bayt aynı (15/15 denetim).
+- **Sınır:** yazı tipleriyle ölçüldü; gerçek bir kişinin bağlarıyla (1.2 fotoğrafları) denenmedi. Görsel fark
+  küçük: bağ çizgileri harflerin içine daha doğal girer, harf seçimi değişmez.

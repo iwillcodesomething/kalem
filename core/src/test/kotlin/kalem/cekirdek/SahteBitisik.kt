@@ -258,6 +258,7 @@ object SahteBitisik {
 fun main(args: Array<String>) {
     val dizin = java.io.File(args.getOrElse(0) { "build/bitisik" }).apply { mkdirs() }
     if (System.getenv("KALEM_YAZ") != null) { yazmaDenemesi(dizin); return }
+    if (System.getenv("KALEM_BAG") != null) { bagOlcumu(dizin); return }
     val metinler = listOf(OrnekMetin.DOGAL, OrnekMetin.DENEME_METNI, SahteBitisik.AYAR3)
     val satirlar = StringBuilder("| Yazı tipi | Doğru bölünen harf | Bağ payı olmadan | Eşlenen satır |\n|---|---|---|---|\n")
     var top = 0; var dog = 0; var katiTop = 0
@@ -342,7 +343,12 @@ fun yazmaDenemesi(dizin: java.io.File) {
             for (g in hepsi) k.ekle(Glif(g.karakter, g.en, g.boy, g.alfa, g.tabanY, g.xYukseklik, g.sayfa)); k.stil = b.stil
         }
         val metin = SahteBitisik.DENETIM.lines().take(3).joinToString("\n")
-        for ((ad, banka) in listOf("yazi" to b, "yazi-bagsiz" to bagsiz)) {
+        fun yonsuz(n: BagNoktasi?) = n?.let { BagNoktasi(it.x, it.y, it.kalinlik) }
+        val yonsuzBanka = HarfBankasi(y, b.onay).also { k ->
+            for (g in hepsi) k.ekle(Glif(g.karakter, g.en, g.boy, g.alfa, g.tabanY, g.xYukseklik, g.sayfa, yonsuz(g.giris), yonsuz(g.cikis)))
+            k.stil = b.stil
+        }
+        for ((ad, banka) in listOf("yazi" to b, "yazi-bagsiz" to bagsiz, "yazi-yonsuz" to yonsuzBanka)) {
             val r = Yazici.yaz(banka, metin, YaziAyari(sayfaEni = 1500, xYukseklik = 28f, damga = false, tohum = 3L))
             val im = java.awt.image.BufferedImage(r.goruntu.en, r.goruntu.boy, java.awt.image.BufferedImage.TYPE_INT_RGB)
             im.setRGB(0, 0, r.goruntu.en, r.goruntu.boy, r.goruntu.piksel, 0, r.goruntu.en)
@@ -353,4 +359,68 @@ fun yazmaDenemesi(dizin: java.io.File) {
             println("  $c en=${g.en} boy=${g.boy} mk=${g.murekkepAraligi} koyu=${g.koyuAralik} giris=${g.giris?.let { "%.1f,%.1f k%.1f".format(it.x, it.y, it.kalinlik) }} cikis=${g.cikis?.let { "%.1f,%.1f k%.1f".format(it.x, it.y, it.kalinlik) }} taban=${g.tabanY} xy=${g.xYukseklik}")
         }
     }
+}
+
+/**
+ * 1.3 ölçümü: yazarın bağ yönü öğrenilince, ayarda hiç görülmemiş denetim metnindeki bağların açısına ne kadar
+ * yaklaşılıyor? Profil üç ayar metninden çıkarılır. Denetim sayfasında her bitişik harf çiftinin gerçek bağ yönü,
+ * aynı yöntemle o sayfadan ölçülür. Tahmin: profildeki o harfin çıkış (ya da sonraki harfin giriş) yönlerinin
+ * ortancası. Karşılaştırma: eski çizim (yatay teğet, açı 0). Çıktı: bag.md.
+ */
+fun bagOlcumu(dizin: java.io.File) {
+    val secili = System.getenv("KALEM_YAZAR")
+    val satirlar = StringBuilder("| Yazı tipi | Bağ sayısı | Yatay çizimde ortalama açı farkı | Öğrenilmiş yönle | İyileşme |\n|---|---|---|---|---|\n")
+    var topN = 0; var topEski = 0.0; var topYeni = 0.0
+    // Glifleri satırlara ve beklenen harflere eşler (kesilemeyen harf null; sıra kaymasın diye karakterle denetlenir).
+    fun gliflerSatirSatir(a: AyristirmaSonucu): List<List<Glif?>?> {
+        val out = ArrayList<List<Glif?>?>()
+        var k = 0
+        for (r in a.satirlar) {
+            if (!r.basarili) { out.add(null); continue }
+            val l = ArrayList<Glif?>()
+            for (c in r.beklenen) {
+                if (k < a.glifler.size && a.glifler[k].karakter == c) { l.add(a.glifler[k]); k++ } else l.add(null)
+            }
+            out.add(l)
+        }
+        return out
+    }
+    for (y in SahteBitisik.YAZARLAR.filter { secili == null || it == secili }) {
+        val b = HarfBankasi(y, Onay(OnayTuru.ORNEK_YAZI_TIPI, y, 0))
+        for ((mi, m) in listOf(OrnekMetin.DOGAL, OrnekMetin.DENEME_METNI, SahteBitisik.AYAR3).withIndex()) {
+            val img = SahteBitisik.sayfa(y, m, 100L + mi).goruntu
+            b.ekle(Ayristirici.ayristir(GriGoruntu.argbden(img.width, img.height, Sahte.argb(img)), m))
+        }
+        fun ortanca(l: List<Float>): Float? = l.filter { !it.isNaN() }.sorted().let { if (it.isEmpty()) null else it[it.size / 2] }
+        val cikis = b.glifler.mapValues { (_, l) -> ortanca(l.mapNotNull { it.cikis?.yon }) }
+        val giris = b.glifler.mapValues { (_, l) -> ortanca(l.mapNotNull { it.giris?.yon }) }
+        val img = SahteBitisik.sayfa(y, SahteBitisik.DENETIM, 900L).goruntu
+        val a = Ayristirici.ayristir(GriGoruntu.argbden(img.width, img.height, Sahte.argb(img)), SahteBitisik.DENETIM)
+        val satirSatir = gliflerSatirSatir(a)
+        if (System.getenv("KALEM_AYRINTI") != null) println("  $y: denetim satırları ${satirSatir.map { l -> l?.count { it != null } ?: -1 }}, glif ${a.glifler.size}")
+        var n = 0; var eski = 0.0; var yeni = 0.0
+        for ((si, l) in satirSatir.withIndex()) {
+            if (l == null) continue
+            for (k in 0 until l.size - 1) {
+                val g0 = l[k] ?: continue; val g1 = l[k + 1] ?: continue
+                val gercek = g0.cikis?.yon ?: continue
+                if (gercek.isNaN() || g1.giris == null) continue
+                val te = cikis[g0.karakter]; val tg = giris[g1.karakter]
+                if (te == null && tg == null) continue
+                // Bağın iki ucu: soldaki harfin çıkışı, sağdakinin girişi (öğrenilmemişse yatay, eski çizimdeki gibi).
+                for (tahmin in listOf(te ?: 0f, tg ?: 0f)) {
+                    n++
+                    eski += Math.toDegrees(kotlin.math.abs(gercek).toDouble())
+                    yeni += Math.toDegrees(kotlin.math.abs(gercek - tahmin).toDouble())
+                }
+            }
+        }
+        if (n == 0) continue
+        topN += n; topEski += eski; topYeni += yeni
+        satirlar.append(String.format("| %s | %d | %.1f° | %.1f° | %%%.0f |\n", y, n / 2, eski / n, yeni / n, 100 * (1 - yeni / eski)))
+        println("$y: bağ ${n / 2}, yatay %.1f°, öğrenilmiş %.1f°".format(eski / n, yeni / n))
+    }
+    satirlar.append(String.format("| **Toplam** | %d | %.1f° | %.1f° | %%%.0f |\n", topN / 2, topEski / topN, topYeni / topN, 100 * (1 - topYeni / topEski)))
+    println("TOPLAM: yatay %.1f°, öğrenilmiş %.1f°, iyileşme %%%.0f".format(topEski / topN, topYeni / topN, 100 * (1 - topYeni / topEski)))
+    java.io.File(dizin, "bag.md").writeText(satirlar.toString())
 }

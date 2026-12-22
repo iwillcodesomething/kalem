@@ -58,7 +58,7 @@ Doğal yazı sayfası da çekildiyse `--dogal-foto dogal.jpg` ekle. Çıktının
 özetler (kelime içi harf aralığının öğrenilip öğrenilmediği dahil). Birden çok `--foto` verilebilir (her
 harfin daha çok yazılışı olur). Çıktı satır satır "tamam/YOK" der.
 Bitişik (harfleri bağlı) yazılmış sayfa da olur (V3): satır harflere bölünür, bağ noktaları profile kaydedilir
-(.klm sürüm 3) ve yazarken harfler bağ çizgisiyle birleşir.
+(.klm sürüm 4: bağ noktaları ve yazarın bağ yönü) ve yazarken harfler yazarın kendi bağ açısıyla birleşir.
 "YOK" olan satır fotoğrafta kesilmiş ya da harfleri ayırt edilemeyecek kadar karışmış olabilir; kullanıcıya o
 satırı yeniden yazıp çekmesini öner. Fotoğrafta örnek sayfadan başka bir metin varsa onu `--metin-dosyasi` ile ver
 (satırları fotoğraftaki satırlarla aynı olmalı).

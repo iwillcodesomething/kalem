@@ -271,12 +271,16 @@ def yaz(banka: HarfBankasi, metin: str, ayar: YaziAyari | None = None) -> YaziSo
                     if gb is not None and onceki_cikis is not None:
                         px, py = _ekran_noktasi(gl, sol_x, taban, olcek, y.aci, gb.x, gb.y)
                         yaricap = F32(0.5) * (onceki_cikis[2] + _kalem_kalinligi(gl, gb) * F32(olcek)) / F32(2)
+                        gy_ = _ekran_yonu(gb.yon, y.aci)
                         _bag_ciz(rgb, alfa_toplam, onceki_cikis[0], onceki_cikis[1], px, py, max(F32(0.8), yaricap),
-                                 min(onceki_cikis[3], F32(y.baski) * _koyuluk(gl)), (mr, mg, mb))
+                                 min(onceki_cikis[3], F32(y.baski) * _koyuluk(gl)), (mr, mg, mb),
+                                 onceki_cikis[4], onceki_cikis[5], gy_[0], gy_[1])
                     cb = y.cikis_bag
                     if cb is not None:
                         px, py = _ekran_noktasi(gl, sol_x, taban, olcek, y.aci, cb.x, cb.y)
-                        onceki_cikis = (px, py, _kalem_kalinligi(gl, cb) * F32(olcek), F32(y.baski) * _koyuluk(gl))
+                        cy_ = _ekran_yonu(cb.yon, y.aci)
+                        onceki_cikis = (px, py, _kalem_kalinligi(gl, cb) * F32(olcek), F32(y.baski) * _koyuluk(gl),
+                                        cy_[0], cy_[1])
                     else:
                         onceki_cikis = None
                 else:
@@ -396,23 +400,43 @@ def _ekran_noktasi(gl: Glif, sol_x, taban_y, olcek, aci_derece, gx, gy):
     return c * u - s * v + F32(sol_x) + pxm * olcek, s * u + c * v + F32(taban_y)
 
 
-def _bag_ciz(rgb, alfa_toplam, x0, y0, x3, y3, r, koyu, renk):
-    """İki nokta arasına yatay teğetli, yumuşak bir kalem çizgisi (kübik eğri) çizer (Kotlin Float hesabı)."""
+_YON_SINIRI = F32(1.2217305)  # 70°
+
+
+def _ekran_yonu(yon, aci_derece):
+    """Bağ yönünün sayfadaki birim vektörü (x sağa, y aşağı); glifin kendi dönmesi de katılır. Yön bilinmiyorsa
+    (eski profil, tahmini bağ) yataydır. Dike yakın eksen bir bağ değil harfin gövdesidir: en çok 70°."""
+    yon = F32(yon)
+    if np.isnan(yon):
+        return F32(1), F32(0)
+    y = float(min(max(yon, -_YON_SINIRI), _YON_SINIRI))
+    dx = F32(math.cos(y))
+    dy = -F32(math.sin(y))
+    rad = math.radians(float(aci_derece))
+    c = F32(math.cos(rad))
+    s = F32(math.sin(rad))
+    return c * dx - s * dy, s * dx + c * dy
+
+
+def _bag_ciz(rgb, alfa_toplam, x0, y0, x3, y3, r, koyu, renk, u0x=1, u0y=0, u3x=1, u3y=0):
+    """İki nokta arasına yumuşak bir kalem çizgisi (kübik eğri) çizer; uçlardaki teğet yazarın bağ yönüdür
+    (1.3), bilinmiyorsa yataydır (Kotlin Float hesabı)."""
     x0, y0, x3, y3, r, koyu = (F32(v) for v in (x0, y0, x3, y3, r, koyu))
+    u0x, u0y, u3x, u3y = (F32(v) for v in (u0x, u0y, u3x, u3y))
     boy, en = rgb.shape[:2]
     d = F32(math.sqrt(float((x3 - x0) * (x3 - x0) + (y3 - y0) * (y3 - y0))))
     if d < F32(0.5):
         return
     k = F32(0.35) * d
-    x1, y1 = x0 + k, y0
-    x2, y2 = x3 - k, y3
+    x1, y1 = x0 + k * u0x, y0 + k * u0y
+    x2, y2 = x3 - k * u3x, y3 - k * u3y
     adim = max(4, math.ceil(float(d)))
     t = np.arange(adim + 1, dtype=F32) / F32(adim)
     m = F32(1) - t
     px = m * m * m * x0 + F32(3) * m * m * t * x1 + F32(3) * m * t * t * x2 + t * t * t * x3
     py = m * m * m * y0 + F32(3) * m * m * t * y1 + F32(3) * m * t * t * y2 + t * t * t * y3
-    bx0 = max(0, math.floor(float(min(x0, x3) - r - F32(2))))
-    bx1 = min(en - 1, math.ceil(float(max(x0, x3) + r + F32(2))))
+    bx0 = max(0, math.floor(float(min(px.min(), min(x0, x3)) - r - F32(2))))
+    bx1 = min(en - 1, math.ceil(float(max(px.max(), max(x0, x3)) + r + F32(2))))
     by0 = max(0, math.floor(float(min(py.min(), min(y0, y3)) - r - F32(2))))
     by1 = min(boy - 1, math.ceil(float(max(py.max(), max(y0, y3)) + r + F32(2))))
     if bx1 < bx0 or by1 < by0:

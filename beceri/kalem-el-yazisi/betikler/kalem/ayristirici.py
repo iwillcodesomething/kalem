@@ -748,7 +748,7 @@ def _kes(g: _Grup, c: str, n: GriGoruntu, harita: EtiketHaritasi, taban: float, 
     def yerel(b):
         if b is None:
             return None
-        p = BagNoktasi(b.x - F32(gx0), b.y - F32(gy0), b.kalinlik)
+        p = BagNoktasi(b.x - F32(gx0), b.y - F32(gy0), b.kalinlik, b.yon)
         return p if 0 <= p.x < gen and 0 <= p.y < gboy else None
 
     return Glif(c, gen, gboy, alfa, taban - gy0, xy, 0, yerel(g.giris), yerel(g.cikis))

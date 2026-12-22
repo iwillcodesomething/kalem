@@ -682,7 +682,7 @@ object Ayristirici {
         }
         // Bağ koşusu bazen komşu harfin çizgisinden seçilir ve nokta bu harfin kutusunun dışına düşer: o zaman
         // bağ noktası yok sayılır (bağ çizgisi harften uzak bir yere çekilmesin).
-        fun yerel(b: BagNoktasi?) = b?.let { BagNoktasi(it.x - gx0, it.y - gy0, it.kalinlik) }
+        fun yerel(b: BagNoktasi?) = b?.let { BagNoktasi(it.x - gx0, it.y - gy0, it.kalinlik, it.yon) }
             ?.takeIf { it.x >= 0f && it.y >= 0f && it.x < gen && it.y < gboy }
         return Glif(c, gen, gboy, alfa, taban - gy0, xy, 0, yerel(g.giris), yerel(g.cikis))
     }

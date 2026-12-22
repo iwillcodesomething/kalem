@@ -1,12 +1,14 @@
 """Harf bankası (el yazısı profili) ve .klm dosya biçimi (Kotlin: HarfBankasi.kt).
 
 .klm biçimi Java DataOutputStream ile birebir aynıdır (büyük uçlu):
-  int SIHIR "KLM1", int SURUM (1, 2 ya da 3), UTF ad, UTF onay türü, UTF kişi, long zaman, int sayfa sayısı, int glif sayısı,
+  int SIHIR "KLM1", int SURUM (1, 2, 3 ya da 4), UTF ad, UTF onay türü, UTF kişi, long zaman, int sayfa sayısı, int glif sayısı,
   her glif için: char karakter, short en, short boy, float tabanY, float xYukseklik, short sayfa, en*boy bayt alfa.
 Sürüm 2'de harflerin ardından yazma stili gelir (stil.Stil.baytlar); stilsiz profil hâlâ sürüm 1 yazılır.
 Sürüm 3 (V3, bitişik yazı): harflerin ardından boolean "stil var mı" + stil, sonra yazılış sırasıyla her glif için
 giriş ve çıkış bağ noktası: boolean var mı + (float x, float y, float kalınlık). Yalnızca bir glifte bağ noktası
 varsa sürüm 3 yazılır; yoksa sürüm 1/2 eskisi gibi (eski uygulamalar okusun).
+Sürüm 4 (1.3, kişiye özgü bağ): sürüm 3 ile aynı, her bağ noktasının kalınlığından sonra float yön (radyan).
+Bir bağ noktasının yönü biliniyorsa sürüm 4 yazılır.
 UTF = 2 bayt uzunluk + değiştirilmiş UTF-8 (Java writeUTF). Python'da yazılan profil Android'de açılır, tersi de.
 """
 from __future__ import annotations
@@ -24,24 +26,30 @@ from .ornek_metin import TUM_KARAKTERLER
 SIHIR = 0x4B4C4D31  # "KLM1"
 SURUM = 2  # 1: yalnızca harfler. 2: harflerin ardından Stil. Stilsiz profil hâlâ sürüm 1 yazılır.
 BAGLI_SURUM = 3  # 3 (V3): stil var mı + Stil, sonra her yazılış için giriş/çıkış bağ noktaları.
+YONLU_SURUM = 4  # 4 (1.3): 3 ile aynı, her bağ noktasının ardından bağ yönü (radyan).
 ONAY_TURLERI = ("KENDI_YAZIM", "IZINLI_BASKASI", "ORNEK_YAZI_TIPI")
 
 
 class BagNoktasi:
     """Bitişik yazıda iki harfin birleştiği nokta ve oradaki kalem kalınlığı (piksel, float32 değerler)."""
 
-    __slots__ = ("x", "y", "kalinlik")
+    __slots__ = ("x", "y", "kalinlik", "yon")
 
-    def __init__(self, x, y, kalinlik):
+    def __init__(self, x, y, kalinlik, yon=float("nan")):
         self.x = np.float32(x)
         self.y = np.float32(y)
         self.kalinlik = np.float32(kalinlik)
+        # Bağ çizgisinin yönü (radyan, sağa doğru yükselen artı); bilinmiyorsa NaN ve bağ yatay çizilir (1.3).
+        self.yon = np.float32(yon)
 
     def __eq__(self, o):
-        return isinstance(o, BagNoktasi) and (self.x, self.y, self.kalinlik) == (o.x, o.y, o.kalinlik)
+        if not isinstance(o, BagNoktasi):
+            return False
+        ayni_yon = (np.isnan(self.yon) and np.isnan(o.yon)) or self.yon == o.yon
+        return (self.x, self.y, self.kalinlik) == (o.x, o.y, o.kalinlik) and bool(ayni_yon)
 
     def __repr__(self):
-        return f"BagNoktasi({float(self.x)}, {float(self.y)}, {float(self.kalinlik)})"
+        return f"BagNoktasi({float(self.x)}, {float(self.y)}, {float(self.kalinlik)}, {float(self.yon)})"
 
 
 class Glif:
@@ -173,7 +181,10 @@ class HarfBankasi:
         # Kotlin sortedMapOf: karakterler UTF-16 kod birimine göre sıralı.
         hepsi = [g for c in sorted(self.glifler) for g in self.glifler[c]]
         bagli = any(g.giris is not None or g.cikis is not None for g in hepsi)
-        o.write(struct.pack(">ii", SIHIR, BAGLI_SURUM if bagli else (1 if st is None else SURUM)))
+        # Bağ yönü (1.3) olan profil sürüm 4; yoksa eski sürümler (eski uygulamalar da okusun).
+        yonlu = any(p is not None and not np.isnan(p.yon) for g in hepsi for p in (g.giris, g.cikis))
+        surum = YONLU_SURUM if yonlu else BAGLI_SURUM if bagli else (1 if st is None else SURUM)
+        o.write(struct.pack(">ii", SIHIR, surum))
         _utf_yaz(o, self.ad)
         _utf_yaz(o, self.onay.tur)
         _utf_yaz(o, self.onay.kisi)
@@ -196,6 +207,8 @@ class HarfBankasi:
                         o.write(b"\x00")
                     else:
                         o.write(b"\x01" + struct.pack(">fff", p.x, p.y, p.kalinlik))
+                        if yonlu:
+                            o.write(struct.pack(">f", p.yon))
         elif st is not None:
             o.write(st.baytlar())
         hedef.write(o.getvalue())
@@ -212,7 +225,7 @@ def oku(kaynak) -> HarfBankasi:
     if i.int() != SIHIR:
         raise ValueError("Bu bir Kalem profil dosyası değil")
     surum = i.int()
-    if surum not in (1, 2, 3):
+    if surum not in (1, 2, 3, 4):
         raise ValueError(f"Desteklenmeyen profil sürümü: {surum}")
     ad = i.utf()
     onay = Onay(i.utf(), i.utf(), i.long())
@@ -228,12 +241,16 @@ def oku(kaynak) -> HarfBankasi:
         sirali.append(Glif(chr(c), en, boy, alfa, taban, xy, sayfa))
     if surum == 2:
         b.stil = stl.oku(i)
-    if surum == 3:
+    if surum >= 3:
         if i.boolean():
             b.stil = stl.oku(i)
 
         def bag():
-            return BagNoktasi(*struct.unpack(">fff", i.oku(12))) if i.boolean() else None
+            if not i.boolean():
+                return None
+            x, y, k = struct.unpack(">fff", i.oku(12))
+            yon = struct.unpack(">f", i.oku(4))[0] if surum >= 4 else float("nan")
+            return BagNoktasi(x, y, k, yon)
 
         for g in sirali:
             g.giris = bag()

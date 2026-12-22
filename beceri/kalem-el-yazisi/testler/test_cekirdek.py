@@ -353,12 +353,17 @@ def test_bitisik_sayfa_harflere_bolunur_ve_bag_noktalari_kaydedilir():
     assert all(0 <= p.x < g.en and 0 <= p.y < g.boy and p.kalinlik > 0 for g, p in noktalar)
 
 
-def test_v3_profil_gidip_gelir_bag_noktalari_korunur():
+def test_v4_profil_gidip_gelir_bag_noktalari_ve_yonleri_korunur():
     b, _ = bitisik()
     o = io.BytesIO()
     b.yaz(o)
     bayt = o.getvalue()
-    assert int.from_bytes(bayt[4:8], "big") == 3
+    assert int.from_bytes(bayt[4:8], "big") == 4
+    # 1.3: bağ yönleri öğrenilmiş (çoğu bağda) ve 70°'den dik değil.
+    yonler = [float(p.yon) for v in b.glifler.values() for g in v for p in (g.giris, g.cikis) if p is not None]
+    bilinen = [y for y in yonler if not np.isnan(y)]
+    assert len(bilinen) >= 0.7 * len(yonler)
+    assert all(abs(y) < 1.5 for y in bilinen)
     geri = banka.oku(bayt)
     assert geri.stil == b.stil and geri.glif_sayisi == b.glif_sayisi
     for c, liste in b.glifler.items():
@@ -369,14 +374,33 @@ def test_v3_profil_gidip_gelir_bag_noktalari_korunur():
     geri.yaz(o2)
     assert o2.getvalue() == bayt
 
-    # Stilsiz ama bağ noktalı profil de sürüm 3 (stil yok bayrağıyla).
+    # Stilsiz ama bağ noktalı profil de sürüm 4 (stil yok bayrağıyla).
     stilsiz = banka.oku(bayt)
     stilsiz.stil = None
     o3 = io.BytesIO()
     stilsiz.yaz(o3)
-    assert int.from_bytes(o3.getvalue()[4:8], "big") == 3
+    assert int.from_bytes(o3.getvalue()[4:8], "big") == 4
     g3 = banka.oku(o3.getvalue())
     assert g3.stil is None and sum(1 for v in g3.glifler.values() for g in v if g.cikis is not None) > 0
+
+
+def test_yonsuz_bag_noktalari_surum_3_yazilir_ve_eski_profil_acilir():
+    # 1.3 öncesi (sürüm 3) profiller açılmaya devam eder; yönsüz bağlar yatay çizilir.
+    b, _ = bitisik()
+    eski = banka.oku(_baytlar(b))
+    for liste in eski.glifler.values():
+        for g in liste:
+            for ad in ("giris", "cikis"):
+                p = getattr(g, ad)
+                if p is not None:
+                    setattr(g, ad, banka.BagNoktasi(p.x, p.y, p.kalinlik))
+    bayt = _baytlar(eski)
+    assert int.from_bytes(bayt[4:8], "big") == 3
+    geri = banka.oku(bayt)
+    assert all(np.isnan(p.yon) for v in geri.glifler.values() for g in v for p in (g.giris, g.cikis) if p is not None)
+    assert _baytlar(geri) == bayt
+    r = yazici.yaz(geri, "bugün parkta", YaziAyari(tohum=5, damga=False))
+    assert not r.eksikler
 
 
 def test_bag_noktasi_yoksa_eski_surumler_yazilir():

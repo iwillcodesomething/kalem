@@ -221,12 +221,15 @@ object Yazici {
                         if (gb != null && oncekiCikis != null) {
                             val p = ekranNoktasi(gl, solX, taban, olcek, y.aci, gb.x, gb.y)
                             val yaricap = 0.5f * (oncekiCikis[2] + kalemKalinligi(gl, gb) * olcek) / 2f
-                            bagCiz(g, oncekiCikis[0], oncekiCikis[1], p[0], p[1], max(0.8f, yaricap), min(oncekiCikis[3], y.baski * koyuluk(gl)), mr, mg, mb)
+                            val gy = ekranYonu(gb.yon, y.aci)
+                            bagCiz(g, oncekiCikis[0], oncekiCikis[1], p[0], p[1], max(0.8f, yaricap), min(oncekiCikis[3], y.baski * koyuluk(gl)), mr, mg, mb,
+                                oncekiCikis[4], oncekiCikis[5], gy[0], gy[1])
                         }
                         val cb = y.cikisBag
                         oncekiCikis = if (cb != null) {
                             val p = ekranNoktasi(gl, solX, taban, olcek, y.aci, cb.x, cb.y)
-                            floatArrayOf(p[0], p[1], kalemKalinligi(gl, cb) * olcek, y.baski * koyuluk(gl))
+                            val cy = ekranYonu(cb.yon, y.aci)
+                            floatArrayOf(p[0], p[1], kalemKalinligi(gl, cb) * olcek, y.baski * koyuluk(gl), cy[0], cy[1])
                         } else null
                     } else oncekiCikis = null
                     x += y.ilerleme * satirOlcek
@@ -329,13 +332,35 @@ object Yazici {
         return floatArrayOf(c * u - s * v + solX + pxm * olcek, s * u + c * v + tabanY)
     }
 
-    /** İki nokta arasına yatay teğetli, yumuşak bir kalem çizgisi (kübik eğri) çizer. */
-    private fun bagCiz(g: RenkliGoruntu, x0: Float, y0: Float, x3: Float, y3: Float, r: Float, koyu: Float, mr: Int, mg: Int, mb: Int) {
+    /**
+     * Bağ yönünün sayfadaki birim vektörü (x sağa, y aşağı): glifin kendi dönmesi de katılır. Yön bilinmiyorsa
+     * (eski profil, tahmini bağ) yataydır.
+     */
+    private const val YON_SINIRI = 1.2217305f // 70°
+
+    private fun ekranYonu(yon: Float, aciDerece: Float): FloatArray {
+        if (yon.isNaN()) return floatArrayOf(1f, 0f)
+        // Dike yakın eksen bir bağ değil, harfin gövdesidir: en çok 70°.
+        val y = yon.coerceIn(-YON_SINIRI, YON_SINIRI).toDouble()
+        val dx = cos(y).toFloat(); val dy = -sin(y).toFloat()
+        val rad = Math.toRadians(aciDerece.toDouble())
+        val c = cos(rad).toFloat(); val s = sin(rad).toFloat()
+        return floatArrayOf(c * dx - s * dy, s * dx + c * dy)
+    }
+
+    /**
+     * İki nokta arasına yumuşak bir kalem çizgisi (kübik eğri) çizer. Uçlardaki teğet, yazarın bağ yönüdür
+     * (1.3); bilinmiyorsa yataydır.
+     */
+    private fun bagCiz(
+        g: RenkliGoruntu, x0: Float, y0: Float, x3: Float, y3: Float, r: Float, koyu: Float, mr: Int, mg: Int, mb: Int,
+        u0x: Float = 1f, u0y: Float = 0f, u3x: Float = 1f, u3y: Float = 0f,
+    ) {
         val d = sqrt((x3 - x0) * (x3 - x0) + (y3 - y0) * (y3 - y0))
         if (d < 0.5f) return
         val k = 0.35f * d
-        val x1 = x0 + k; val y1 = y0
-        val x2 = x3 - k; val y2 = y3
+        val x1 = x0 + k * u0x; val y1 = y0 + k * u0y
+        val x2 = x3 - k * u3x; val y2 = y3 - k * u3y
         val adim = max(4, ceil(d).toInt())
         val px = FloatArray(adim + 1); val py = FloatArray(adim + 1)
         for (i in 0..adim) {
@@ -343,7 +368,7 @@ object Yazici {
             px[i] = m * m * m * x0 + 3 * m * m * t * x1 + 3 * m * t * t * x2 + t * t * t * x3
             py[i] = m * m * m * y0 + 3 * m * m * t * y1 + 3 * m * t * t * y2 + t * t * t * y3
         }
-        val bx0 = max(0, floor(min(x0, x3) - r - 2).toInt()); val bx1 = min(g.en - 1, ceil(max(x0, x3) + r + 2).toInt())
+        val bx0 = max(0, floor(min(px.min(), min(x0, x3)) - r - 2).toInt()); val bx1 = min(g.en - 1, ceil(max(px.max(), max(x0, x3)) + r + 2).toInt())
         val by0 = max(0, floor(min(py.min(), min(y0, y3)) - r - 2).toInt()); val by1 = min(g.boy - 1, ceil(max(py.max(), max(y0, y3)) + r + 2).toInt())
         for (y in by0..by1) for (x in bx0..bx1) {
             var enYakin = Float.MAX_VALUE

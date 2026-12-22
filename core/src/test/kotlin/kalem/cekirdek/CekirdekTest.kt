@@ -286,13 +286,25 @@ class CekirdekTest {
         val hepsi = b.glifler.values.flatten()
         val bagli = hepsi.count { it.giris != null || it.cikis != null }
         assertTrue(bagli >= hepsi.size * 3 / 4, "bağ noktalı $bagli/${hepsi.size}")
-        // Sürüm 3 profil: bağ noktaları ve stil korunur.
+        // Sürüm 4 profil (1.3): bağ noktaları, yönleri ve stil korunur.
         val o = ByteArrayOutputStream(); b.yaz(o)
+        assertEquals(4, java.nio.ByteBuffer.wrap(o.toByteArray(), 4, 4).int)
+        val yonler = hepsi.flatMap { listOfNotNull(it.giris, it.cikis) }.map { it.yon }
+        assertTrue(yonler.count { !it.isNaN() } >= yonler.size * 7 / 10, "yönlü bağ ${yonler.count { !it.isNaN() }}/${yonler.size}")
         val g = HarfBankasi.oku(ByteArrayInputStream(o.toByteArray()))
         val o2 = ByteArrayOutputStream(); g.yaz(o2)
         assertTrue(o.toByteArray().contentEquals(o2.toByteArray()))
         assertNotNull(g.stil)
         assertEquals(bagli, g.glifler.values.flatten().count { it.giris != null || it.cikis != null })
+        // 1.3 öncesi (sürüm 3, yönsüz) profil hâlâ açılır ve yazar.
+        val eski = HarfBankasi("d", b.onay).also { k ->
+            for (x in hepsi) k.ekle(Glif(x.karakter, x.en, x.boy, x.alfa, x.tabanY, x.xYukseklik, x.sayfa,
+                x.giris?.let { BagNoktasi(it.x, it.y, it.kalinlik) }, x.cikis?.let { BagNoktasi(it.x, it.y, it.kalinlik) }))
+        }
+        val o3 = ByteArrayOutputStream(); eski.yaz(o3)
+        assertEquals(3, java.nio.ByteBuffer.wrap(o3.toByteArray(), 4, 4).int)
+        val eskiGeri = HarfBankasi.oku(ByteArrayInputStream(o3.toByteArray()))
+        assertTrue(Yazici.yaz(eskiGeri, "bugün parkta", YaziAyari(damga = false)).eksikler.isEmpty())
         // Kayıtlı profile sayfa eklenince eski stil ölçümü korunur (uygulamada "Sayfa ekle").
         val s2 = SahteBitisik.sayfa("DancingScript", OrnekMetin.DENEME_METNI, 101L)
         val eskiSatir = g.stil!!.satirSayisi

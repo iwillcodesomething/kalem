@@ -211,7 +211,7 @@ bz_ = banka.oku(dizin / "kotlin-bozuk.klm")
 karsilastir(bz_, "kotlin-bozuk-secimli.png", True)
 karsilastir(bz_, "kotlin-bozuk-tum.png", True, en_iyi_yazilislar=False)
 
-# --- 5) V3 bitişik yazı: DancingScript sahte sayfası, sürüm 3 profil (bağ noktaları) ve bağlı yazım ---
+# --- 5) V3 bitişik yazı: DancingScript sahte sayfası, sürüm 4 profil (bağ noktaları ve yönleri) ve bağlı yazım ---
 if (dizin / "bitisik.png").exists():
     def _bit(v):
         return format(struct.unpack(">I", struct.pack(">f", v))[0], "08x")
@@ -247,7 +247,7 @@ if (dizin / "bitisik.png").exists():
     o3 = io.BytesIO()
     kb3.yaz(o3)
     print(f"kotlin-bitisik.klm Python'da okunup geri yazılınca aynı: {o3.getvalue() == kbb}")
-    kontrol("Bitişik profil, sürüm 3 (Dancing Script)", pyb == kbb and o3.getvalue() == kbb, f"{len(kbb)} bayt, bayt bayt aynı" if pyb == kbb else "farklı")
+    kontrol("Bitişik profil, sürüm 4 bağ yönlü (Dancing Script)", pyb == kbb and o3.getvalue() == kbb, f"{len(kbb)} bayt, bayt bayt aynı" if pyb == kbb else "farklı")
     karsilastir(kb3, "kotlin-bitisik-stil.png", True)
     karsilastir(kb3, "kotlin-bitisik-stilsiz.png", False)
 

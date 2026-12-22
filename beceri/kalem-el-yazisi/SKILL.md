@@ -78,18 +78,23 @@ En fazla 3000 karakter.
 
 ### 3b. Var olan PDF'e yaz
 
-Önce PDF'i incele; sayfa boyutları, form alanları ve sayfadaki metinlerin konumları (mm, sol üst köşeden)
-JSON olarak gelir:
+Önce PDF'i incele; sayfa boyutları, form alanları, sayfadaki metinlerin konumları, yazı çizgileri
+(`cizgiler`: "Ad: ______" gibi üstüne yazılacak çizgiler) ve tablo hücreleri (`hucreler`) mm cinsinden, sol üst
+köşeden JSON olarak gelir:
 
 ```
 python3 betikler/kalem_cli.py incele --pdf form.pdf
 ```
 
-Sonra bir yerleşim dosyası yaz. Her kayıt ya bir form alanına ya da bir konuma yazar:
+Sonra bir yerleşim dosyası yaz. Her kayıt bir form alanına, bir yazı çizgisine, bir tablo hücresine ya da bir
+konuma yazar. Çizgi ve hücre varsa onları kullan: yazı kendiliğinden çizginin üstüne ya da hücrenin içine (hücrede
+etiket varsa etiketin sağına ya da altına) oturur, koordinat hesaplamak gerekmez.
 
 ```json
 [
   {"alan": "aciklama", "metin": "Toplantı perşembe saat 14.00'te."},
+  {"sayfa": 1, "cizgi": 2, "metin": "Ayşe Yılmaz"},
+  {"sayfa": 1, "hucre": 5, "metin": "12 adet"},
   {"sayfa": 1, "x": 33, "y": 98, "en": 90, "metin": "kahve ve çay alınacak"},
   {"sayfa": 2, "x": 25, "y": 40, "en": 160, "boy": 30, "x_yukseklik": 2.4, "metin": "Uzun bir not..."}
 ]
@@ -101,7 +106,11 @@ Sonra bir yerleşim dosyası yaz. Her kayıt ya bir form alanına ya da bir konu
 - Bir etiketin ("Açıklama:" gibi) yanına yazmak için `incele` çıktısındaki metnin `x`'ine metnin genişliğini
   ekle; `y` olarak etiketin `y`'sinden yaklaşık 4 mm yukarısını ver (etiketin `y`'si taban çizgisidir).
 - Form alanına yazılınca alanın kutusu kaldırılır ve yazı sayfaya işlenir (alan artık doldurulabilir değil).
-- İmza alanları (`imza_alani: true`) reddedilir.
+- Hangi çizginin ya da hücrenin hangi etikete ait olduğunu `metinler`deki konumlardan çıkar (etiket çizginin solunda
+  ya da hücrenin içinde/üstündedir). Numaralar sayfa başına, yukarıdan aşağı ve soldan sağadır.
+- Çizgi ve hücre yalnızca PDF'in kendi çizimlerinden bulunur; taranmış (resim) PDF'te liste boş gelir, o zaman
+  konum (`x`, `y`) kullan.
+- İmza alanları, imza çizgileri ve imza hücreleri (`imza_alani: true`) reddedilir.
 
 ```
 python3 betikler/kalem_cli.py doldur --profil profil.klm --pdf form.pdf --yerlesim yerlesim.json --cikis dolu.pdf

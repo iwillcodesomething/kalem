@@ -412,7 +412,8 @@ def main(argv=None):
     dl = alt.add_parser("doldur", help="var olan PDF'e verilen konumlara/form alanlarına el yazısıyla yazar")
     yazi_secenekleri(dl)
     dl.add_argument("--pdf", required=True)
-    dl.add_argument("--yerlesim", required=True, help="JSON: [{\"metin\":..., \"alan\":...} ya da {\"metin\":..., \"sayfa\":1, \"x\":20, \"y\":40}]")
+    dl.add_argument("--yerlesim", required=True, help="JSON: [{\"metin\":..., \"alan\":...}, {\"metin\":..., \"sayfa\":1, \"cizgi\":3}, "
+                    "{\"metin\":..., \"sayfa\":1, \"hucre\":5} ya da {\"metin\":..., \"sayfa\":1, \"x\":20, \"y\":40}]")
     dl.add_argument("--cikis", required=True)
     dl.set_defaults(f=komut_doldur)
 

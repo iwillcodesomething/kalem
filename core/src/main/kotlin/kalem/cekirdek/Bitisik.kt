@@ -59,11 +59,14 @@ object Bitisik {
 
     private const val SONSUZ = 1e9f
     private const val T_CIZGI_MALIYETI = 1.0f
+    /** Bandın üst çeyreğindeki tek ince koşu çoğu zaman bir harfin üst kavisidir (c, e, a'nın tepesi), bağ değil. */
+    private const val UST_KESIM = 1f
     private const val ISARET_CEZASI = 1f
     /** Üstünde ayrı nokta/şapka olan harfler (ı, l gibi işaretsizlerden ayırmak için). */
     private const val UST_ISARETLI = "ijöüğİÖÜĞ"
     private const val ALT_ISARETLI = "çşÇŞ"
     private const val SIGMA = 0.45f
+    private const val SIGMA_BUYUK = 1.2f
 
     private class Profil(val u0: Int, val sayi: IntArray, val kosu: IntArray, val ust: IntArray, val alt: IntArray, val ince: IntArray) {
         val genislik get() = sayi.size
@@ -170,9 +173,10 @@ object Bitisik {
         val toplamBirim = beklenen.sumOf { genislik(it).toDouble() }.toFloat()
         val P = toplamEn / toplamBirim
 
-        fun genislikMaliyeti(w: Float, birim: Float): Float {
+        fun genislikMaliyeti(w: Float, birim: Float, c: Char): Float {
             val e = max(1f, P * birim)
-            val d = ln(max(1f, w) / e) / SIGMA
+            // Büyük harflerin süsü (baştaki uzun giriş çizgisi, kuyruk) yazı tipine göre çok değişir: genişliği gevşek tutulur.
+            val d = ln(max(1f, w) / e) / (if (c.isUpperCase()) SIGMA_BUYUK else SIGMA)
             return d * d
         }
 
@@ -189,6 +193,7 @@ object Bitisik {
             }
             val orta = (p.ust[c] + p.alt[c]) / 2f
             if (orta < yUst - 0.25f * xh || orta > yTaban + 0.25f * xh) m += 1.5f
+            else if (p.kosu[c] == 1 && orta < yUst + 0.25f * xh) m += UST_KESIM
             return m
         }
 
@@ -233,7 +238,7 @@ object Bitisik {
 
         fun icBol(li: Int, j: Int, k: Int): Pair<Float, IntArray> {
             val p = profiller[li]
-            if (k == 1) return genislikMaliyeti(p.genislik.toFloat(), genislik(beklenen[j])) to IntArray(0)
+            if (k == 1) return genislikMaliyeti(p.genislik.toFloat(), genislik(beklenen[j]), beklenen[j]) to IntArray(0)
             val (ad, km) = adaylar[li]
             // Konumlar: 0 (başlangıç), adaylar, genişlik (bitiş).
             val kon = IntArray(ad.size + 2)
@@ -249,11 +254,11 @@ object Bitisik {
                     if (F[t][a] >= SONSUZ) continue
                     for (b in a + 1 until n) {
                         val w = (kon[b] - kon[a]).toFloat()
-                        if (w > 3.2f * e) break
+                        if (w > (if (beklenen[j + t].isUpperCase()) 4.5f else 3.2f) * e) break
                         if (w < 0.25f * e) continue
                         val sonMu = t == k - 1
                         if (sonMu != (b == n - 1)) continue
-                        val c = F[t][a] + genislikMaliyeti(w, birim) + (if (sonMu) 0f else km[kon[b]]) +
+                        val c = F[t][a] + genislikMaliyeti(w, birim, beklenen[j + t]) + (if (sonMu) 0f else km[kon[b]]) +
                             isaretMaliyeti(li, kon[a], kon[b], beklenen[j + t])
                         if (c < F[t + 1][b]) { F[t + 1][b] = c; G[t + 1][b] = a }
                     }
@@ -318,7 +323,7 @@ object Bitisik {
                 var araBosluk = 0f
                 for (q in i + 1 until i + m) araBosluk = max(araBosluk, (profiller[q].u0 - (profiller[q - 1].u0 + profiller[q - 1].genislik)).toFloat())
                 if (araBosluk > 0.6f * xh) break
-                val t = d + bm + genislikMaliyeti(w, genislik(beklenen[j])) + 1f * (m - 1)
+                val t = d + bm + genislikMaliyeti(w, genislik(beklenen[j]), beklenen[j]) + 1f * (m - 1)
                 if (t < D[i + m][j + 1]) { D[i + m][j + 1] = t; geri[i + m][j + 1] = Geri(i, j, 2, IntArray(0)) }
             }
         }

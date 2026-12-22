@@ -137,6 +137,26 @@ python3 betikler/kalem_cli.py cikar profil.klm l:2 a:1 --cikti profil-temiz.klm
   çıkarmak gerekmez. Bir harfin yazılışı azsa daha iyisi, sayfayı yeniden yazıp profili birden çok
   `--foto` ile yeniden çıkarmaktır.
 
+### Kör test (`kor-test`, `kor-test-puanla`)
+
+Kullanıcı Kalem'in yazısının kendi yazısından ayırt edilip edilemediğini sınamak isterse: elle yazdığı bir sayfanın
+fotoğrafı ve o sayfada yazan metin (satır satır, fotoğraftaki düzenle aynı) gerekir.
+
+```
+python3 betikler/kalem_cli.py kor-test --profil profil.klm --foto sayfa.jpg --metin-dosyasi metin.txt \
+    --cikis kor-test.pdf --anahtar anahtar.json
+```
+
+PDF'te gerçek satırlar ve Kalem'in aynı satırları yazdığı çıktılar karışık sırayla ve aynı biçimde (beyaz zemin, aynı
+mürekkep tonu) durur. Cevap anahtarını kullanıcı testi bitirene kadar gösterme ve içeriğini okuma. Kullanıcı
+"üretilmiş" sandığı numaraları söyleyince:
+
+```
+python3 betikler/kalem_cli.py kor-test-puanla --anahtar anahtar.json --uretilmis 2,5,7
+```
+
+Çıktı doğruluğu (%50 şans düzeyi) ve karışmayı (gerçek sanılan üretilmiş satır oranı) verir.
+
 ### 4. Denetle
 
 ```

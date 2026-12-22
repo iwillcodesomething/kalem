@@ -56,6 +56,9 @@ beceridir. Aynı yerel algoritmayla örnek sayfa fotoğrafından profil (`.klm`,
 metni el yazısıyla PNG'ye ya da yeni bir PDF'e yazar, var olan bir PDF'te form alanlarını ve verilen konumları
 doldurur. İmza alanına yazmaz. İnternet ya da dış API kullanmaz.
 
+Becerinin **kör test** aracı (`kor-test`), gerçek ve üretilmiş satırları karışık bir PDF'e koyar; cevap anahtarı
+ayrı dosyadadır. Böylece Kalem'in yazısının senin yazından ayırt edilip edilemediğini kendin sınayabilirsin.
+
 **Beceri paketi:** https://github.com/iwillcodesomething/kalem/releases/latest/download/kalem-beceri.zip
 (kurulum ve komutlar: [beceri/README.md](beceri/README.md), [SKILL.md](beceri/kalem-el-yazisi/SKILL.md)).
 
@@ -95,7 +98,7 @@ Kötüye kullanım riskine karşı ([docs/ETIK.md](docs/ETIK.md)):
 - Örnek sayfadan harf çıkarma: hafif fotoğraf bozulmasında satırların %98'i eşlendi, harflerin %99'u doğru karaktere atandı.
 - Üretilen yazı, yazar tanıma testinde **6 yazarın 6'sında** doğru yazara atandı (ortalama benzerlik 0,96; en yakın başka yazar 0,71).
 - Damga ham PNG'de, JPEG (kalite 60–85) ve kırpmada bulundu; yarı boyuta küçültmede kayboldu.
-- Bitişik yazı (V3, 6 bitişik yazı tipi): harflerin %92,9'u doğru bölündü, ayarlarda hiç kullanılmamış metinde %91,8
+- Bitişik yazı (V3, 6 bitişik yazı tipi): harflerin %93,7'si doğru bölündü, ayarlarda hiç kullanılmamış metinde %92,4
   (V2.1'de %27). Gerçekten bitişik dört yazı tipinde ≈ %88–90.
 
 Gerçek el yazısında harfler her seferinde daha farklıdır; bu ölçüm iyimserdir. Gerçek kâğıt ve telefon

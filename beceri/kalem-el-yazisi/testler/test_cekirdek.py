@@ -434,3 +434,49 @@ if __name__ == "__main__":
                 hatali += 1
                 print(f"KALDI  {ad}: {type(e).__name__}: {e}")
     sys.exit(1 if hatali else 0)
+
+
+# --- 1.1: kör test aracı ---------------------------------------------------------------------------------------
+
+def test_kor_test_pdf_ve_anahtar(tmp_path):
+    import json
+
+    from pypdf import PdfReader
+
+    from kalem import kor_test
+
+    b, _ = bitisik()
+    metin = "Annem bahçede çiçek dikerken\nben kitap okudum.\nÇocuklar parkta top oynuyor."
+    foto = _bitisik_sayfa(metin)
+    liste = kor_test.hazirla(b, foto, metin, tohum=4)
+    assert len(liste) == 6 and sum(s.gercek for s in liste) == 3
+    assert all(s.goruntu.height == kor_test.SATIR_YUKSEKLIGI_PX for s in liste)
+    # Gerçek ve üretilmiş satır aynı biçimde: tek kanal, beyaz zemin, aynı mürekkep tonu.
+    for s in liste:
+        a = np.asarray(s.goruntu)
+        assert a.max() == 255 and a.min() >= kor_test.MUREKKEP - 1
+    pdf, anahtar = tmp_path / "kor.pdf", tmp_path / "anahtar.json"
+    kor_test.pdf_yaz(liste, pdf, anahtar)
+    assert len(PdfReader(str(pdf)).pages) >= 1
+    a = json.loads(anahtar.read_text(encoding="utf-8"))
+    uretilmis = {s["no"] for s in a["satirlar"] if not s["gercek"]}
+    # Hepsini bilen kişi: karışma 0; hiçbirini "üretilmiş" demeyen: karışma %100.
+    assert kor_test.puanla(a, uretilmis)["dogruluk"] == 1.0 and kor_test.puanla(a, uretilmis)["karisma"] == 0.0
+    assert kor_test.puanla(a, set())["karisma"] == 1.0
+    try:
+        kor_test.puanla(a, {99})
+        raise AssertionError("olmayan numara kabul edildi")
+    except kor_test.KorTestHatasi:
+        pass
+
+
+def test_kor_test_satir_sayisi_tutmazsa_hata():
+    from kalem import kor_test
+
+    b, _ = bitisik()
+    foto = _bitisik_sayfa("Annem bahçede çiçek dikerken\nben kitap okudum.")
+    try:
+        kor_test.hazirla(b, foto, "tek satır")
+        raise AssertionError("satır sayısı tutmadığı halde kabul edildi")
+    except kor_test.KorTestHatasi as e:
+        assert "2 satır" in str(e)

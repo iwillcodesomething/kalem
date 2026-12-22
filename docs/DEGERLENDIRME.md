@@ -116,29 +116,37 @@ Bir harfin en az üç yazılışı varsa kardeşlerinden açıkça ayrılan yaz�
 
 Gerçek bitişik el yazısı örneğimiz henüz yok; ölçüm 6 açık lisanslı bitişik yazı tipiyle çizilmiş, gölgeli ve
 gürültülü sayfalarla yapıldı (`./gradlew :core:bitisik`, yöntem ve doğru sayılma ölçütü K-19'da). V2.1'de bu
-sayfalarda doğru bölünen harf **%27,5** idi; gerçekten bitişik yazı tiplerinde %0. Tablo 1.0 (t çizgisi düzeltmesi, K-20) sonrasıdır; V3'te toplam %92,4, denetim %91,2 idi.
+sayfalarda doğru bölünen harf **%27,5** idi; gerçekten bitişik yazı tiplerinde %0. Tablo 1.1 sonrasıdır ve üç ayar metniyle ölçülür (K-21). Aynı üç metinle 1.0'da toplam %92,7, denetim %91,8, g/ğ %99, ç %82, büyük harf %94 (denetimde %87) idi; V3'te iki metinle %92,4 / %91,2.
 
 | Yazı tipi | Doğru bölünen harf | Bağ payı olmadan | Eşlenen satır |
 |---|---|---|---|
-| DancingScript | 319/341 (94%) | 92% | 9/9 |
-| GreatVibes | 308/341 (90%) | 88% | 9/9 |
-| Allura | 325/341 (95%) | 91% | 9/9 |
-| Sacramento | 277/341 (81%) | 60% | 9/9 |
-| KaushanScript | 330/341 (97%) | 97% | 9/9 |
-| Courgette | 341/341 (100%) | 100% | 9/9 |
-| **Toplam** | 1900/2046 (92.9%) | 87.9% | |
+| DancingScript | 498/520 (96%) | 94% | 13/13 |
+| GreatVibes | 464/520 (89%) | 87% | 13/13 |
+| Allura | 499/520 (96%) | 92% | 13/13 |
+| Sacramento | 441/520 (85%) | 62% | 13/13 |
+| KaushanScript | 501/520 (96%) | 96% | 13/13 |
+| Courgette | 520/520 (100%) | 100% | 13/13 |
+| **Toplam** | 2923/3120 (93.7%) | 88.6% | |
 
 Denetim metni (yöntem ayarlanırken hiç kullanılmadı):
 
 | Yazı tipi | Doğru bölünen harf |
 |---|---|
 | DancingScript | 212/225 (94%) |
-| GreatVibes | 188/225 (84%) |
-| Allura | 216/225 (96%) |
-| Sacramento | 183/225 (81%) |
+| GreatVibes | 192/225 (85%) |
+| Allura | 218/225 (97%) |
+| Sacramento | 185/225 (82%) |
 | KaushanScript | 215/225 (96%) |
 | Courgette | 225/225 (100%) |
-| **Toplam** | 1239/1350 (91.8%) |
+| **Toplam** | 1247/1350 (92.4%) |
+
+Harf sınıflarına göre doğru bölünen (tüm yazı tipleri):
+
+| Sınıf | Ayar metinleri | Denetim metni |
+|---|---|---|
+| g, ğ | 132/132 (100%) | 35/36 (97%) |
+| ç, Ç | 66/78 (85%) | 29/36 (81%) |
+| Büyük harf | 112/114 (98%) | 27/30 (90%) |
 
 - "Bağ payı olmadan" sütunu, iki harf arasındaki bağ çizgisinin hangi harfe verildiğini de hata sayan katı ölçüdür.
 - Kaushan Script ve Courgette'te harflerin çoğu zaten ayrık. Gerçekten bitişik dört yazı tipinin ortalaması ayar

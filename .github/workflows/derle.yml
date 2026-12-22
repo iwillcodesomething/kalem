@@ -99,6 +99,33 @@ jobs:
           path: dagitim/kalem-beceri.zip
           if-no-files-found: error
 
+  esleme:
+    name: Kotlin–Python eşliği
+    # Uygulama (Kotlin) ve beceri (Python) aynı girdiden aynı profili ve çizimi üretmeli (B3, araclar/capraz.py).
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Kütüphaneleri kur
+        run: python -m pip install -r beceri/kalem-el-yazisi/gereksinimler.txt
+      - name: Kotlin girdileri ve çıktıları
+        run: KALEM_SADECE_CEKIRDEK=1 ./gradlew --no-daemon :core:capraz -Pdizin="$PWD/build/capraz"
+      - name: Python ile karşılaştır
+        run: |
+          set +e
+          python3 araclar/capraz.py build/capraz beceri/kalem-el-yazisi build/esleme.md
+          c=$?
+          cat build/esleme.md >> "$GITHUB_STEP_SUMMARY"
+          exit $c
+
   emulator:
     name: Emülatörde açılış ve uçtan uca hat (API 34)
     runs-on: ubuntu-latest
@@ -130,7 +157,7 @@ jobs:
   yayinla:
     name: Release'e koy
     # Emülatörde açılış ve uçtan uca hat testi geçmeden APK yayınlanmaz.
-    needs: [derle, emulator, beceri]
+    needs: [derle, emulator, beceri, esleme]
     if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     permissions:

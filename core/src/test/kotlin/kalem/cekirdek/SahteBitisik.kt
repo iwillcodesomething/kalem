@@ -35,6 +35,13 @@ object SahteBitisik {
             "Doktor, ilacını düzenli içersen yakında iyileşirsin dedi.\n" +
             "Mektubu postaneye götürüp hemen yolladım."
 
+    /** Üçüncü ayar metni (1.1): g/ğ halkası, ç çengeli ve büyük harf süsleri için. Denetim metni ayarda kullanılmaz. */
+    const val AYAR3 =
+        "Gece geç saatte Ayşe ağabeyine güzel bir öğüt verdi.\n" +
+            "Çağla ile Güneş, Ege kıyısında çakıl taşı topladı.\n" +
+            "Yağmur dinince Gökçe bağdaki üzümleri toplamaya gitti.\n" +
+            "Erzurum, Giresun ve Çorum gezisi çok eğlenceliydi."
+
     val YAZARLAR = listOf("DancingScript", "GreatVibes", "Allura", "Sacramento", "KaushanScript", "Courgette")
 
     /** [sahip]: her piksel için (satır·1000 + harf sırası) ya da -1. Harf sırası boşluklar sayılmadan verilir. */
@@ -199,7 +206,15 @@ object SahteBitisik {
                 val birlesim = (gercekSay[id] ?: 0) + (tahminSay[id] ?: 0) - o
                 val v = if (birlesim == 0) 0f else o.toFloat() / birlesim
                 iou[si to k] = v
-                if (System.getenv("KALEM_SAYILAR") != null && v < 0.7f) println("   $si:$k '${l.filterNot { it.isWhitespace() }[k]}' ortak=$o gercek=${gercekSay[id]} tahmin=${tahminSay[id]}")
+                if (System.getenv("KALEM_SAYILAR") != null && v < 0.7f) {
+                    // Gerçek pikseller hangi tahmine gitti (tanı).
+                    val nereye = HashMap<Int, Int>()
+                    for (i in tahmin.indices) if (t.murekkep[i] && !onemsiz[i] && sahip[i] == id) nereye.merge(tahmin[i], 1, Int::plus)
+                    val harf = l.filterNot { it.isWhitespace() }
+                    val dagilim = nereye.entries.sortedByDescending { it.value }.take(3).joinToString { (ts, n) ->
+                        if (ts < 0) "kesilmedi:$n" else "${harf.getOrNull(ts % 1000)}${ts % 1000}:$n" }
+                    println("   $si:$k '${harf[k]}' ortak=$o gercek=${gercekSay[id]} tahmin=${tahminSay[id]} -> $dagilim")
+                }
                 if (v >= esik) dogru++
             }
         }
@@ -243,10 +258,25 @@ object SahteBitisik {
 fun main(args: Array<String>) {
     val dizin = java.io.File(args.getOrElse(0) { "build/bitisik" }).apply { mkdirs() }
     if (System.getenv("KALEM_YAZ") != null) { yazmaDenemesi(dizin); return }
-    val metinler = listOf(OrnekMetin.DOGAL, OrnekMetin.DENEME_METNI)
+    val metinler = listOf(OrnekMetin.DOGAL, OrnekMetin.DENEME_METNI, SahteBitisik.AYAR3)
     val satirlar = StringBuilder("| Yazı tipi | Doğru bölünen harf | Bağ payı olmadan | Eşlenen satır |\n|---|---|---|---|\n")
     var top = 0; var dog = 0; var katiTop = 0
     val secili = System.getenv("KALEM_YAZAR")
+    // Harf sınıflarına göre (1.1): g/ğ halkası, ç çengeli, büyük harf süsleri.
+    val siniflar = linkedMapOf<String, (Char) -> Boolean>(
+        "g, ğ" to { c -> c == 'g' || c == 'ğ' }, "ç, Ç" to { c -> c == 'ç' || c == 'Ç' }, "Büyük harf" to { c -> c.isUpperCase() },
+    )
+    val sinifSay = HashMap<String, IntArray>()
+    fun sinifla(metin: String, r: SahteBitisik.Sonuc, onek: String) {
+        val sat = metin.lines()
+        for ((key, v) in r.harfIoU) {
+            val c = sat.getOrNull(key.first)?.filterNot { it.isWhitespace() }?.getOrNull(key.second) ?: continue
+            for ((ad, f) in siniflar) if (f(c)) {
+                val a = sinifSay.getOrPut(onek + ad) { IntArray(2) }
+                a[0]++; if (v >= 0.7f) a[1]++
+            }
+        }
+    }
     for (y in SahteBitisik.YAZARLAR.filter { secili == null || it == secili }) {
         var t = 0; var d = 0; var es = 0; var sa = 0; var kt = 0
         for ((mi, m) in metinler.withIndex()) {
@@ -263,7 +293,8 @@ fun main(args: Array<String>) {
                 println()
             }
             kt += kati.dogru
-            if (mi == 0) javax.imageio.ImageIO.write(SahteBitisik.taniGorseli(s, r), "png", java.io.File(dizin, "$y-tani.png"))
+            sinifla(m, r, "ayar ")
+            javax.imageio.ImageIO.write(SahteBitisik.taniGorseli(s, r), "png", java.io.File(dizin, if (mi == 0) "$y-tani.png" else "$y-tani$mi.png"))
             t += r.toplam; d += r.dogru; es += r.eslenenSatir; sa += r.satir
         }
         top += t; dog += d; katiTop += kt
@@ -277,12 +308,19 @@ fun main(args: Array<String>) {
     satirlar.append("\nDenetim metni (yöntem ayarlanırken hiç kullanılmadı):\n\n| Yazı tipi | Doğru bölünen harf |\n|---|---|\n")
     for (y in SahteBitisik.YAZARLAR.filter { secili == null || it == secili }) {
         val r = SahteBitisik.olc(SahteBitisik.sayfa(y, SahteBitisik.DENETIM, 900L))
+        sinifla(SahteBitisik.DENETIM, r, "denetim ")
         dt += r.toplam; dd += r.dogru
         satirlar.append(String.format("| %s | %d/%d (%.0f%%) |\n", y, r.dogru, r.toplam, 100f * r.dogru / r.toplam))
         println("denetim $y: ${r.dogru}/${r.toplam} (%.1f%%)".format(100f * r.dogru / r.toplam))
     }
     satirlar.append("| **Toplam** | $dd/$dt (%.1f%%) |\n".format(100f * dd / dt))
     println("DENETİM: $dd/$dt (%.1f%%)".format(100f * dd / dt))
+    satirlar.append("\nHarf sınıflarına göre doğru bölünen (tüm yazı tipleri):\n\n| Sınıf | Ayar metinleri | Denetim metni |\n|---|---|---|\n")
+    for (ad in siniflar.keys) {
+        fun h(k: String) = sinifSay[k]?.let { "${it[1]}/${it[0]} (%.0f%%)".format(100f * it[1] / it[0]) } ?: "-"
+        satirlar.append("| $ad | ${h("ayar $ad")} | ${h("denetim $ad")} |\n")
+        println("sınıf $ad: ayar ${h("ayar $ad")}, denetim ${h("denetim $ad")}")
+    }
     java.io.File(dizin, "bitisik.md").writeText(satirlar.toString())
 }
 

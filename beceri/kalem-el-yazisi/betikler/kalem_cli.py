@@ -337,6 +337,39 @@ def komut_cikar(a):
     print("Not: kalan yazılışların numaraları değişti; yeniden bakmak için harfler komutunu çalıştırın.")
 
 
+def komut_kor_test(a):
+    from PIL import Image
+
+    from kalem import kor_test
+
+    b = _profil_oku(a.profil)
+    metin = _metin(a)
+    try:
+        liste = kor_test.hazirla(b, Image.open(a.foto), metin, a.tohum)
+        kor_test.pdf_yaz(liste, a.cikis, a.anahtar)
+    except kor_test.KorTestHatasi as e:
+        _hata(str(e))
+    print(f"Kör test PDF'i yazıldı: {a.cikis} ({len(liste)} satır, yarısı gerçek)")
+    print(f"Cevap anahtarı: {a.anahtar} (test bitene kadar açma)")
+    print("Puanlamak için: kor-test-puanla --anahtar ANAHTAR --uretilmis 2,5,7")
+
+
+def komut_kor_test_puanla(a):
+    import json
+
+    from kalem import kor_test
+
+    anahtar = json.loads(Path(a.anahtar).read_text(encoding="utf-8"))
+    try:
+        sanilan = {int(x) for x in a.uretilmis.replace(" ", "").split(",") if x}
+        r = kor_test.puanla(anahtar, sanilan)
+    except (ValueError, kor_test.KorTestHatasi) as e:
+        _hata(f"Numaralar okunamadı: {e}")
+    print(f"Doğru sınıflanan: {r['dogru']}/{r['satir']} (%{100 * r['dogruluk']:.0f}; %50 şans düzeyidir)")
+    print(f"Gerçek sanılan üretilmiş satır: {r['gercek_sanilan_uretilmis']}/{r['uretilmis']} "
+          f"(karışma %{100 * r['karisma']:.0f}; hedef ≥ %40)")
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(prog="kalem", description="Yerel el yazısı taklidi (imza üretmez).")
     alt = p.add_subparsers(dest="komut", required=True)
@@ -399,6 +432,21 @@ def main(argv=None):
     ck.add_argument("--cikti", "--cikis", dest="cikti",
                     help="yeni profil dosyası; verilmezse girdi profilinin üzerine yazılır")
     ck.set_defaults(f=komut_cikar)
+
+    kt = alt.add_parser("kor-test", help="gerçek ve üretilmiş satırları karışık bir PDF'e koyar; cevap anahtarı ayrı dosyada")
+    kt.add_argument("--profil", required=True)
+    kt.add_argument("--foto", required=True, help="kişinin gerçek el yazısı sayfasının fotoğrafı")
+    kt.add_argument("--metin")
+    kt.add_argument("--metin-dosyasi", help="fotoğrafta yazılı metin, satır satır (aynı satırlar Kalem'le de yazılır)")
+    kt.add_argument("--cikis", required=True, help="test PDF'i")
+    kt.add_argument("--anahtar", required=True, help="cevap anahtarı (JSON); test bitene kadar açılmamalı")
+    kt.add_argument("--tohum", type=int, default=1)
+    kt.set_defaults(f=komut_kor_test)
+
+    kp = alt.add_parser("kor-test-puanla", help="kör testte üretilmiş sanılan numaralardan sonucu hesaplar")
+    kp.add_argument("--anahtar", required=True)
+    kp.add_argument("--uretilmis", required=True, help="üretilmiş sanılan satır numaraları, virgülle: 2,5,7 (hiçbiri ise boş)")
+    kp.set_defaults(f=komut_kor_test_puanla)
 
     os_ = alt.add_parser("ornek-sayfa", help="kâğıda elle yazılacak örnek metni gösterir")
     os_.add_argument("--dogal", action="store_true",

@@ -396,3 +396,14 @@ CI'da aynı durumun açık lisanslı benzeri ("kareli defter" testi) çalışır
 - **Uygulama:** Yaz ekranında "Çizimi oynat" (vuruşlar sırayla, sabit hızla, kalem kalkarken kısa duraklamayla),
   "SVG" ve "PDF" düğmeleri. Beceride `yaz --cikis yazi.svg` ve `yaz --cikis yazi.pdf --vektor`.
 - Kotlin ve Python aynı vuruşları çıkarır (257 vuruş, nokta nokta en çok 0,001 piksel fark).
+
+## K-26 — 2.0.0 hazırlığı (22 Aralık 2026)
+
+- 2.0.0 = 1.1 (PR #5), B2 (#6), 1.3 (#7), V4 (#8), V5 (#9) ve bu dal. PR'lar zincir hâlinde birbirinin üstüne
+  açıldı; main'e sırayla (#5 → #6 → #7 → #8 → #9 → 2.0.0) birleştirilir. Birleştirme Ekrem'in onayıyla.
+- `docs/SURUM-NOTLARI.md` 2.0.0 için yazıldı; `v2.0.0` etiketi main'de oluşturulunca CI bu notla ön sürüm
+  olmayan Release'i yayınlar. Etiketi bu ortamdan atamıyorum (K-20); Ekrem GitHub'da oluşturur. 1.0.0 etiketi
+  henüz atılmadıysa önce main'in şimdiki hâlinde `v1.0.0` atılabilir.
+- Emülatörde yeni test (SurumIkiTest): bağ yönlü profilin kaydedilip açılması, modelin telefonda eğitilmesi
+  (süre günlüğe yazılır), yeni yazılışlarla vektörlü yazım, SVG ve PDF.
+- 1.2 (gerçek bitişik sayfa ve doğal yazı sayfası fotoğrafları) 2.0.0'a girmedi; fotoğraflar gelince ayrı sürüm.

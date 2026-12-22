@@ -16,7 +16,7 @@ from pypdf.generic import NameObject, TextStringObject
 from reportlab.lib.utils import ImageReader
 from reportlab.pdfgen import canvas
 
-from . import korumalar
+from . import korumalar, pdf_duzen
 from . import yazici as yz
 from .banka import HarfBankasi
 
@@ -129,6 +129,8 @@ class Yerlesim:
     en: float | None = None  # mm; verilmezse sayfa sağ kenarına 15 mm kalana kadar
     boy: float | None = None  # mm; verilirse yazı bu kutuya sığdırılır
     alan: str | None = None  # form alanı adı
+    cizgi: int | None = None  # B2: sayfadaki yazı çizgisinin numarası (incele'deki "cizgiler")
+    hucre: int | None = None  # B2: sayfadaki tablo hücresinin numarası (incele'deki "hucreler")
     x_yukseklik: float | None = None  # mm; küçük harf yüksekliği (verilmezse 2.6 mm ya da kutuya göre)
 
 
@@ -136,7 +138,7 @@ def incele(pdf) -> dict:
     """Sayfa boyutlarını (mm), form alanlarını ve metin parçalarının konumlarını döker; yapay zekâ
     nereye yazacağını buna bakarak seçer."""
     r = PdfReader(pdf)
-    sayfalar, alanlar, metinler = [], [], []
+    sayfalar, alanlar, metinler, cizgiler, hucreler = [], [], [], [], []
     for i, p in enumerate(r.pages):
         mb = p.mediabox
         en, boy = float(mb.width) / MM, float(mb.height) / MM
@@ -164,7 +166,56 @@ def incele(pdf) -> dict:
         except Exception:  # bozuk içerik akışı: konumlar olmadan devam
             pass
         metinler.extend(parcalar[:400])
-    return {"sayfalar": sayfalar, "alanlar": alanlar, "metinler": metinler}
+        yapi = pdf_duzen.yapi_bul(p, r, pdf_duzen.sayfa_etiketleri(p))
+        for no, c in enumerate(yapi.cizgiler, 1):
+            cizgiler.append({"sayfa": i + 1, "cizgi": no, "x": round((c.x0 - float(mb.left)) / MM, 1),
+                             "y": round((float(mb.top) - c.y) / MM, 1), "en": round((c.x1 - c.x0) / MM, 1),
+                             "imza_alani": yapi.cizgi_imza[no - 1]})
+        for no, h in enumerate(yapi.hucreler, 1):
+            hucreler.append({"sayfa": i + 1, "hucre": no, "x": round((h.x0 - float(mb.left)) / MM, 1),
+                             "y": round((float(mb.top) - h.y1) / MM, 1), "en": round((h.x1 - h.x0) / MM, 1),
+                             "boy": round((h.y1 - h.y0) / MM, 1), "imza_alani": h.imza})
+    return {"sayfalar": sayfalar, "alanlar": alanlar, "metinler": metinler, "cizgiler": cizgiler[:300],
+            "hucreler": hucreler[:300]}
+
+
+def _yapi_kutusu(sayfa, okuyucu, y: "Yerlesim"):
+    """Yazı çizgisi ya da hücre numarasından yazının kutusu: (x, y_üst, en, boy) punto, sayfanın sol üstünden."""
+    mb = sayfa.mediabox
+    sol, ust = float(mb.left), float(mb.top)
+    yapi = pdf_duzen.yapi_bul(sayfa, okuyucu, pdf_duzen.sayfa_etiketleri(sayfa))
+    if y.cizgi is not None:
+        if not 1 <= y.cizgi <= len(yapi.cizgiler):
+            raise KalemHatasi(f"{y.sayfa}. sayfada {y.cizgi}. yazı çizgisi yok ({len(yapi.cizgiler)} çizgi var). "
+                              "Çizgileri görmek için: incele")
+        if yapi.cizgi_imza[y.cizgi - 1]:
+            raise KalemHatasi(f"{y.cizgi}. çizgi bir imza yeri. Kalem imza yerlerine yazmaz.")
+        c = yapi.cizgiler[y.cizgi - 1]
+        h = yapi.cizgi_boy[y.cizgi - 1]
+        # Yazı çizginin üstüne oturur: kutunun altı çizginin hemen üstü.
+        return (c.x0 - sol + 1 * MM, ust - c.y - h, max(10 * MM, c.x1 - c.x0 - 2 * MM), h - 0.4 * MM)
+    if not 1 <= y.hucre <= len(yapi.hucreler):
+        raise KalemHatasi(f"{y.sayfa}. sayfada {y.hucre}. hücre yok ({len(yapi.hucreler)} hücre var). Hücreleri görmek için: incele")
+    hc = yapi.hucreler[y.hucre - 1]
+    if hc.imza:
+        raise KalemHatasi(f"{y.hucre}. hücre bir imza yeri. Kalem imza yerlerine yazmaz.")
+    pay = 1.2 * MM
+    x0 = hc.x0 + pay
+    ust_kenar = hc.y1 - pay
+    if hc.etiket_bitis is not None:
+        kalan = hc.x1 - pay - (hc.etiket_bitis + pay)
+        if kalan >= 0.35 * (hc.x1 - hc.x0) and kalan >= 12 * MM:
+            x0 = hc.etiket_bitis + pay  # etiketin sağına
+        else:
+            # Etiket hücreyi enlemesine kaplıyor: etiketin altına yaz.
+            etiketler = [e for e in pdf_duzen.sayfa_etiketleri(sayfa)
+                         if hc.x0 - 1 <= e[0] <= hc.x1 and hc.y0 - 1 <= e[1] <= hc.y1]
+            ust_kenar = min(e[1] for e in etiketler) - 1.0 * MM
+    en = hc.x1 - pay - x0
+    boy = ust_kenar - (hc.y0 + pay)
+    if en < 5 * MM or boy < 2.5 * MM:
+        raise KalemHatasi(f"{y.hucre}. hücrede yazacak yer kalmamış.")
+    return (x0 - sol, ust - ust_kenar, en, boy)
 
 
 def _alanlar(sayfa):
@@ -212,6 +263,11 @@ def pdfe_yaz(banka: HarfBankasi, pdf, yerlesimler: list[Yerlesim], cikis,
             x0, y0, x1, y1 = a["rect"]
             kutu = ((x0 - float(mb.left)), (float(mb.top) - y1), x1 - x0, y1 - y0)  # punto, sol üstten
             kaldirilacak.append((si, a["nesne"]))
+        elif y.cizgi is not None or y.hucre is not None:
+            si = y.sayfa - 1
+            if not 0 <= si < len(okuyucu.pages):
+                raise KalemHatasi(f"PDF'te {y.sayfa}. sayfa yok ({len(okuyucu.pages)} sayfa var).")
+            kutu = _yapi_kutusu(okuyucu.pages[si], okuyucu, y)
         else:
             si = y.sayfa - 1
             if not 0 <= si < len(yazar.pages):
@@ -226,7 +282,10 @@ def pdfe_yaz(banka: HarfBankasi, pdf, yerlesimler: list[Yerlesim], cikis,
         if img is None:
             continue
         katmanlar.setdefault(si, []).append((img, kutu, olcek_bilgisi))
-        rapor.append({"metin": y.metin[:40], "sayfa": si + 1})
+        w_pt, h_pt, ust_pt = olcek_bilgisi
+        # Yazının sayfadaki kutusu (mm, sol üstten): denetim ve ölçüm için.
+        rapor.append({"metin": y.metin[:40], "sayfa": si + 1, "x": round(kutu[0] / MM, 2),
+                      "y": round((kutu[1] + ust_pt) / MM, 2), "en": round(w_pt / MM, 2), "boy": round(h_pt / MM, 2)})
     for si, liste in katmanlar.items():
         sayfa = yazar.pages[si]
         mb = sayfa.mediabox

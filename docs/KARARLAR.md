@@ -285,3 +285,22 @@ CI'da aynı durumun açık lisanslı benzeri ("kareli defter" testi) çalışır
   numaralardan doğruluğu ve karışmayı (gerçek sanılan üretilmiş satır oranı) hesaplar.
 - **Kotlin–Python eşliği CI'da (B3):** `araclar/capraz.py` repoya alındı; CI'da ayrı bir iş olarak çalışır, tabloyu
   derleme özetine yazar, bir denetim tutmazsa sürüm yayınlanmaz. İkinci bitişik sayfa (Sacramento) eklendi: 15 denetim.
+
+## K-22 — B2: PDF'te yazı çizgisi ve tablo hücresi bulma (22 Aralık 2026)
+
+- Amaç: yapay zekâ becerisi bir formu doldururken koordinat tahmin etmesin; "şu çizgiye", "şu hücreye" diyebilsin.
+- **Yöntem:** PDF sayfasının çizim komutları okunur (çizgi `m/l`, dikdörtgen `re`, `q/Q/cm` dönüşümleri, form
+  XObject'leri). Çok ince dikdörtgenler çizgi sayılır (birçok PDF üreticisi çizgiyi böyle çizer); dolgulu geniş
+  dikdörtgenler arka plan sayılır, kenar sayılmaz. Aynı hizadaki parçalar birleştirilir. Dört kenarı da çizili en
+  küçük dikdörtgenler hücredir (birleşik hücreler dahil); tablonun dış çerçevesi atılır. Hücre kenarı olmayan,
+  15 mm'den uzun yatay çizgiler yazı çizgisidir.
+- **Yerleştirme:** yazı çizginin hemen üstüne, çizginin ucuna kadar; hücrede kenarlardan 1,2 mm içeride, dikeyde
+  ortalı. Hücrede etiket varsa yazı etiketin sağına, yer yoksa altına konur.
+- **İmza:** çizginin solunda ya da üstünde, hücrenin içinde "imza", "paraf", "signature" gibi bir etiket varsa o yer
+  imza yeri sayılır ve yazılmaz.
+- **Ölçüm:** 10 farklı sahte formda (etiketli alt çizgiler, ince dolgulu dikdörtgen çizgiler, ızgara tablo, ayrı
+  çizilmiş kutular, birleşik başlıklı tablo, ölçek/kaydırma dönüşümü, form XObject, etiketli kutular, imza çizgili
+  karışık form, çizgili defter sayfası) 48 hedefin 48'i bulundu ve yazı 48'inde de yerine oturdu; imza çizgisi
+  reddedildi (`testler/test_pdf_duzen.py`). Kabul ölçütü (≥ %95) tutuyor.
+- **Sınır:** taranmış (resim) PDF'te çizgi bulunmaz; eğri ya da döndürülmüş tablolar desteklenmez. Gerçek bir
+  resmî form üzerinde denenmedi.

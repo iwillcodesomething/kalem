@@ -44,6 +44,11 @@ class YaziAyari(
      * çevrilir (docs/KARARLAR.md K-24). Model kurulamıyorsa (yeterli yazılış yok) yazılışlar olduğu gibi kullanılır.
      */
     val yeniYazilislar: Boolean = false,
+    /**
+     * V5: harflerin vuruşları (çizim sırasıyla) sayfa koordinatında da çıkarılır; SVG, vektör PDF ve çizim
+     * canlandırması için ([YaziSonucu.vuruslar], docs/KARARLAR.md K-25).
+     */
+    val vektor: Boolean = false,
 ) {
     companion object {
         const val MAVI = 0xFF1F3A8A.toInt()
@@ -59,7 +64,15 @@ class YaziSonucu(
     val yedekler: Set<Char>,
     /** Sayfadaki her satırın metni (satır kaydırmadan sonra). Ölçümde yeniden ayrıştırma için. */
     val satirMetinleri: List<String>,
+    /** V5: sayfadaki vuruşlar, yazılış sırasıyla ([YaziAyari.vektor] açıksa; yoksa boş). */
+    val vuruslar: List<SayfaVurusu> = emptyList(),
 )
+
+/**
+ * Sayfada tek bir vuruş: noktalar sayfa pikseli (piksel merkezi tam sayıda), her noktada kalem kalınlığı;
+ * [renk] ARGB, [koyuluk] mürekkep yoğunluğu (0..1).
+ */
+class SayfaVurusu(val x: FloatArray, val y: FloatArray, val kalinlik: FloatArray, val renk: Int, val koyuluk: Float)
 
 /**
  * Harf bankasıyla yeni metin yazar.
@@ -127,6 +140,8 @@ object Yazici {
         val yedek = LinkedHashSet<Char>()
         val sonSecim = HashMap<Char, Int>()
         val model = if (ayar.yeniYazilislar) modelAl(banka, glifler) else null
+        val sayfaVuruslari: MutableList<SayfaVurusu>? = if (ayar.vektor) ArrayList() else null
+        val vurusOnbellegi = java.util.IdentityHashMap<Glif, List<Vurus>>()
 
         fun gauss(): Float {
             // Box–Muller; uçları kırpılmış.
@@ -254,6 +269,17 @@ object Yazici {
                         val solX = x - y.solBosluk * satirOlcek
                         val olcek = y.olcek * satirOlcek
                         glifCiz(g, gl, solX, taban, olcek, y.aci, y.baski, mr, mg, mb)
+                        if (sayfaVuruslari != null) {
+                            for (v in vurusOnbellegi.getOrPut(gl) { Vuruslar.cikar(gl) }) {
+                                val n = v.noktalar.size
+                                val vx = FloatArray(n); val vy = FloatArray(n); val vw = FloatArray(n)
+                                for ((k, nk) in v.noktalar.withIndex()) {
+                                    val p = ekranNoktasi(gl, solX, taban, olcek, y.aci, nk.x, nk.y)
+                                    vx[k] = p[0]; vy[k] = p[1]; vw[k] = nk.kalinlik * olcek
+                                }
+                                sayfaVuruslari.add(SayfaVurusu(vx, vy, vw, ayar.murekkep, (v.koyuluk * y.baski).coerceIn(0f, 1f)))
+                            }
+                        }
                         val gb = y.girisBag
                         if (gb != null && oncekiCikis != null) {
                             val p = ekranNoktasi(gl, solX, taban, olcek, y.aci, gb.x, gb.y)
@@ -261,6 +287,15 @@ object Yazici {
                             val gy = ekranYonu(gb.yon, y.aci)
                             bagCiz(g, oncekiCikis[0], oncekiCikis[1], p[0], p[1], max(0.8f, yaricap), min(oncekiCikis[3], y.baski * koyuluk(gl)), mr, mg, mb,
                                 oncekiCikis[4], oncekiCikis[5], gy[0], gy[1])
+                            if (sayfaVuruslari != null) {
+                                val e = bagEgrisi(oncekiCikis[0], oncekiCikis[1], p[0], p[1], oncekiCikis[4], oncekiCikis[5], gy[0], gy[1])
+                                if (e != null) {
+                                    val w = 2f * max(0.8f, yaricap)
+                                    // Bağ, önceki harfin son vuruşunun devamıdır (kalem kalkmaz) ama ayrı tutulur.
+                                    sayfaVuruslari.add(SayfaVurusu(e[0], e[1], FloatArray(e[0].size) { w }, ayar.murekkep,
+                                        min(oncekiCikis[3], y.baski * koyuluk(gl)).coerceIn(0f, 1f)))
+                                }
+                            }
                         }
                         val cb = y.cikisBag
                         oncekiCikis = if (cb != null) {
@@ -275,7 +310,7 @@ object Yazici {
         }
         if (ayar.damga) Damga.ekle(g)
         val metinler = satirlar.map { s -> s.joinToString(" ") { k -> k.joinToString("") { it.c.toString() } } }
-        return YaziSonucu(g, eksik, yedek, metinler)
+        return YaziSonucu(g, eksik, yedek, metinler, sayfaVuruslari ?: emptyList())
     }
 
     /**
@@ -389,12 +424,10 @@ object Yazici {
      * İki nokta arasına yumuşak bir kalem çizgisi (kübik eğri) çizer. Uçlardaki teğet, yazarın bağ yönüdür
      * (1.3); bilinmiyorsa yataydır.
      */
-    private fun bagCiz(
-        g: RenkliGoruntu, x0: Float, y0: Float, x3: Float, y3: Float, r: Float, koyu: Float, mr: Int, mg: Int, mb: Int,
-        u0x: Float = 1f, u0y: Float = 0f, u3x: Float = 1f, u3y: Float = 0f,
-    ) {
+    /** Bağ çizgisinin kübik eğrisi, örneklenmiş noktalar [x, y]; iki uç çok yakınsa null. */
+    private fun bagEgrisi(x0: Float, y0: Float, x3: Float, y3: Float, u0x: Float, u0y: Float, u3x: Float, u3y: Float): Array<FloatArray>? {
         val d = sqrt((x3 - x0) * (x3 - x0) + (y3 - y0) * (y3 - y0))
-        if (d < 0.5f) return
+        if (d < 0.5f) return null
         val k = 0.35f * d
         val x1 = x0 + k * u0x; val y1 = y0 + k * u0y
         val x2 = x3 - k * u3x; val y2 = y3 - k * u3y
@@ -405,6 +438,16 @@ object Yazici {
             px[i] = m * m * m * x0 + 3 * m * m * t * x1 + 3 * m * t * t * x2 + t * t * t * x3
             py[i] = m * m * m * y0 + 3 * m * m * t * y1 + 3 * m * t * t * y2 + t * t * t * y3
         }
+        return arrayOf(px, py)
+    }
+
+    private fun bagCiz(
+        g: RenkliGoruntu, x0: Float, y0: Float, x3: Float, y3: Float, r: Float, koyu: Float, mr: Int, mg: Int, mb: Int,
+        u0x: Float = 1f, u0y: Float = 0f, u3x: Float = 1f, u3y: Float = 0f,
+    ) {
+        val e = bagEgrisi(x0, y0, x3, y3, u0x, u0y, u3x, u3y) ?: return
+        val px = e[0]; val py = e[1]
+        val adim = px.size - 1
         val bx0 = max(0, floor(min(px.min(), min(x0, x3)) - r - 2).toInt()); val bx1 = min(g.en - 1, ceil(max(px.max(), max(x0, x3)) + r + 2).toInt())
         val by0 = max(0, floor(min(py.min(), min(y0, y3)) - r - 2).toInt()); val by1 = min(g.boy - 1, ceil(max(py.max(), max(y0, y3)) + r + 2).toInt())
         for (y in by0..by1) for (x in bx0..bx1) {

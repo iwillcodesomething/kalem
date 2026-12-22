@@ -14,7 +14,7 @@ Her sürüm kendi dalında geliştirilir, taslak PR açılır; ana dala Ekrem'in
 | **1.2** | Ekrem'in gerçek bitişik ve doğal yazı fotoğraflarıyla ölçüm ve düzeltme (fotoğraflar repoya girmez) | Gerçek bitişik sayfada harflerin ≥ %90'ı doğru bölünür; Ekrem'in kör testinde ≥ %40 karışma |
 | **1.3** (dal `v1-3-bag`) | Kişiye özgü bağ biçimi: bağ çizgisinin açısı ve eğriliği yazarın kendi bağlarından öğrenilir | Bağ açısı ve eğriliğinde gerçek bağlara uzaklık en az %50 azalır; eski `.klm` profiller açılır. Dalda: açı farkı 28,6° → 9,7° (%66), eski profiller açılıyor; eğrilik ayrıca ölçülmedi (K-23) |
 | **V4** (dal `v4-model`) | Yalnızca kişinin kendi harfleriyle telefonda eğitilen küçük model: örnekte olmayan yeni yazılışlar üretir. Hazır model ya da başkasının yazısı kullanılmaz | Model < 20 MB, bir satır < 1 sn, eğitim < 2 dk (S25+); üretilen yazılışlar yazarın kendi yazılışlarından yazar tanıma testinde ayırt edilemez. Dalda: model ≈ 4 KB, satır 15 ms, eğitim ≈ 3 sn (bilgisayarda; S25+'ta ölçülmedi), ayırt etme %46, yazar tanıma 6/6 (K-24) |
-| **V5** | Vuruş sırası çıkarılır: SVG ve vektör PDF dışa aktarım, S Pen'le çiziliyormuş gibi animasyon | Harflerin ≥ %90'ında vuruş sırası doğru; vektör çıktı ile piksel çıktı arasında görsel fark < %5 |
+| **V5** (dal `v5-vurus`) | Vuruş sırası çıkarılır: SVG ve vektör PDF dışa aktarım, S Pen'le çiziliyormuş gibi animasyon | Harflerin ≥ %90'ında vuruş sırası doğru; vektör çıktı ile piksel çıktı arasında görsel fark < %5. Dalda: sıra %95,1 (sentetik); fark ≈ %23, hedef tutmuyor (K-25) |
 | **2.0.0** | İkinci kararlı sürüm: 1.1–1.3, B2, B3 ve V4 birleşik | Tüm testler, emülatör testleri ve Kotlin–Python eşliği yeşil; ön sürüm olmayan Release |
 
 ## Yapay zekâ becerisi ve PDF (yan iz)

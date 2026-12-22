@@ -25,7 +25,9 @@ import kalem.cekirdek.Onay
 import kalem.cekirdek.OnayTuru
 import kalem.cekirdek.OrnekMetin
 import kalem.cekirdek.PngMetin
+import kalem.cekirdek.VektorCizim
 import kalem.cekirdek.YaziAyari
+import kalem.cekirdek.YaziSonucu
 import kalem.cekirdek.Yazici
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -44,7 +46,11 @@ sealed class Ekran {
     data object Bilgi : Ekran()
 }
 
-class YaziCiktisi(val bitmap: Bitmap, val png: ByteArray, val eksikler: Set<Char>, val yedekler: Set<Char>, val damgali: Boolean)
+class YaziCiktisi(
+    val bitmap: Bitmap, val png: ByteArray, val eksikler: Set<Char>, val yedekler: Set<Char>, val damgali: Boolean,
+    /** V5: vuruşlar (çizim sırasıyla) ve vektör dışa aktarım için. */
+    val sonuc: YaziSonucu,
+)
 
 class DamgaRaporu(val pngKaydi: String?, val guc: Double, val bulundu: Boolean, val boyut: String)
 
@@ -376,6 +382,7 @@ class KalemModel(app: Application) : AndroidViewModel(app) {
             stilKullan = stilAcik,
             enIyiYazilislar = enIyiAcik,
             yeniYazilislar = yeniYazilisAcik,
+            vektor = true,
         )
         val metin = yaziMetni
         calis("Yazılıyor…") {
@@ -383,7 +390,7 @@ class KalemModel(app: Application) : AndroidViewModel(app) {
                 val banka = depo.yukle(profilId)
                 val s = Yazici.yaz(banka, metin, ayar)
                 val bmp = Goruntuler.bitmap(s.goruntu)
-                YaziCiktisi(bmp, Goruntuler.etiketliPng(bmp, ayar.damga), s.eksikler, s.yedekler, ayar.damga)
+                YaziCiktisi(bmp, Goruntuler.etiketliPng(bmp, ayar.damga), s.eksikler, s.yedekler, ayar.damga, s)
             }
         }
     }
@@ -393,6 +400,20 @@ class KalemModel(app: Application) : AndroidViewModel(app) {
         calis("Kaydediliyor…") {
             val uri = withContext(Dispatchers.IO) { Goruntuler.galeriyeKaydet(getApplication(), c.png) }
             hata = if (uri != null) "Galeriye kaydedildi (Resimler/Kalem)." else "Kaydedilemedi."
+        }
+    }
+
+    /** V5: yazıyı SVG ya da vektör PDF olarak kaydeder (çizgiler vuruşlardan, her boyutta keskin). */
+    fun vektorKaydet(uri: Uri, pdf: Boolean) {
+        val c = cikti ?: return
+        calis("Kaydediliyor…") {
+            val ctx = getApplication<Application>()
+            withContext(Dispatchers.IO) {
+                val bayt = if (pdf) VektorCizim.pdf(c.sonuc, c.damgali) else VektorCizim.svg(c.sonuc, c.damgali).toByteArray()
+                val cikis = ctx.contentResolver.openOutputStream(uri) ?: error("Dosya açılamadı")
+                cikis.use { it.write(bayt) }
+            }
+            bilgi = if (pdf) "Vektör PDF kaydedildi." else "SVG kaydedildi."
         }
     }
 

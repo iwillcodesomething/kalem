@@ -105,3 +105,15 @@ tasks.register<JavaExec>("yazilisModeli") {
     maxHeapSize = "3g"
     args(layout.buildDirectory.dir("model").get().asFile.path)
 }
+
+tasks.register<JavaExec>("vurus") {
+    group = "kalem"
+    description = "V5 vuruş sırası doğruluğunu ve vektör çizimin özgün harften farkını ölçer"
+    classpath = sourceSets["test"].runtimeClasspath
+    mainClass.set("kalem.cekirdek.VurusOlcumKt")
+    systemProperty("java.awt.headless", "true")
+    System.getenv("KALEM_TEKRAR")?.let { systemProperty("kalem.tekrar", it) }
+    if (System.getenv("KALEM_AYRINTI") != null) systemProperty("kalem.ayrinti", "1")
+    maxHeapSize = "3g"
+    args(layout.buildDirectory.dir("vurus").get().asFile.path)
+}

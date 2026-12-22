@@ -25,6 +25,8 @@ import numpy as np
 
 from . import damga as dm
 from . import kalite
+from . import vektor as vektor_mod
+from . import vurus as vurus_mod
 from .banka import BagNoktasi, Glif, HarfBankasi
 from .damga import KotlinRastgele
 
@@ -65,6 +67,8 @@ class YaziAyari:
     # V4: her harf, kişinin kendi yazılışlarından öğrenilen bükülme modeliyle örnekte olmayan yeni bir yazılışa
     # çevrilir (docs/KARARLAR.md K-24). Model kurulamıyorsa yazılışlar olduğu gibi kullanılır.
     yeni_yazilislar: bool = False
+    # V5: harflerin vuruşları (çizim sırasıyla) sayfa koordinatında da çıkarılır; SVG ve vektör PDF için (K-25).
+    vektor: bool = False
 
 
 @dataclass
@@ -74,6 +78,7 @@ class YaziSonucu:
     eksikler: list = field(default_factory=list)  # profilde hiç bulunmayan, boş bırakılan karakterler
     yedekler: list = field(default_factory=list)  # benzeriyle değiştirilen karakterler (ör. Ğ yerine G)
     satir_metinleri: list = field(default_factory=list)
+    vuruslar: list = field(default_factory=list)  # V5: vektor.SayfaVurusu listesi (ayar.vektor açıksa)
 
 
 def _rgb(renk) -> tuple[int, int, int]:
@@ -268,6 +273,9 @@ def yaz(banka: HarfBankasi, metin: str, ayar: YaziAyari | None = None) -> YaziSo
     alfa_toplam = np.zeros((boy, en), F32)
 
     mr, mg, mb = _rgb(ayar.murekkep)
+    renk_argb = (0xFF << 24) | (mr << 16) | (mg << 8) | mb
+    sayfa_vuruslari = [] if ayar.vektor else None
+    vurus_onbellegi: dict = {}
     for si, satir in enumerate(satirlar):
         taban0 = 3.2 * xh + 0.9 * xh + si * satir_yuk
         egim = math.radians((st.satir_egimi_sapma if st is not None else 0.5) * d * gauss())
@@ -293,6 +301,19 @@ def yaz(banka: HarfBankasi, metin: str, ayar: YaziAyari | None = None) -> YaziSo
                     sol_x = x - y.sol_bosluk * satir_olcek
                     olcek = y.olcek * satir_olcek
                     _glif_ciz(rgb, alfa_toplam, gl, sol_x, taban, olcek, y.aci, y.baski, (mr, mg, mb))
+                    if sayfa_vuruslari is not None:
+                        vl = vurus_onbellegi.get(id(gl))
+                        if vl is None or vl[0] is not gl:
+                            vl = (gl, vurus_mod.cikar(gl))
+                            vurus_onbellegi[id(gl)] = vl
+                        for v in vl[1]:
+                            n = len(v.noktalar)
+                            vx, vy, vw = np.zeros(n, F32), np.zeros(n, F32), np.zeros(n, F32)
+                            for k_, nk in enumerate(v.noktalar):
+                                vx[k_], vy[k_] = _ekran_noktasi(gl, sol_x, taban, olcek, y.aci, nk.x, nk.y)
+                                vw[k_] = nk.kalinlik * F32(olcek)
+                            sayfa_vuruslari.append(vektor_mod.SayfaVurusu(
+                                vx, vy, vw, renk_argb, min(F32(1), max(F32(0), v.koyuluk * F32(y.baski)))))
                     gb = y.giris_bag
                     if gb is not None and onceki_cikis is not None:
                         px, py = _ekran_noktasi(gl, sol_x, taban, olcek, y.aci, gb.x, gb.y)
@@ -301,6 +322,13 @@ def yaz(banka: HarfBankasi, metin: str, ayar: YaziAyari | None = None) -> YaziSo
                         _bag_ciz(rgb, alfa_toplam, onceki_cikis[0], onceki_cikis[1], px, py, max(F32(0.8), yaricap),
                                  min(onceki_cikis[3], F32(y.baski) * _koyuluk(gl)), (mr, mg, mb),
                                  onceki_cikis[4], onceki_cikis[5], gy_[0], gy_[1])
+                        if sayfa_vuruslari is not None:
+                            e = _bag_egrisi(onceki_cikis[0], onceki_cikis[1], px, py, onceki_cikis[4], onceki_cikis[5], gy_[0], gy_[1])
+                            if e is not None:
+                                w = F32(2) * max(F32(0.8), yaricap)
+                                kk = min(onceki_cikis[3], F32(y.baski) * _koyuluk(gl))
+                                sayfa_vuruslari.append(vektor_mod.SayfaVurusu(
+                                    e[0], e[1], np.full(e[0].size, w, F32), renk_argb, min(F32(1), max(F32(0), kk))))
                     cb = y.cikis_bag
                     if cb is not None:
                         px, py = _ekran_noktasi(gl, sol_x, taban, olcek, y.aci, cb.x, cb.y)
@@ -318,7 +346,8 @@ def yaz(banka: HarfBankasi, metin: str, ayar: YaziAyari | None = None) -> YaziSo
     katman[..., 0], katman[..., 1], katman[..., 2] = mr, mg, mb
     katman[..., 3] = np.floor(alfa_toplam * F32(255) + F32(0.5)).astype(np.uint8)
     metinler = [" ".join("".join(x.c for x in k) for k in s) for s in satirlar]
-    return YaziSonucu(Image.fromarray(rgb, "RGB"), Image.fromarray(katman, "RGBA"), eksik, yedek, metinler)
+    return YaziSonucu(Image.fromarray(rgb, "RGB"), Image.fromarray(katman, "RGBA"), eksik, yedek, metinler,
+                      sayfa_vuruslari if sayfa_vuruslari is not None else [])
 
 
 def _baglanti_kur(a: _Yerlesim, b: _Yerlesim, koyu: bool, xh: float):
@@ -442,6 +471,23 @@ def _ekran_yonu(yon, aci_derece):
     c = F32(math.cos(rad))
     s = F32(math.sin(rad))
     return c * dx - s * dy, s * dx + c * dy
+
+
+def _bag_egrisi(x0, y0, x3, y3, u0x, u0y, u3x, u3y):
+    """Bağ çizgisinin kübik eğrisi, örneklenmiş noktalar (x, y); iki uç çok yakınsa None (Kotlin Float hesabı)."""
+    x0, y0, x3, y3, u0x, u0y, u3x, u3y = (F32(v) for v in (x0, y0, x3, y3, u0x, u0y, u3x, u3y))
+    d = F32(math.sqrt(float((x3 - x0) * (x3 - x0) + (y3 - y0) * (y3 - y0))))
+    if d < F32(0.5):
+        return None
+    k = F32(0.35) * d
+    x1, y1 = x0 + k * u0x, y0 + k * u0y
+    x2, y2 = x3 - k * u3x, y3 - k * u3y
+    adim = max(4, math.ceil(float(d)))
+    t = np.arange(adim + 1, dtype=F32) / F32(adim)
+    m = F32(1) - t
+    px = m * m * m * x0 + F32(3) * m * m * t * x1 + F32(3) * m * t * t * x2 + t * t * t * x3
+    py = m * m * m * y0 + F32(3) * m * m * t * y1 + F32(3) * m * t * t * y2 + t * t * t * y3
+    return px, py
 
 
 def _bag_ciz(rgb, alfa_toplam, x0, y0, x3, y3, r, koyu, renk, u0x=1, u0y=0, u3x=1, u3y=0):

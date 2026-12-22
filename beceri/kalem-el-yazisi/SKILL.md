@@ -75,7 +75,9 @@ Seçenekler: `--murekkep mavi|siyah`, `--kagit duz|cizgili`, `--dogallik 0..2` (
 ve satır eğimini kullanmaz; varsayılan düzen), `--tum-yazilislar` (otomatik yazılış seçimini kapatır, bkz.
 "Kötü yazılmış harfler"), `--yeni-yazilislar` (V4: her harfi, kişinin yalnızca kendi yazılışlarından öğrenilen
 küçük bir modelle örnekte olmayan yeni bir yazılışa çevirir; ilk yazışta model ≈ 20–30 sn'de kurulur, uzun metinde
-aynı yazılışların tekrarını önler). PDF A4'tür, uzun metin sayfalara bölünür.
+aynı yazılışların tekrarını önler), `--vektor` (V5: `.pdf` çıkışı kalem vuruşlarından vektör olarak, tek sayfa).
+`--cikis yazi.svg` her zaman vektördür. Vektör çıktıda görünmez damga yoktur; damga açıksa belgeye "yapay
+üretim" kaydı yazılır. PDF A4'tür, uzun metin sayfalara bölünür.
 En fazla 3000 karakter.
 
 ### 3b. Var olan PDF'e yaz

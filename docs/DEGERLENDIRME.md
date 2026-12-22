@@ -199,3 +199,47 @@ Bir satır (41 karakter, Caveat): modelle 15 ms, modelsiz 9 ms (model önbellekt
 - Ekrem'in gerçek sayfasında (depoda değil) model kuruluyor: 142 harf, 83 çift, 10 bileşen, eğitim 2,8 sn.
 - Rastgele bükme de ayırt edilemiyor (%48): deneme yazarlarının yazılışları arasındaki fark yapay olduğu için
   bu veri öğrenilen yapıyı sınamaya yetmiyor. Gerçek bir kişinin iki sayfasıyla ölçülmeli.
+
+## Vuruşlar ve vektör çıktı (V5)
+
+Yöntem K-25'te (`./gradlew :core:vurus`).
+
+### Vuruş sırası (sentetik, 74 karakter × 5)
+
+| Yöntem | Doğru |
+|---|---|
+| Harf şablonuyla | 352/370 (95.1%) |
+| Şablonsuz kural (alt sınır) | 230/370 (62.2%) |
+
+Hatalı harfler: 8×3, Q×5, f×4, i×1, t×2, Ö×1, Ü×2
+
+### Vektör çizim ile özgün harf farkı
+
+Fark: iki görüntü 1 piksel bulanıklaştırılıp mürekkep yoğunluğu farkının toplamı / özgün mürekkep toplamı.
+
+| Yazar | Harf | Ortalama fark | Bulanıklaştırmadan |
+|---|---|---|---|
+| Caveat | 142 | 21.7% | 28.2% |
+| Kalam | 142 | 18.3% | 23.1% |
+| PatrickHand | 142 | 18.4% | 23.3% |
+| IndieFlower | 142 | 20.5% | 27.8% |
+| ArchitectsDaughter | 142 | 19.9% | 25.5% |
+| ShadowsIntoLight | 142 | 22.3% | 29.3% |
+| **Toplam** | 852 | 20.2% | 26.2% |
+
+### Sayfa: piksel çıktı ile vektör çıktı farkı
+
+| Yazar | Vuruş | SVG boyutu | Fark (bulanık) | Fark (ham) |
+|---|---|---|---|---|
+| Caveat | 258 | 85 KB | 27.4% | 34.5% |
+| Kalam | 252 | 109 KB | 21.0% | 26.5% |
+| PatrickHand | 240 | 95 KB | 21.5% | 26.9% |
+| IndieFlower | 308 | 121 KB | 23.3% | 31.8% |
+| ArchitectsDaughter | 265 | 124 KB | 22.0% | 28.6% |
+| ShadowsIntoLight | 311 | 129 KB | 21.9% | 29.6% |
+| **Ortalama** | | | 22.9% | 29.6% |
+
+- Ekrem'in gerçek sayfasından (depoda değil) çıkarılan profille vektör PDF yazılabiliyor; sırası gerçek kalem
+  verisiyle ölçülmedi.
+
+![Vuruşlar sırayla renkli; her vuruşun başı koyu, sonu açık](ornekler/v5-vurus-sirasi.png)

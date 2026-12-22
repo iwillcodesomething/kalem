@@ -48,10 +48,13 @@ GENISLIK: dict[str, np.float32] = {k: F32(v) for k, v in {
 SONSUZ = F32(1e9)
 ISARET_CEZASI = F32(1)
 T_CIZGI_MALIYETI = F32(1)
+UST_KESIM = F32(1)
 # Üstünde ayrı nokta/şapka olan harfler (ı, l gibi işaretsizlerden ayırmak için).
 UST_ISARETLI = "ijöüğİÖÜĞ"
 ALT_ISARETLI = "çşÇŞ"
 SIGMA = F32(0.45)
+# Büyük harflerin süsü (baştaki uzun giriş çizgisi, kuyruk) yazı tipine göre çok değişir: genişliği gevşek tutulur.
+SIGMA_BUYUK = F32(1.2)
 
 
 def genislik(c: str) -> np.float32:
@@ -241,10 +244,10 @@ def bol(lekeler: list[Leke], harita: EtiketHaritasi, beklenen: str, kelime_basi:
         tb += float(gen(c))
     P = toplam_en / F32(tb)
 
-    def genislik_maliyeti(w, birim):
-        """w sayı ya da dizi (float32)."""
+    def genislik_maliyeti(w, birim, c):
+        """w sayı ya da dizi (float32); c harfin kendisi (büyük harfte genişlik gevşek)."""
         e = max(F32(1), P * birim)
-        d = _ln(np.maximum(F32(1), w) / e) / SIGMA
+        d = _ln(np.maximum(F32(1), w) / e) / (SIGMA_BUYUK if c.isupper() else SIGMA)
         return d * d
 
     # Kesim maliyeti: c sütununda kesmek ne kadar kötü (0 = bağ çizgisinin ince tek geçişi).
@@ -258,6 +261,9 @@ def bol(lekeler: list[Leke], harita: EtiketHaritasi, beklenen: str, kelime_basi:
         orta = (p.ust + p.alt).astype(F32) / F32(2)
         disari = (orta < y_ust - F32(0.25) * xh) | (orta > y_taban + F32(0.25) * xh)
         m = np.where(disari, m + F32(1.5), m)
+        # Bandın üst çeyreğindeki tek ince koşu çoğu zaman bir harfin üst kavisidir (c, e, a'nın tepesi), bağ değil.
+        ust_kavis = ~disari & (p.kosu == 1) & (orta < y_ust + F32(0.25) * xh)
+        m = np.where(ust_kavis, m + UST_KESIM, m)
         m = np.where(p.sayi == 0, F32(0), m).astype(F32)
         if w > 0:
             m[0] = F32(0)
@@ -337,7 +343,7 @@ def bol(lekeler: list[Leke], harita: EtiketHaritasi, beklenen: str, kelime_basi:
     def ic_bol_hepsi(li: int, j: int, kmax: int) -> list:
         """Lekenin j..j+k−1 harflerine bölünmesi, k = 1..kmax: her k için (maliyet, kesimler)."""
         p = profiller[li]
-        sonuc = [(genislik_maliyeti(F32(p.genislik), gen(beklenen[j])), np.zeros(0, np.int64))]
+        sonuc = [(genislik_maliyeti(F32(p.genislik), gen(beklenen[j]), beklenen[j]), np.zeros(0, np.int64))]
         if kmax < 2:
             return sonuc
         t_ = tablo(li)
@@ -354,9 +360,10 @@ def bol(lekeler: list[Leke], harita: EtiketHaritasi, beklenen: str, kelime_basi:
             birim = gen(beklenen[j + t])
             e = P * birim
             aktif = F[t] < SONSUZ
-            gecerli = ust_ucgen & (t_.w <= F32(3.2) * e) & ~(t_.w < F32(0.25) * e) & aktif[:, None] & son_degil[None, :]
+            ust_sinir = (F32(4.5) if beklenen[j + t].isupper() else F32(3.2)) * e
+            gecerli = ust_ucgen & (t_.w <= ust_sinir) & ~(t_.w < F32(0.25) * e) & aktif[:, None] & son_degil[None, :]
             if gecerli.any():
-                c = F[t][:, None] + genislik_maliyeti(t_.w, birim)
+                c = F[t][:, None] + genislik_maliyeti(t_.w, birim, beklenen[j + t])
                 c = c + t_.km[None, :]
                 c = c + isaret_maliyeti(t_, beklenen[j + t])
                 c = np.where(gecerli, c, _ARTI_SONSUZ)
@@ -370,10 +377,11 @@ def bol(lekeler: list[Leke], harita: EtiketHaritasi, beklenen: str, kelime_basi:
             birim = gen(beklenen[j + t])
             e = P * birim
             w_son = t_.w[:, n - 1]
-            gecerli = (np.arange(n) < n - 1) & (F[t] < SONSUZ) & (w_son <= F32(3.2) * e) & ~(w_son < F32(0.25) * e)
+            ust_sinir = (F32(4.5) if beklenen[j + t].isupper() else F32(3.2)) * e
+            gecerli = (np.arange(n) < n - 1) & (F[t] < SONSUZ) & (w_son <= ust_sinir) & ~(w_son < F32(0.25) * e)
             en_iyi, en_a = SONSUZ, -1
             if gecerli.any():
-                cs = F[t] + genislik_maliyeti(w_son, birim)
+                cs = F[t] + genislik_maliyeti(w_son, birim, beklenen[j + t])
                 cs = cs + F32(0)
                 cs = cs + isaret_maliyeti(t_, beklenen[j + t])[:, n - 1]
                 cs = np.where(gecerli, cs, _ARTI_SONSUZ)
@@ -463,7 +471,7 @@ def bol(lekeler: list[Leke], harita: EtiketHaritasi, beklenen: str, kelime_basi:
                     ara = max(ara, ara_bosluk(q))
                 if ara > F32(0.6) * xh:
                     break
-                t = d + bm + genislik_maliyeti(w, gen(beklenen[j])) + F32(1) * F32(m - 1)
+                t = d + bm + genislik_maliyeti(w, gen(beklenen[j]), beklenen[j]) + F32(1) * F32(m - 1)
                 if t < D[i + m, j + 1]:
                     D[i + m, j + 1] = t
                     geri[i + m][j + 1] = (i, j, 2, None)

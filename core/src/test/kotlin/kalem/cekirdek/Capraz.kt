@@ -128,6 +128,19 @@ fun main(args: Array<String>) {
         }
     }
 
+    // 1.1: ikinci bitişik sayfa (ince yazı tipi Sacramento, büyük harf ve ç/ğ ağırlıklı ayar metni); yalnızca profil.
+    run {
+        val sb = SahteBitisik.sayfa("Sacramento", SahteBitisik.AYAR3, 102L)
+        ImageIO.write(sb.goruntu, "png", File(dizin, "bitisik2.png"))
+        File(dizin, "bitisik2-metin.txt").writeText(SahteBitisik.AYAR3)
+        val img = ImageIO.read(File(dizin, "bitisik2.png"))
+        val s = Ayristirici.ayristir(img.width, img.height, Sahte.argb(img), SahteBitisik.AYAR3)
+        val t = HarfBankasi("Sacramento", Onay(OnayTuru.ORNEK_YAZI_TIPI, "Sacramento", 0L))
+        t.ekle(s)
+        File(dizin, "kotlin-bitisik2.klm").outputStream().use { t.yaz(it) }
+        println("bitisik2.png: satır ${s.basariliSatir}/${s.satirlar.size}, harf ${s.glifler.size}")
+    }
+
     val py = File(dizin, "python.klm")
     if (py.exists()) {
         val bayt = py.readBytes()

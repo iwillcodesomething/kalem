@@ -262,3 +262,26 @@ CI'da aynı durumun açık lisanslı benzeri ("kareli defter" testi) çalışır
   büyük fotoğraf testleri.
 - **Bitişik yazıda t çizgisi:** bandın üst kenarındaki ince yatay koşular kesim maliyetinde tam ek koşu sayılmaz
   (t çizgisi çoğu zaman iki t'yi birden keser). Doğru bölünen harf %92,4 → %92,9, denetim metninde %91,2 → %91,8.
+
+## K-21 — 1.1: bitişik yazı ince ayarı, kör test aracı, Kotlin–Python eşliği CI'da (22 Aralık 2026)
+
+- İstek (Ekrem, 22 Aralık): açık işler için ayrıntılı yol haritası ve işe başlama. Yol haritası YOL-HARITASI.md'de.
+- **Büyük harf süsleri:** büyük harfin genişlik önbilgisi gevşetildi (sapma 0,45 yerine 1,2; en çok 3,2 yerine 4,5 kat).
+  Süslü büyük harf (baştaki uzun giriş çizgisi) önbilgiye sığmayınca kesim bütün kelime boyunca kayıyordu.
+- **Harf tepesinden kesim:** bandın üst çeyreğindeki tek ince koşu (c, e, a'nın üst kavisi) kesim için 1 birim daha
+  pahalı. c'nin açık sağ tarafı ucuz bir kesim yeri gibi görünüyor, ç'nin sağı sonraki harfe gidiyordu.
+- **Ölçüm üç ayar metniyle:** g/ğ, ç ve büyük harf ağırlıklı üçüncü bir ayar metni eklendi (`SahteBitisik.AYAR3`);
+  denetim metni yine hiç kullanılmadı. Sınıf tablosu (g/ğ, ç, büyük harf) DEGERLENDIRME'de.
+- **Denenip bırakılanlar:** daha sık aday kesim, genişlik sapmasını değiştirmek (0,35 ve 0,55), ikinci öğrenme turu,
+  ç çengelinin dilim ortasına yakınlığı (Dancing Script'te çengel harfe bağlı olduğu için hiçbir şey değiştirmedi):
+  hiçbiri ölçümü iyileştirmedi.
+- **Kabul ölçütü henüz tutmuyor:** ayar %93,7 (hedef ≥ %94), denetim %92,4 (hedef ≥ %93), en zayıf yazı tipi
+  Sacramento %84,8 / denetimde %82,2 (hedef ≥ %88). Sacramento'nun çok ince tek çizgili yazısında kayma hataları
+  ve ç kalıyor. Gerçek bir kişinin bitişik sayfası (1.2) gelmeden yazı tiplerine daha çok uydurmak yerine o sayfayla
+  ölçmek daha doğru.
+- **Kör test aracı (beceri):** `kor-test` gerçek sayfanın fotoğrafındaki satırları keser, aynı satırları profille yazar,
+  ikisini de aynı biçime getirir (beyaz zemin, aynı mürekkep tonu, aynı yükseklik) ve karışık sırayla numaralı bir
+  PDF'e koyar; hangisinin gerçek olduğu ayrı bir JSON cevap anahtarındadır. `kor-test-puanla` "üretilmiş" sanılan
+  numaralardan doğruluğu ve karışmayı (gerçek sanılan üretilmiş satır oranı) hesaplar.
+- **Kotlin–Python eşliği CI'da (B3):** `araclar/capraz.py` repoya alındı; CI'da ayrı bir iş olarak çalışır, tabloyu
+  derleme özetine yazar, bir denetim tutmazsa sürüm yayınlanmaz. İkinci bitişik sayfa (Sacramento) eklendi: 15 denetim.

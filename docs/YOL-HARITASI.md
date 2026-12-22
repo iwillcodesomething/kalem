@@ -10,8 +10,12 @@ Her sürüm kendi dalında geliştirilir, taslak PR açılır; ana dala Ekrem'in
 | **V2.1** (dal `v2-1-harf-secimi`) | En iyi yazılışlar: bozuk yazılışlar (noktası kesilmiş, boyu ya da yeri çok farklı) otomatik kullanılmaz; "Harflerim" ekranında (becerede `harfler`/`cikar`) kötü yazılan bir yazılış elle çıkarılır | Temiz sayfalarda ayrılan ≤ %3; bozuk yazılışlar ayrılır; Kotlin ve Python aynı kararı verir |
 | **V3** (dal `v3-bitisik`) | Bitişik yazıdan okuma ve bitişik yazma: kişinin elle yazdığı herhangi bir sayfadan (yalnızca örnek sayfa değil) öğrenme; birbirine bağlı harflerin ayrılması, harfler arası bağ çizgilerinin vuruş olarak çıkarılıp öğrenilmesi ve yeniden çizilmesi | Bitişik yazılmış serbest bir sayfadan profil çıkarılıyor; harflerin ≥ %90'ı doğru ayrılıyor; çıktı bitişik yazılabiliyor |
 | **1.0.0** (main, etiket `v1.0.0`) | İlk kararlı sürüm: V0–V3 birleşik; var olan profile sayfa ekleme, profili dışa/içe aktarma; dal derlemeleri ön sürüm | Tüm testler ve emülatör testleri yeşil; ön sürüm olmayan Release |
-| **V4** | Telefonda eğitilen küçük model: kişinin kendi harflerinden yeni varyant üretimi (örnekte olmayan biçimler) | Model < 20 MB, satır < 1 sn |
-| **V5** | Kalem sürüşlü çıktı (S Pen ile çizim animasyonu, SVG/PDF dışa aktarım) | |
+| **1.1** (dal `v1-1-bitisik`) | Bitişik yazı hataları: g/ğ halkası, ç, büyük harf süsleri; kör test aracı (gerçek ve üretilmiş satırlar karışık PDF, cevap anahtarı ayrı dosyada) | Bitişik ayar metinlerinde ≥ %94, denetim metninde ≥ %93, en zayıf yazı tipi ≥ %88 doğru bölünür; ayrık sayfa 142/142 korunur; Kotlin ve Python aynı sonuç |
+| **1.2** | Ekrem'in gerçek bitişik ve doğal yazı fotoğraflarıyla ölçüm ve düzeltme (fotoğraflar repoya girmez) | Gerçek bitişik sayfada harflerin ≥ %90'ı doğru bölünür; Ekrem'in kör testinde ≥ %40 karışma |
+| **1.3** | Kişiye özgü bağ biçimi: bağ çizgisinin açısı ve eğriliği yazarın kendi bağlarından öğrenilir | Bağ açısı ve eğriliğinde gerçek bağlara uzaklık en az %50 azalır; eski `.klm` profiller açılır |
+| **V4** | Yalnızca kişinin kendi harfleriyle telefonda eğitilen küçük model: örnekte olmayan yeni yazılışlar üretir. Hazır model ya da başkasının yazısı kullanılmaz | Model < 20 MB, bir satır < 1 sn, eğitim < 2 dk (S25+); üretilen yazılışlar yazarın kendi yazılışlarından yazar tanıma testinde ayırt edilemez |
+| **V5** | Vuruş sırası çıkarılır: SVG ve vektör PDF dışa aktarım, S Pen'le çiziliyormuş gibi animasyon | Harflerin ≥ %90'ında vuruş sırası doğru; vektör çıktı ile piksel çıktı arasında görsel fark < %5 |
+| **2.0.0** | İkinci kararlı sürüm: 1.1–1.3, B2, B3 ve V4 birleşik | Tüm testler, emülatör testleri ve Kotlin–Python eşliği yeşil; ön sürüm olmayan Release |
 
 ## Yapay zekâ becerisi ve PDF (yan iz)
 
@@ -20,8 +24,8 @@ de olacak; PDF üstünde çalışacak. Beceri `beceri/kalem-el-yazisi/` klasör�
 
 | Adım | Hedef | Durum |
 |---|---|---|
-| **B1** | SKILL.md + saf Python çekirdek (Kotlin'le aynı algoritma, aynı `.klm`), PNG ve yeni PDF (çok sayfa), var olan PDF'te form alanına ve konuma yazma, imza alanı reddi, damga ayarı | Bu dalda |
-| **B2** | PDF'te çizgili/kareli satırları bulup yazıyı satıra kendiliğinden oturtma; tablo hücreleri | Sırada |
-| **B3** | V2 iyileştirmeleri (aralık, eğim, boyut) beceriye de geçer; iki taraf aynı ölçüm tablosuyla sınanır | V2 ile |
+| **B1** | SKILL.md + saf Python çekirdek (Kotlin'le aynı algoritma, aynı `.klm`), PNG ve yeni PDF (çok sayfa), var olan PDF'te form alanına ve konuma yazma, imza alanı reddi, damga ayarı | 1.0'da |
+| **B2** | PDF'te çizgili/kareli satırları ve tablo hücrelerini bulup yazıyı kendiliğinden oturtma | 10 farklı formda yazıların ≥ %95'i doğru satıra/hücreye, taşmadan oturur |
+| **B3** | Kotlin–Python eşliği CI'da: her derlemede iki tarafın profil ve çizim karşılaştırma tablosu (`araclar/capraz.py`) | 1.1'de: 15/15 denetim, tablo CI özetinde |
 
 Her sürümde değişmeyenler: internet yok, dış API yok, imza yok, damga varsayılan açık (ayardan kapanır, K-14).

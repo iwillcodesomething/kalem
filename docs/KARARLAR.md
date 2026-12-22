@@ -407,3 +407,23 @@ CI'da aynı durumun açık lisanslı benzeri ("kareli defter" testi) çalışır
 - Emülatörde yeni test (SurumIkiTest): bağ yönlü profilin kaydedilip açılması, modelin telefonda eğitilmesi
   (süre günlüğe yazılır), yeni yazılışlarla vektörlü yazım, SVG ve PDF.
 - 1.2 (gerçek bitişik sayfa ve doğal yazı sayfası fotoğrafları) 2.0.0'a girmedi; fotoğraflar gelince ayrı sürüm.
+
+## K-27 — Vektör çıktıda harfler dolu katmanlarla (23 Aralık 2026)
+
+- Sorun: V5'te SVG/PDF harfleri kalem vuruşlarıyla çiziyordu; piksel çıktıdan farkı ≈ %23 (hedef < %5, K-25).
+  Fark iki yerden geliyordu: vuruşun sabit koyuluğu ve kalınlığı, mürekkebin yumuşak kenarlarını ve harf içindeki
+  ton değişimini taşıyamıyor.
+- Karar: dışa aktarımda her harf, kendi alfa görüntüsünün eş-değer eğrileriyle (kare yürüyüşü, kapalı çokgen,
+  Douglas–Peucker 0,1 piksel) **dolu** çizilir. Tek eşik %21 fark bırakıyordu; harfin mürekkep değerleri 4 düzeye
+  en iyi biçimde nicemlenir (Lloyd–Max, 256'lık histogram, 30 adım), her düzey bir katman olur: eşik komşu tonların
+  ortası, en açık katmanın eşiği en açık tonun yarısı. Katmanlar açıktan koyuya, saydamlıksız üst üste boyanır
+  (SVG `fill-rule="evenodd"`, PDF `f*`). Baskı farkı tona çarpılır; tonu %2'nin altında kalan katman atılır.
+- Vuruşlar kalır: canlandırma ("Çizimi oynat") ve harfler arası bağ çizgileri hâlâ vuruşla çizilir.
+- Ölçü (`./gradlew :core:vurus`, 6 yazı tipi, aynı K-25 ölçüsü): sayfa farkı **%22,9 → %2,1** (bulanık),
+  %29,6 → %3,7 (ham). Hedef tuttu. PDF'i Cairo ile çizip ölçünce %4,1, Poppler ile %7,3 (kenar yumuşatma farkı).
+- Katman sayısı denemesi (harf düzeyi, ham): 1 → %21, 2 → %10,5, 3 → %7,9, 4 → %5,7, 6 → %5,5. 4 seçildi: 6 katman
+  dosyayı %50 büyütüyor, fark çok az iniyor. Bedeli SVG'de sayfa başına ≈ 400 KB (vuruşlarla ≈ 110 KB); noktalar
+  0,1 piksel duyarlıkla yazılır.
+- Görünmez damga yine yok (piksel deseni vektöre girmez); "yapay üretim" kaydı aynen yazılır.
+- Python aynı katmanları çıkarır (528 katman, köşe köşe en çok 0,001 piksel fark; capraz denetimi 19/19).
+

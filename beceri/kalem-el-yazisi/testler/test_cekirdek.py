@@ -541,12 +541,16 @@ def test_v5_vuruslar_svg_ve_vektor_pdf():
     assert v[0].noktalar[0].y < v[0].noktalar[-1].y
     r = yazici.yaz(b, "Kalem 2", YaziAyari(damga=False, tohum=3, vektor=True))
     assert len(r.vuruslar) >= 6
-    svg = vektor.svg(r.vuruslar, r.goruntu.width, r.goruntu.height, True)
+    svg = vektor.svg(r.vuruslar, r.goruntu.width, r.goruntu.height, True, r.dolgular)
     assert svg.startswith("<?xml") and "<path" in svg and "yapay" in svg
-    pdf = vektor.pdf(r.vuruslar, r.goruntu.width, r.goruntu.height, False)
+    # K-27: harfler dolu katmanlarla (açıktan koyuya, aynı harf aynı numara).
+    assert r.dolgular and 'fill-rule="evenodd"' in svg
+    assert all(d.konturlar and all(k.size >= 6 for k in d.konturlar) for d in r.dolgular)
+    pdf = vektor.pdf(r.vuruslar, r.goruntu.width, r.goruntu.height, False, r.dolgular)
+    assert b"f*\n" in pdf
     assert pdf.startswith(b"%PDF-1.4") and pdf.rstrip().endswith(b"%%EOF")
     import pypdf
     sayfa = pypdf.PdfReader(io.BytesIO(pdf)).pages[0]
     assert abs(float(sayfa.mediabox.width) - 595.28) < 0.01
     r0 = yazici.yaz(b, "Kalem 2", YaziAyari(damga=False, tohum=3))
-    assert not r0.vuruslar and np.array_equal(np.asarray(r0.goruntu), np.asarray(r.goruntu))
+    assert not r0.vuruslar and not r0.dolgular and np.array_equal(np.asarray(r0.goruntu), np.asarray(r.goruntu))

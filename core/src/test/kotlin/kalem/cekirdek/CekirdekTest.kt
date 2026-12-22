@@ -369,10 +369,16 @@ class CekirdekTest {
         assertTrue(svg.startsWith("<?xml") && svg.contains("<path") && svg.contains("yapay"))
         val pdf = VektorCizim.pdf(r, false)
         val metin = String(pdf, Charsets.US_ASCII)
-        assertTrue(metin.startsWith("%PDF-1.4") && metin.trimEnd().endsWith("%%EOF") && " S\n" in metin)
+        assertTrue(metin.startsWith("%PDF-1.4") && metin.trimEnd().endsWith("%%EOF") && "f*\n" in metin)
+        // K-27: harfler dolu katmanlarla; vektör çizim piksel çıktıyla en çok %6 (bulanık) farklı.
+        assertTrue(r.dolgular.isNotEmpty() && "fill-rule=\"evenodd\"" in svg)
+        val mr = (YaziAyari.MAVI shr 16) and 255
+        val pik = FloatArray(r.goruntu.en * r.goruntu.boy) { ((246 - ((r.goruntu.piksel[it] shr 16) and 255)).toFloat() / (246 - mr)).coerceIn(0f, 1f) }
+        val f = VektorCizim.fark(pik, VektorCizim.rasterleSayfa(r), r.goruntu.en, r.goruntu.boy, true)
+        assertTrue(f < 0.06, "vektör farkı $f")
         // Vektör kapalıyken vuruş yok ve çizim aynı.
         val r0 = Yazici.yaz(b, "Kalem 2", YaziAyari(damga = false, tohum = 3))
-        assertTrue(r0.vuruslar.isEmpty())
+        assertTrue(r0.vuruslar.isEmpty() && r0.dolgular.isEmpty())
         assertTrue(r0.goruntu.piksel.contentEquals(r.goruntu.piksel))
     }
 }

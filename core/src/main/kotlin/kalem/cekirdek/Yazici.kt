@@ -66,13 +66,26 @@ class YaziSonucu(
     val satirMetinleri: List<String>,
     /** V5: sayfadaki vuruşlar, yazılış sırasıyla ([YaziAyari.vektor] açıksa; yoksa boş). */
     val vuruslar: List<SayfaVurusu> = emptyList(),
+    /** Harflerin dolu biçimleri, vektör dışa aktarım için ([YaziAyari.vektor] açıksa; yoksa boş). */
+    val dolgular: List<SayfaDolgu> = emptyList(),
 )
 
 /**
  * Sayfada tek bir vuruş: noktalar sayfa pikseli (piksel merkezi tam sayıda), her noktada kalem kalınlığı;
  * [renk] ARGB, [koyuluk] mürekkep yoğunluğu (0..1).
  */
-class SayfaVurusu(val x: FloatArray, val y: FloatArray, val kalinlik: FloatArray, val renk: Int, val koyuluk: Float)
+class SayfaVurusu(
+    val x: FloatArray, val y: FloatArray, val kalinlik: FloatArray, val renk: Int, val koyuluk: Float,
+    /** Harfler arası bağ çizgisi (harfin kendi vuruşu değil). */
+    val bag: Boolean = false,
+)
+
+/** Sayfada bir harfin dolu biçimi: dış çizgileri (kapalı çokgenler, x y sırayla, sayfa pikseli), çift-tek kuralıyla. */
+class SayfaDolgu(
+    val konturlar: List<FloatArray>, val renk: Int, val koyuluk: Float,
+    /** Aynı harfin katmanları aynı numarayı taşır (açıktan koyuya). */
+    val harf: Int = 0,
+)
 
 /**
  * Harf bankasıyla yeni metin yazar.
@@ -142,6 +155,9 @@ object Yazici {
         val model = if (ayar.yeniYazilislar) modelAl(banka, glifler) else null
         val sayfaVuruslari: MutableList<SayfaVurusu>? = if (ayar.vektor) ArrayList() else null
         val vurusOnbellegi = java.util.IdentityHashMap<Glif, List<Vurus>>()
+        val sayfaDolgulari: MutableList<SayfaDolgu>? = if (ayar.vektor) ArrayList() else null
+        var harfSayaci = 0
+        val konturOnbellegi = java.util.IdentityHashMap<Glif, List<Triple<Float, Float, List<FloatArray>>>>()
 
         fun gauss(): Float {
             // Box–Muller; uçları kırpılmış.
@@ -279,6 +295,19 @@ object Yazici {
                                 }
                                 sayfaVuruslari.add(SayfaVurusu(vx, vy, vw, ayar.murekkep, (v.koyuluk * y.baski).coerceIn(0f, 1f)))
                             }
+                            harfSayaci++
+                            // Katmanlar: açıktan koyuya eş-değer dolgular (yumuşak kenar ve baskı farkı da vektöre geçsin).
+                            for ((esik, ton, kl) in konturOnbellegi.getOrPut(gl) { VektorCizim.katmanlar(gl) }) {
+                                val sayfaKl = kl.map { c ->
+                                    FloatArray(c.size).also { o ->
+                                        for (k in 0 until c.size / 2) {
+                                            val p = ekranNoktasi(gl, solX, taban, olcek, y.aci, c[2 * k], c[2 * k + 1])
+                                            o[2 * k] = p[0]; o[2 * k + 1] = p[1]
+                                        }
+                                    }
+                                }
+                                if (ton * y.baski >= 0.02f) sayfaDolgulari!!.add(SayfaDolgu(sayfaKl, ayar.murekkep, (ton * y.baski).coerceIn(0f, 1f), harfSayaci))
+                            }
                         }
                         val gb = y.girisBag
                         if (gb != null && oncekiCikis != null) {
@@ -293,7 +322,7 @@ object Yazici {
                                     val w = 2f * max(0.8f, yaricap)
                                     // Bağ, önceki harfin son vuruşunun devamıdır (kalem kalkmaz) ama ayrı tutulur.
                                     sayfaVuruslari.add(SayfaVurusu(e[0], e[1], FloatArray(e[0].size) { w }, ayar.murekkep,
-                                        min(oncekiCikis[3], y.baski * koyuluk(gl)).coerceIn(0f, 1f)))
+                                        min(oncekiCikis[3], y.baski * koyuluk(gl)).coerceIn(0f, 1f), bag = true))
                                 }
                             }
                         }
@@ -310,7 +339,7 @@ object Yazici {
         }
         if (ayar.damga) Damga.ekle(g)
         val metinler = satirlar.map { s -> s.joinToString(" ") { k -> k.joinToString("") { it.c.toString() } } }
-        return YaziSonucu(g, eksik, yedek, metinler, sayfaVuruslari ?: emptyList())
+        return YaziSonucu(g, eksik, yedek, metinler, sayfaVuruslari ?: emptyList(), sayfaDolgulari ?: emptyList())
     }
 
     /**

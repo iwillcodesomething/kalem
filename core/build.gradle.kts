@@ -113,6 +113,7 @@ tasks.register<JavaExec>("vurus") {
     mainClass.set("kalem.cekirdek.VurusOlcumKt")
     systemProperty("java.awt.headless", "true")
     System.getenv("KALEM_TEKRAR")?.let { systemProperty("kalem.tekrar", it) }
+    System.getenv("KALEM_KATMAN")?.let { systemProperty("kalem.katman", it) }
     if (System.getenv("KALEM_AYRINTI") != null) systemProperty("kalem.ayrinti", "1")
     maxHeapSize = "3g"
     args(layout.buildDirectory.dir("vurus").get().asFile.path)

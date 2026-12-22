@@ -123,7 +123,12 @@ fun main(args: Array<String>) {
         File(dizin, "kotlin-vurus.txt").writeText(y.vuruslar.joinToString("\n") { v ->
             "%.4f ".format(java.util.Locale.ROOT, v.koyuluk) + v.x.indices.joinToString(" ") { "%.3f,%.3f,%.3f".format(java.util.Locale.ROOT, v.x[it], v.y[it], v.kalinlik[it]) }
         })
-        println("kotlin-vurus.svg: ${y.vuruslar.size} vuruş")
+        File(dizin, "kotlin-dolgu.txt").writeText(y.dolgular.joinToString("\n") { d ->
+            "${d.harf} %.4f|".format(java.util.Locale.ROOT, d.koyuluk) + d.konturlar.joinToString(";") { k ->
+                (0 until k.size / 2).joinToString(" ") { "%.3f,%.3f".format(java.util.Locale.ROOT, k[2 * it], k[2 * it + 1]) }
+            }
+        })
+        println("kotlin-vurus.svg: ${y.vuruslar.size} vuruş, ${y.dolgular.size} dolgu katmanı")
     }
 
     // V3 (bitişik): DancingScript sahte sayfası, ondan Kotlin profili (bağ noktalı, sürüm 3) ve bağlı yazım.

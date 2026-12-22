@@ -116,10 +116,10 @@ def komut_yaz(a):
         s = yazici.yaz(b, metin, ayar)
         en, boy = s.goruntu.width, s.goruntu.height
         if cikis.lower().endswith(".svg"):
-            Path(cikis).write_text(kvektor.svg(s.vuruslar, en, boy, ayar.damga), encoding="utf-8")
+            Path(cikis).write_text(kvektor.svg(s.vuruslar, en, boy, ayar.damga, s.dolgular), encoding="utf-8")
             print(f"SVG yazıldı: {cikis} ({len(s.vuruslar)} vuruş)")
         else:
-            Path(cikis).write_bytes(kvektor.pdf(s.vuruslar, en, boy, ayar.damga))
+            Path(cikis).write_bytes(kvektor.pdf(s.vuruslar, en, boy, ayar.damga, s.dolgular))
             print(f"Vektör PDF yazıldı: {cikis} ({len(s.vuruslar)} vuruş, tek sayfa)")
         eksik, yedek = s.eksikler, s.yedekler
     elif cikis.lower().endswith(".pdf"):

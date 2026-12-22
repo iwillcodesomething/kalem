@@ -231,13 +231,21 @@ Fark: iki görüntü 1 piksel bulanıklaştırılıp mürekkep yoğunluğu fark�
 
 | Yazar | Vuruş | SVG boyutu | Fark (bulanık) | Fark (ham) |
 |---|---|---|---|---|
-| Caveat | 258 | 85 KB | 27.4% | 34.5% |
-| Kalam | 252 | 109 KB | 21.0% | 26.5% |
-| PatrickHand | 240 | 95 KB | 21.5% | 26.9% |
-| IndieFlower | 308 | 121 KB | 23.3% | 31.8% |
-| ArchitectsDaughter | 265 | 124 KB | 22.0% | 28.6% |
-| ShadowsIntoLight | 311 | 129 KB | 21.9% | 29.6% |
-| **Ortalama** | | | 22.9% | 29.6% |
+| Caveat | 258 | 366 KB | 2.1% | 4.0% |
+| Kalam | 252 | 431 KB | 1.8% | 3.2% |
+| PatrickHand | 240 | 377 KB | 1.9% | 3.3% |
+| IndieFlower | 308 | 423 KB | 2.4% | 4.1% |
+| ArchitectsDaughter | 265 | 393 KB | 2.1% | 3.5% |
+| ShadowsIntoLight | 311 | 389 KB | 2.5% | 4.0% |
+| **Ortalama** | | | 2.1% | 3.7% |
+
+- K-27'den sonra: SVG/PDF'te harfler, mürekkep tonlarının 4 düzeyli eş-değer dolgularıyla çizilir (vuruşlar
+  yalnızca canlandırma ve bağ çizgileri için). Önceki vuruş çizimiyle ortalama %22,9 / %29,6 idi.
+- Bağımsız denetim (Caveat sayfası, PDF başka çiziciyle 1600 piksele çizilip aynı ölçü): Cairo ile %4,1 bulanık /
+  %5,3 ham, Poppler ile %7,3 / %8,2. Fark büyük ölçüde çizicilerin kenar yumuşatmasından; Poppler kenarları biraz
+  kalın çiziyor.
+- Bedeli dosya boyutu: SVG sayfa başına ≈ 370–430 KB (vuruşlarla 85–130 KB).
+- Harf düzeyindeki yukarıdaki tablo vuruş çiziminindir (canlandırmanın ölçüsü); değişmedi.
 
 - Ekrem'in gerçek sayfasından (depoda değil) çıkarılan profille vektör PDF yazılabiliyor; sırası gerçek kalem
   verisiyle ölçülmedi.

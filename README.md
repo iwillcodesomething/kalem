@@ -83,6 +83,10 @@ aralığını öğretir.
    yazılışlarından öğrenilen küçük bir modelle yeniden çizilir: aynı harfin iki yazılışı arasındaki oynamanın
    sana özgü biçimi öğrenilir ve her harf bu oynamayla hafifçe bükülür. Böylece örnekte olmayan, ama senin
    elinden çıkmış gibi duran yazılışlar elde edilir. Hazır bir model ya da başkasının yazısı kullanılmaz.
+7. Her harf kalem vuruşlarına da ayrılır (V5): mürekkep inceltilip iskelete indirgenir, vuruşlar harfin okulda
+   öğretilen yazılış sırasıyla dizilir. Yaz ekranındaki **Çizimi oynat** yazıyı kalemle yazılıyormuş gibi
+   gösterir; **SVG** ve **PDF** her boyutta keskin vektör çıktı verir (beceride `--cikis yazi.svg` ya da
+   `--cikis yazi.pdf --vektor`). Vektör çıktıda görünmez damga yoktur; yerine belgeye "yapay üretim" kaydı yazılır.
 
 ## Kurallar
 
@@ -107,6 +111,8 @@ Kötüye kullanım riskine karşı ([docs/ETIK.md](docs/ETIK.md)):
 - Yeni yazılışlar (V4): üretilen ve gerçek yazılışlar karıştırıldığında en yakın komşu yöntemi %46 oranında
   doğru ayırdı (%50 = ayırt edilemez); üretilen yazılışlar 6 yazarın 6'sında doğru yazara atandı. Eğitim
   ≈ 3 sn, model ≈ 4 KB.
+- Vuruş sırası (V5): sırası bilinen vuruşlarla çizilmiş 74 karakterde %95 doğru. Vektör çıktının piksel çıktıdan
+  mürekkep farkı ≈ %23 (ince çizgilerin kenarında; hedef %5 tutmadı).
 
 Gerçek el yazısında harfler her seferinde daha farklıdır; bu ölçüm iyimserdir. Gerçek kâğıt ve telefon
 kamerasıyla sonuç henüz ölçülmedi ([docs/S25-DENEME.md](docs/S25-DENEME.md)).

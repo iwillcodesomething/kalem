@@ -528,3 +528,25 @@ def test_v4_yazilis_modeli_yeni_yazilis_uretir():
     assert np.array_equal(np.asarray(r1.goruntu), np.asarray(r2.goruntu))
     assert not np.array_equal(np.asarray(r1.goruntu), np.asarray(r0.goruntu))
     assert mdl.egit({c: l[:1] for c, l in glifler.items()}) is None
+
+
+def test_v5_vuruslar_svg_ve_vektor_pdf():
+    from kalem import vektor, vurus
+
+    b, _ = kalam()
+    g = b.glifler["k"][0]
+    v = vurus.cikar(g)
+    assert v and all(len(x.noktalar) >= 1 for x in v)
+    # İlk vuruş "k"nin gövdesi: yukarıdan aşağı.
+    assert v[0].noktalar[0].y < v[0].noktalar[-1].y
+    r = yazici.yaz(b, "Kalem 2", YaziAyari(damga=False, tohum=3, vektor=True))
+    assert len(r.vuruslar) >= 6
+    svg = vektor.svg(r.vuruslar, r.goruntu.width, r.goruntu.height, True)
+    assert svg.startswith("<?xml") and "<path" in svg and "yapay" in svg
+    pdf = vektor.pdf(r.vuruslar, r.goruntu.width, r.goruntu.height, False)
+    assert pdf.startswith(b"%PDF-1.4") and pdf.rstrip().endswith(b"%%EOF")
+    import pypdf
+    sayfa = pypdf.PdfReader(io.BytesIO(pdf)).pages[0]
+    assert abs(float(sayfa.mediabox.width) - 595.28) < 0.01
+    r0 = yazici.yaz(b, "Kalem 2", YaziAyari(damga=False, tohum=3))
+    assert not r0.vuruslar and np.array_equal(np.asarray(r0.goruntu), np.asarray(r.goruntu))

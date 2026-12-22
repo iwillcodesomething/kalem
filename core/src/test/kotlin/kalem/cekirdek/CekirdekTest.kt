@@ -349,4 +349,30 @@ class CekirdekTest {
         // Tek yazılışlı harfler yetmez: çift yoksa model kurulmaz.
         assertNull(YazilisModeli.egit(glifler.mapValues { it.value.take(1) }))
     }
+
+    @Test
+    fun vuruslarCizimSirasiylaCikarVeVektorYazilir() {
+        // V5: sırası bilinen vuruşlarla çizilmiş harflerde sıra ve yön geri çıkarılır.
+        var dogru = 0; var toplam = 0
+        for ((hi, c) in "abdefhkmnrstxzAEHKNRT47".withIndex()) {
+            val (g, gercek) = SentetikHarf.ciz(c, java.util.Random(77L + hi))
+            if (SentetikHarf.siraDogru(gercek, Vuruslar.cikar(g))) dogru++
+            toplam++
+        }
+        assertTrue(dogru >= toplam * 85 / 100, "sıra doğru $dogru/$toplam")
+        // Yazıda vuruşlar sayfa koordinatında; SVG ve PDF geçerli.
+        val b = kalam.first
+        val r = Yazici.yaz(b, "Kalem 2", YaziAyari(damga = false, tohum = 3, vektor = true))
+        assertTrue(r.vuruslar.size >= 6, "vuruş ${r.vuruslar.size}")
+        assertTrue(r.vuruslar.all { v -> v.x.all { it in -5f..r.goruntu.en + 5f } && v.y.all { it in -5f..r.goruntu.boy + 5f } })
+        val svg = VektorCizim.svg(r, true)
+        assertTrue(svg.startsWith("<?xml") && svg.contains("<path") && svg.contains("yapay"))
+        val pdf = VektorCizim.pdf(r, false)
+        val metin = String(pdf, Charsets.US_ASCII)
+        assertTrue(metin.startsWith("%PDF-1.4") && metin.trimEnd().endsWith("%%EOF") && " S\n" in metin)
+        // Vektör kapalıyken vuruş yok ve çizim aynı.
+        val r0 = Yazici.yaz(b, "Kalem 2", YaziAyari(damga = false, tohum = 3))
+        assertTrue(r0.vuruslar.isEmpty())
+        assertTrue(r0.goruntu.piksel.contentEquals(r.goruntu.piksel))
+    }
 }

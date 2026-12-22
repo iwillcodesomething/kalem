@@ -8,6 +8,15 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
+import kalem.cekirdek.YaziSonucu
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.Canvas
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -503,6 +512,13 @@ private fun HarflerEkrani(model: KalemModel, profilId: String) {
 @Composable
 private fun YazEkrani(model: KalemModel, profilId: String) {
     val profil = model.profiller.firstOrNull { it.id == profilId }
+    var oynat by remember { mutableStateOf(false) }
+    val svgKaydet = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/svg+xml")) { u ->
+        if (u != null) model.vektorKaydet(u, pdf = false)
+    }
+    val pdfKaydet = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { u ->
+        if (u != null) model.vektorKaydet(u, pdf = true)
+    }
     Sayfa("Yaz", { model.geri() }) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
             Text(profil?.ad ?: "Profil", fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
@@ -572,17 +588,28 @@ private fun YazEkrani(model: KalemModel, profilId: String) {
             }
         }
         model.cikti?.let { c ->
-            Image(
-                bitmap = remember(c) { c.bitmap.asImageBitmap() },
-                contentDescription = "Üretilen el yazısı",
-                contentScale = ContentScale.FillWidth,
-                modifier = Modifier.fillMaxWidth().border(1.dp, Color(0x22000000)),
-            )
+            if (oynat) {
+                CizimCanlandirma(c.sonuc, Modifier.fillMaxWidth().border(1.dp, Color(0x22000000))) { oynat = false }
+            } else {
+                Image(
+                    bitmap = remember(c) { c.bitmap.asImageBitmap() },
+                    contentDescription = "Üretilen el yazısı",
+                    contentScale = ContentScale.FillWidth,
+                    modifier = Modifier.fillMaxWidth().border(1.dp, Color(0x22000000)),
+                )
+            }
             if (c.eksikler.isNotEmpty()) Text("Profilde olmadığı için boş bırakılanlar: ${c.eksikler.joinToString(" ")}", fontSize = 13.sp, color = Color(0xFF9A3412))
             if (c.yedekler.isNotEmpty()) Text("Benzeriyle yazılanlar: ${c.yedekler.joinToString(" ")}", fontSize = 13.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                 OutlinedButton(onClick = { model.galeriyeKaydet() }, modifier = Modifier.weight(1f)) { Text("Galeriye kaydet") }
                 OutlinedButton(onClick = { model.paylas() }, modifier = Modifier.weight(1f)) { Text("Paylaş") }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                OutlinedButton(onClick = { oynat = !oynat }, modifier = Modifier.weight(1f), enabled = c.sonuc.vuruslar.isNotEmpty()) {
+                    Text(if (oynat) "Durdur" else "Çizimi oynat")
+                }
+                OutlinedButton(onClick = { svgKaydet.launch("kalem.svg") }, modifier = Modifier.weight(1f)) { Text("SVG") }
+                OutlinedButton(onClick = { pdfKaydet.launch("kalem.pdf") }, modifier = Modifier.weight(1f)) { Text("PDF") }
             }
             Text(
                 if (c.damgali) "Bu görselde görünmez Kalem damgası ve \"yapay üretim\" kaydı var." else "Damga kapalı: bu görselde Kalem işareti yok.",
@@ -649,5 +676,58 @@ private fun BilgiEkrani(model: KalemModel) {
             fontSize = 14.sp,
         )
         Text("Sürüm ${BuildConfig.VERSION_NAME}", fontSize = 12.sp)
+    }
+}
+
+
+/**
+ * V5: yazıyı vuruş vuruş, kalemle yazılıyormuş gibi çizer. Hız sabittir (sayfa pikseli/saniye); vuruşlar
+ * arasında kalem kalkarken kısa bir duraklama olur.
+ */
+@Composable
+private fun CizimCanlandirma(s: YaziSonucu, modifier: Modifier, bitti: () -> Unit) {
+    // Her vuruşun başladığı zaman (sn) ve toplam süre.
+    val zamanlar = remember(s) {
+        val hiz = 260f
+        var t = 0f
+        s.vuruslar.map { v ->
+            var l = 0f
+            for (k in 1 until v.x.size) l += kotlin.math.hypot(v.x[k] - v.x[k - 1], v.y[k] - v.y[k - 1])
+            val bas = t
+            t += l / hiz + 0.12f
+            bas to l
+        } to t
+    }
+    val (liste, toplam) = zamanlar
+    val ilerleme = remember(s) { Animatable(0f) }
+    LaunchedEffect(s) {
+        ilerleme.snapTo(0f)
+        ilerleme.animateTo(toplam, tween((toplam * 1000).toInt().coerceAtLeast(1), easing = LinearEasing))
+        bitti()
+    }
+    val en = s.goruntu.en.toFloat(); val boy = s.goruntu.boy.toFloat()
+    Canvas(modifier.aspectRatio(en / boy).background(Color.White)) {
+        val o = size.width / en
+        val simdi = ilerleme.value
+        for ((i, v) in s.vuruslar.withIndex()) {
+            val (bas, uzunluk) = liste[i]
+            if (simdi <= bas) break
+            val renk = Color((v.renk and 0x00FFFFFF) or 0xFF000000.toInt()).copy(alpha = v.koyuluk)
+            // Bu vuruşun ne kadarı çizildi (uzunluk cinsinden).
+            var kalan = if (uzunluk <= 0f) 0f else (simdi - bas) * 260f
+            if (v.x.size == 1) {
+                drawCircle(renk, radius = v.kalinlik[0] * o / 2f, center = Offset((v.x[0] + 0.5f) * o, (v.y[0] + 0.5f) * o))
+                continue
+            }
+            for (k in 1 until v.x.size) {
+                val l = kotlin.math.hypot(v.x[k] - v.x[k - 1], v.y[k] - v.y[k - 1])
+                val oran = if (kalan >= l) 1f else (kalan / l).coerceAtLeast(0f)
+                val x1 = v.x[k - 1] + (v.x[k] - v.x[k - 1]) * oran; val y1 = v.y[k - 1] + (v.y[k] - v.y[k - 1]) * oran
+                drawLine(renk, Offset((v.x[k - 1] + 0.5f) * o, (v.y[k - 1] + 0.5f) * o), Offset((x1 + 0.5f) * o, (y1 + 0.5f) * o),
+                    strokeWidth = v.kalinlik[k] * o, cap = StrokeCap.Round)
+                kalan -= l
+                if (kalan <= 0f) break
+            }
+        }
     }
 }

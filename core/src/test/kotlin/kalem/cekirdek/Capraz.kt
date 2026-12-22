@@ -116,6 +116,15 @@ fun main(args: Array<String>) {
         ImageIO.write(Sahte.bufferedImage(y.goruntu), "png", File(dizin, "kotlin-yeni.png"))
         println("kotlin-model.txt: ${m.ciftSayisi} çift, ${m.bilesenler.size} bileşen; kotlin-yeni.png: ${y.goruntu.en}x${y.goruntu.boy}")
     }
+    // V5: aynı profille yazının vuruşları SVG olarak (çizim sırası ve kalınlıklar).
+    run {
+        val y = Yazici.yaz(b, OrnekMetin.DENEME_METNI, YaziAyari(tohum = 7L, damga = false, vektor = true))
+        File(dizin, "kotlin-vurus.svg").writeText(VektorCizim.svg(y, true))
+        File(dizin, "kotlin-vurus.txt").writeText(y.vuruslar.joinToString("\n") { v ->
+            "%.4f ".format(java.util.Locale.ROOT, v.koyuluk) + v.x.indices.joinToString(" ") { "%.3f,%.3f,%.3f".format(java.util.Locale.ROOT, v.x[it], v.y[it], v.kalinlik[it]) }
+        })
+        println("kotlin-vurus.svg: ${y.vuruslar.size} vuruş")
+    }
 
     // V3 (bitişik): DancingScript sahte sayfası, ondan Kotlin profili (bağ noktalı, sürüm 3) ve bağlı yazım.
     // kotlin-bitisik.txt: her satırın raporu ve her yazılışın karakteri, boyutu, tabanı, bağ noktaları.

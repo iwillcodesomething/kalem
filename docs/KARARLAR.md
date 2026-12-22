@@ -358,3 +358,41 @@ CI'da aynı durumun açık lisanslı benzeri ("kareli defter" testi) çalışır
   kapalı; Ekrem açıp kendi yazısında denediğinde karar verilir.
 - Kotlin ve Python aynı modeli bit bit kurar (hizalama tamsayı aritmetiğiyle); çizim en çok 1 ton farklı.
   Python'da eğitim daha yavaş (bir sayfa ≈ 23 sn).
+
+## K-25 — V5: vuruş sırası, SVG ve vektör PDF, çizim canlandırma (22 Aralık 2026)
+
+- Amaç: harfleri piksel olarak değil kalem vuruşları olarak da elde etmek: her boyutta keskin SVG ve vektör PDF,
+  ve yazının kalemle yazılıyormuş gibi canlandırılması.
+- **Vuruş çıkarma:** mürekkep (en koyunun 2/5'i eşik) Zhang–Suen yöntemiyle tek piksellik iskelete inceltilir;
+  merdiven köşelerinde sahte kavşak oluşmasın diye köşegen komşu yalnızca ortak yan komşular boşsa sayılır. İskelet
+  uç ve kavşak noktalarından kenarlara bölünür, kavşaktan çıkan kısa çıkıntılar (kalem kenarı tırtığı) budanır.
+  Kalınlık 3-4 pah uzaklık dönüşümünden okunur. İnceltme uçları kalem yarıçapı kadar kısalttığı için uçlar
+  mürekkebin bittiği yere uzatılır; sivri köşelerde kalan, mürekkebi zaten örtülmüş kısa kollar atılır.
+  Son olarak kalınlık ve koyuluk, yeniden çizilen harfin mürekkep toplamı özgün harfinkine eşit olacak biçimde
+  ayarlanır.
+- **Sıra:** her harf için okulda öğretilen (dik temel harf) yazılışın kaba bir şablonu var (74 karakter: Türkçe
+  küçük ve büyük harfler, q w x, rakamlar). Şablon, yazının yatıklığına uydurulur (-0,4..0,4 arası en iyi
+  oturan), iskeletin her pikseli en yakın şablon vuruşuna etiketlenir (±3 piksel pencerede), kenarlar etiket
+  değişen yerlerden bölünür ve şablon sırasıyla, şablon yönünde dizilir. Birbirine değen ardışık parçalar tek
+  vuruş olur; değmiyorsa kalem kalkar. Şablonu olmayan işaretlerde soldan sağa, en üst-sol uçtan başlayıp
+  kavşakta en az dönen kenarla süren bir kural kullanılır.
+- **Ölçüm** (`./gradlew :core:vurus`): sırası bilinen vuruşlarla "elle" çizilmiş harfler (şablon noktaları
+  rastgele ölçek, yatıklık, titreme ve kalınlıkla yumuşak eğri olarak; 74 karakter × 5). Her gerçek vuruş, onu
+  en çok örten çıkarılan vuruşla karşılaştırılır; çizim zamanı gerçek vuruş boyunca artıyorsa yön, vuruşların
+  ortanca zamanları gerçek sırayla artıyorsa sıra doğrudur. Şablonla **%95,1** (hedef ≥ %90), şablonsuz
+  kuralla %62,2. Hatalar çoğunlukla 8, Q ve f'de.
+  Bu test şablonlardan üretildiği için iyimserdir: kişi harfi okuldaki sıradan farklı yazıyorsa (ör. solak, kendi
+  alışkanlığı) sıra yanlış çıkar. Gerçek kalem verisiyle (S Pen) ölçülmedi.
+- **Vektör çıktı:** sayfadaki her vuruş Douglas–Peucker ile sadeleştirilip kalınlığı %15'ten çok değişmeyen,
+  yuvarlak uçlu parçalara bölünür. SVG ve tek sayfalık PDF (A4 genişliğinde) çekirdekte, dış kütüphanesiz yazılır;
+  mürekkep yoğunluğu rengin beyazla karışımıyla verilir (saydamlık gerekmez). Bağ çizgileri de vuruştur.
+- **Damga:** görünmez damga piksel desenidir, vektör çıktıya konamaz. Damga açıkken SVG'ye ve PDF bilgisine
+  "yapay üretim, el yazısı taklidi" kaydı yazılır; beceri bunu kullanıcıya söyler.
+- **Fark ölçümü:** aynı metnin piksel çıktısı ile dışa aktarılan vektör çiziminin mürekkep farkı (iki görüntü
+  1 piksel bulanıklaştırılıp |fark| toplamı / mürekkep toplamı) ≈ **%23** (harf düzeyinde %20). Hedef (< %5)
+  tutmuyor. Yazılar aynı ve aynı yerde (kayma yok), fark ince çizgilerin kenarında: piksel çıktının yumuşak
+  kenarları, kalınlıktaki yarım piksellik oynamalar ve yumuşatma. Bu ölçü ince çizgilerde çok katıdır; daha
+  uygun bir görsel ölçü (ör. insan karşılaştırması) gerekiyor.
+- **Uygulama:** Yaz ekranında "Çizimi oynat" (vuruşlar sırayla, sabit hızla, kalem kalkarken kısa duraklamayla),
+  "SVG" ve "PDF" düğmeleri. Beceride `yaz --cikis yazi.svg` ve `yaz --cikis yazi.pdf --vektor`.
+- Kotlin ve Python aynı vuruşları çıkarır (257 vuruş, nokta nokta en çok 0,001 piksel fark).

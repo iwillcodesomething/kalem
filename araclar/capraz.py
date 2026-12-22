@@ -171,6 +171,32 @@ if (dizin / "kotlin-model.txt").exists():
     print(f"model: python {pm.cift_sayisi} çift {len(p_bil)} bileşen, kotlin {k_cift} çift {len(k_bil)} bileşen, bit bit aynı {ayni_model}")
     kontrol("Yazılış modeli (V4)", ayni_model, f"{k_cift} çift, {len(k_bil)} bileşen, bit bit aynı" if ayni_model else "farklı")
     karsilastir(kb, "kotlin-yeni.png", True, yeni_yazilislar=True)
+
+# --- V5: vuruşlar (sıra, noktalar, kalınlık) SVG üzerinden ---
+if (dizin / "kotlin-vurus.svg").exists():
+    import re
+
+    from kalem import vektor
+
+    yv = yazici.yaz(kb, om.DENEME_METNI, YaziAyari(tohum=7, damga=False, vektor=True))
+    p_svg = vektor.svg(yv.vuruslar, yv.goruntu.width, yv.goruntu.height, True)
+    k_svg = (dizin / "kotlin-vurus.svg").read_text(encoding="utf-8")
+
+    kv = [[[float(c) for c in nk.split(",")] for nk in sat.split(" ")[1:]] for sat in
+          (dizin / "kotlin-vurus.txt").read_text().split("\n") if sat.strip()]
+    ayni_yapi = len(kv) == len(yv.vuruslar)
+    en_buyuk = 0.0
+    if ayni_yapi:
+        for v, k in zip(yv.vuruslar, kv):
+            if v.x.size != len(k):
+                ayni_yapi = False
+                break
+            for i, (x, y_, w) in enumerate(k):
+                en_buyuk = max(en_buyuk, abs(float(v.x[i]) - x), abs(float(v.y[i]) - y_), abs(float(v.kalinlik[i]) - w))
+    print(f"vuruşlar: python {len(yv.vuruslar)}, kotlin {len(kv)}, aynı yapı {ayni_yapi}, en büyük fark {en_buyuk:.3f} px;"
+          f" SVG metni aynı {p_svg == k_svg}")
+    kontrol("Vuruşlar ve çizim sırası (V5)", ayni_yapi and en_buyuk <= 0.05,
+            f"{len(kv)} vuruş, nokta nokta aynı sıra, en büyük fark {en_buyuk:.3f} px" if ayni_yapi else "farklı")
 if (dizin / "python-profil-kotlin.png").exists():
     karsilastir(b, "python-profil-kotlin.png", True)
 

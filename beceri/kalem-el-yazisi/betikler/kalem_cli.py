@@ -108,7 +108,21 @@ def komut_yaz(a):
         _hata(hata)
     ayar = _ayar(a)
     cikis = a.cikis
-    if cikis.lower().endswith(".pdf"):
+    if cikis.lower().endswith(".svg") or (cikis.lower().endswith(".pdf") and a.vektor):
+        # V5: vuruşlardan vektör çizim (her boyutta keskin, çizim sırası korunur).
+        from kalem import vektor as kvektor
+
+        ayar.vektor = True
+        s = yazici.yaz(b, metin, ayar)
+        en, boy = s.goruntu.width, s.goruntu.height
+        if cikis.lower().endswith(".svg"):
+            Path(cikis).write_text(kvektor.svg(s.vuruslar, en, boy, ayar.damga), encoding="utf-8")
+            print(f"SVG yazıldı: {cikis} ({len(s.vuruslar)} vuruş)")
+        else:
+            Path(cikis).write_bytes(kvektor.pdf(s.vuruslar, en, boy, ayar.damga))
+            print(f"Vektör PDF yazıldı: {cikis} ({len(s.vuruslar)} vuruş, tek sayfa)")
+        eksik, yedek = s.eksikler, s.yedekler
+    elif cikis.lower().endswith(".pdf"):
         r = kpdf.yeni_pdf(b, metin, cikis, ayar)
         print(f"PDF yazıldı: {cikis} ({r['sayfa']} sayfa)")
         eksik, yedek = r["eksikler"], r["yedekler"]
@@ -126,7 +140,11 @@ def komut_yaz(a):
         print("Profilde olmadığı için boş bırakılanlar: " + " ".join(sorted(set(eksik))))
     if yedek:
         print("Benzeriyle yazılanlar: " + " ".join(sorted(set(yedek))))
-    print("Görünmez damga: " + ("KAPALI" if a.damgasiz else "açık"))
+    if a.cikis.lower().endswith(".svg") or (a.cikis.lower().endswith(".pdf") and getattr(a, "vektor", False)):
+        print("Vektör çıktıda görünmez damga yok; " + ("üretim kaydı da kapalı." if a.damgasiz
+                                                       else "belgeye \"yapay üretim\" kaydı yazıldı."))
+    else:
+        print("Görünmez damga: " + ("KAPALI" if a.damgasiz else "açık"))
     if a.stilsiz:
         print("Öğrenilmiş yazma stili: KAPALI (varsayılan aralıklar)")
     if a.tum_yazilislar:
@@ -403,11 +421,13 @@ def main(argv=None):
         q.add_argument("--yeni-yazilislar", action="store_true",
                        help="V4: her harfi kişinin kendi yazılışlarından öğrenilen modelle yeni bir yazılışa çevirir")
 
-    yz = alt.add_parser("yaz", help="metni el yazısıyla PNG ya da yeni PDF olarak yazar")
+    yz = alt.add_parser("yaz", help="metni el yazısıyla PNG, SVG ya da yeni PDF olarak yazar")
     yazi_secenekleri(yz)
+    yz.add_argument("--vektor", action="store_true",
+                    help="V5: PDF'i piksel yerine kalem vuruşlarından vektör çizer (tek sayfa); .svg çıkış zaten vektördür")
     yz.add_argument("--metin")
     yz.add_argument("--metin-dosyasi")
-    yz.add_argument("--cikis", required=True, help=".png ya da .pdf")
+    yz.add_argument("--cikis", required=True, help=".png, .svg ya da .pdf")
     yz.set_defaults(f=komut_yaz)
 
     inc = alt.add_parser("incele", help="PDF'in sayfa boyutlarını, form alanlarını ve metin konumlarını döker")

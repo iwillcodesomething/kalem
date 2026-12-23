@@ -407,3 +407,14 @@ CI'da aynı durumun açık lisanslı benzeri ("kareli defter" testi) çalışır
 - Emülatörde yeni test (SurumIkiTest): bağ yönlü profilin kaydedilip açılması, modelin telefonda eğitilmesi
   (süre günlüğe yazılır), yeni yazılışlarla vektörlü yazım, SVG ve PDF.
 - 1.2 (gerçek bitişik sayfa ve doğal yazı sayfası fotoğrafları) 2.0.0'a girmedi; fotoğraflar gelince ayrı sürüm.
+
+## K-36 — Satır başı oynaması doğal yazıdan (23 Aralık 2026)
+
+**Karar:** profilde en az üç kelimeli satır (doğal yazı sayfası) varsa satır başının oynaması yalnızca o
+satırlardan öğrenilir; yoksa eskisi gibi tüm satırlardan (Kotlin ve Python aynı).
+
+**Neden:** örnek sayfanın satırları a, ö, A, Ö, 0 ve "." ile başlıyor; ilk karakterin mürekkep başlangıcı
+karakterden karaktere değiştiği için satır başı olduğundan oynak ölçülüyordu (Kalam'da 0,307; gerçek 0,198).
+
+**Sonuç:** Kalam yazma davranışı farkı %15 → %9; Caveat %11 → %12 (ölçüm oynaması), Patrick Hand değişmedi.
+Kotlin–Python eşliği 18/18 (eşlik denetimi Python tarafında bir değişken çakışmasını yakaladı, düzeltildi).

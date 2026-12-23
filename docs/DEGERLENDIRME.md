@@ -75,11 +75,17 @@ V2 ilk yayımlandığında verilen %7, 5 tohumluk iyi bir ölçümdü.
 
 **Yazı tipi yazarları** (örnek sayfa + doğal yazı sayfası; "gerçek" bağımsız bir sayfadan; ayrıntı `olcum.md`):
 
-| Yazar (harf boşluğu, satır eğimi) | V1 fark | V2 fark |
-|---|---|---|
-| Caveat (dar, ±1,2°) | %39 | %12 |
-| Kalam (geniş, ±0,4°) | %56 | %16 |
-| Patrick Hand (orta, ±2,0°) | %31 | %31 |
+| Yazar (harf boşluğu, satır eğimi) | V1 fark | V2 fark | K-36 sonrası |
+|---|---|---|---|
+| Caveat (dar, ±1,2°) | %35 | %11 | %12 |
+| Kalam (geniş, ±0,4°) | %39 | %15 | **%9** |
+| Patrick Hand (orta, ±2,0°) | %28 | %28 | %28 |
+
+K-36: satır başı oynaması, kelimeli (doğal yazı) satır varsa yalnızca onlardan öğrenilir (Kalam satır başı:
+gerçek 0,198, önce 0,307, sonra 0,167). Patrick Hand'deki kalan fark yazı tipi yapaylığı: deneme sayfalarında
+satır başı hiç oynamıyor, ölçülen oynama yalnızca ilk harfin yazı tipindeki sol boşluğu (B, A, Y, P… harften
+harfe farklı); gerçek bir yazarda satır başı gerçekten oynar. Ekrem'in sayfasında (yalnızca örnek sayfa,
+kelimeli satır yok) değişiklik yok.
 
 Kelime içi harf aralığı V2'de gerçeğe %5–15 yakın (Kalam: gerçek 1,00, V1 0,21, V2 0,97). Patrick Hand'de
 bütün özellikler iyileşti; yalnız satır başı oynaması (gerçek 0,08, V2 0,30) fazla tahmin edildi, çünkü

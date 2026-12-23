@@ -54,7 +54,8 @@ Profil dosyası senin el yazını taşır; herkese açık bir yere koyma.
 `beceri/kalem-el-yazisi/` klasörü, Claude gibi beceri destekleyen yapay zekâ ajanlarının kullanabileceği bir
 beceridir. Aynı yerel algoritmayla örnek sayfa fotoğrafından profil (`.klm`, uygulamayla ortak) çıkarır,
 metni el yazısıyla PNG'ye ya da yeni bir PDF'e yazar, var olan bir PDF'te form alanlarını, yazı çizgilerini,
-tablo hücrelerini ve verilen konumları doldurur. İmza alanına yazmaz. İnternet ya da dış API kullanmaz.
+tablo hücrelerini ve verilen konumları doldurur; taranmış (resim) formlarda da çizgi ve hücreleri bulur. İmza
+alanına yazmaz. İnternet ya da dış API kullanmaz.
 
 Becerinin **kör test** aracı (`kor-test`), gerçek ve üretilmiş satırları karışık bir PDF'e koyar; cevap anahtarı
 ayrı dosyadadır. Böylece Kalem'in yazısının senin yazından ayırt edilip edilemediğini kendin sınayabilirsin.

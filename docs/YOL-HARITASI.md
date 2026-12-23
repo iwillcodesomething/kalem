@@ -26,6 +26,7 @@ de olacak; PDF üstünde çalışacak. Beceri `beceri/kalem-el-yazisi/` klasör�
 |---|---|---|
 | **B1** | SKILL.md + saf Python çekirdek (Kotlin'le aynı algoritma, aynı `.klm`), PNG ve yeni PDF (çok sayfa), var olan PDF'te form alanına ve konuma yazma, imza alanı reddi, damga ayarı | 1.0'da |
 | **B2** | PDF'te çizgili/kareli satırları ve tablo hücrelerini bulup yazıyı kendiliğinden oturtma | 10 farklı formda yazıların ≥ %95'i doğru satıra/hücreye, taşmadan oturur. Dal `b2-pdf-duzen`: 48/48 (K-22) |
+| **B2.1** (dal `b2-taranmis`) | Taranmış (resim) PDF formlarında da çizgi ve hücre bulma | Aynı 10 form taranmış gibi (eğik, gürültülü, JPEG): 48/48 bulundu ve yerine oturdu (K-31); etiket okunamadığından imza yeri yapay zekâya bırakılır |
 | **B3** | Kotlin–Python eşliği CI'da: her derlemede iki tarafın profil ve çizim karşılaştırma tablosu (`araclar/capraz.py`) | 1.1'de: 15/15 denetim, tablo CI özetinde |
 
 Her sürümde değişmeyenler: internet yok, dış API yok, imza yok, damga varsayılan açık (ayardan kapanır, K-14).

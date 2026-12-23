@@ -112,8 +112,11 @@ etiket varsa etiketin sağına ya da altına) oturur, koordinat hesaplamak gerek
 - Form alanına yazılınca alanın kutusu kaldırılır ve yazı sayfaya işlenir (alan artık doldurulabilir değil).
 - Hangi çizginin ya da hücrenin hangi etikete ait olduğunu `metinler`deki konumlardan çıkar (etiket çizginin solunda
   ya da hücrenin içinde/üstündedir). Numaralar sayfa başına, yukarıdan aşağı ve soldan sağadır.
-- Çizgi ve hücre yalnızca PDF'in kendi çizimlerinden bulunur; taranmış (resim) PDF'te liste boş gelir, o zaman
-  konum (`x`, `y`) kullan.
+- Taranmış (resim) PDF'te çizgi ve hücreler sayfa resminden bulunur (`sayfalar` kaydında `taranmis: true`). O zaman
+  sayfada okunabilir metin yoktur: `metinler` boş, `imza_alani` `null` (bilinmiyor) gelir. Hangi çizginin neye ait
+  olduğunu sayfanın görüntüsüne bakarak çıkar; imza, paraf ya da "imza" yazan bir yerin çizgisine veya hücresine
+  **yazma** (Kalem bunu taramada kendisi anlayamaz). Eğri ya da 90° döndürülmüş taramalarda liste boş gelebilir;
+  o zaman konum (`x`, `y`) kullan.
 - İmza alanları, imza çizgileri ve imza hücreleri (`imza_alani: true`) reddedilir.
 
 ```

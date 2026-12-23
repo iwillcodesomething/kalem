@@ -227,3 +227,165 @@ def test_tablo_disi_cizgi_hucre_kenari_sayilmaz():
     bilgi = kpdf.incele(io.BytesIO(veri))
     assert bilgi["cizgiler"] == []
     assert len(bilgi["hucreler"]) == 12
+
+
+# --- B2.1: taranmış (resim) formlar (K-31) ---
+
+class PilTuval:
+    """Formların kullandığı reportlab tuval çağrılarını bir PIL resmine çizer (taranmış form üretmek için)."""
+
+    def __init__(self, dpi=200):
+        from PIL import Image, ImageDraw
+        self.o = dpi / 72.0
+        self.img = Image.new("L", (round(A4[0] * self.o), round(A4[1] * self.o)), 255)
+        self.d = ImageDraw.Draw(self.img)
+        self.m = [1, 0, 0, 1, 0, 0]
+        self.yigin = []
+        self.formlar = {}
+        self.kayit = None
+        self.renk = 0
+
+    def _p(self, x, y):
+        a, b, c, d, e, f = self.m
+        X, Y = a * x + c * y + e, b * x + d * y + f
+        return X * self.o, (A4[1] - Y) * self.o
+
+    def setFont(self, *_):
+        pass
+
+    def setStrokeColorRGB(self, r, g, b):
+        self.renk = round(255 * (0.299 * r + 0.587 * g + 0.114 * b))
+
+    def line(self, x0, y0, x1, y1):
+        if self.kayit is not None:
+            self.kayit.append(("line", x0, y0, x1, y1))
+            return
+        self.d.line([self._p(x0, y0), self._p(x1, y1)], fill=self.renk, width=max(1, round(0.8 * self.o)))
+
+    def rect(self, x, y, w, h, stroke=1, fill=0):
+        if self.kayit is not None:
+            self.kayit.append(("rect", x, y, w, h, stroke, fill))
+            return
+        a, b = self._p(x, y), self._p(x + w, y + h)
+        kutu = [min(a[0], b[0]), min(a[1], b[1]), max(a[0], b[0]), max(a[1], b[1])]
+        if fill:
+            self.d.rectangle(kutu, fill=self.renk)
+        if stroke:
+            self.d.rectangle(kutu, outline=self.renk, width=max(1, round(0.8 * self.o)))
+
+    def drawString(self, x, y, t):
+        X, Y = self._p(x, y)
+        self.d.text((X, Y - 10 * self.o), t, fill=0, font_size=round(10 * self.o))
+
+    def saveState(self):
+        self.yigin.append(list(self.m))
+
+    def restoreState(self):
+        self.m = self.yigin.pop()
+
+    def translate(self, x, y):
+        a, b, c, d, e, f = self.m
+        self.m = [a, b, c, d, a * x + c * y + e, b * x + d * y + f]
+
+    def scale(self, sx, sy):
+        a, b, c, d, e, f = self.m
+        self.m = [a * sx, b * sx, c * sy, d * sy, e, f]
+
+    def beginForm(self, ad):
+        self.kayit = []
+        self._ad = ad
+
+    def endForm(self):
+        self.formlar[self._ad], self.kayit = self.kayit, None
+
+    def doForm(self, ad):
+        for k in self.formlar[ad]:
+            getattr(self, k[0])(*k[1:])
+
+
+def _taranmis_pdf(form, aci=0.4, kalite=75, tohum=0):
+    """Formu 200 dpi resim olarak çizer, hafif eğer, gürültü ve JPEG ekler, tam sayfa resim PDF'i yapar."""
+    import numpy as np
+    from PIL import Image
+    from reportlab.lib.utils import ImageReader
+
+    t = PilTuval()
+    hedef = form(t)
+    img = t.img.rotate(aci, resample=Image.BILINEAR, fillcolor=255)
+    r = np.random.default_rng(tohum)
+    a = np.asarray(img, np.float32) * 0.93 + 8 + r.normal(0, 6, (img.height, img.width))
+    img = Image.fromarray(np.clip(a, 0, 255).astype(np.uint8))
+    b = io.BytesIO()
+    img.save(b, "JPEG", quality=kalite)
+    b.seek(0)
+    o = io.BytesIO()
+    c = canvas.Canvas(o, pagesize=A4)
+    c.drawImage(ImageReader(b), 0, 0, A4[0], A4[1])
+    c.showPage()
+    c.save()
+    return o.getvalue(), hedef
+
+
+def _eslestir_tarama(bilgi, tur, h):
+    """Taramada konumlar biraz oynar: çizgide 1,5 mm, hücrede 1,5 mm pay."""
+    if tur == "cizgi":
+        x0, y, x1 = h
+        for c in bilgi["cizgiler"]:
+            if abs(c["y"] - y) < 1.5 and abs(c["x"] - x0) < 2.5 and abs(c["x"] + c["en"] - x1) < 2.5:
+                return c
+    else:
+        x0, y0, x1, y1 = h
+        for c in bilgi["hucreler"]:
+            if abs(c["x"] - x0) < 1.5 and abs(c["y"] - y0) < 1.5 and abs(c["x"] + c["en"] - x1) < 1.5 and abs(c["y"] + c["boy"] - y1) < 1.5:
+                return c
+    return None
+
+
+def test_taranmis_formlarda_cizgi_ve_hucre_bulunur(profil, tmp_path):
+    toplam = bulunan = yerinde = fazla = 0
+    for fi, form in enumerate(FORMLAR):
+        veri, hedefler = _taranmis_pdf(form, aci=(-0.5, 0.3, 0.6)[fi % 3], tohum=fi)
+        yol = tmp_path / f"tarama{fi}.pdf"
+        yol.write_bytes(veri)
+        bilgi = kpdf.incele(str(yol))
+        assert bilgi["sayfalar"][0]["taranmis"]
+        yerlesimler = []
+        eslesen = set()
+        for tur, h in hedefler:
+            toplam += 1
+            e = _eslestir_tarama(bilgi, tur, h)
+            if e is None:
+                print("bulunamadı", form.__name__, tur, h)
+                continue
+            bulunan += 1
+            eslesen.add((tur, e[tur]))
+            yerlesimler.append((tur, h, kpdf.Yerlesim(metin="Ali Veli 123", sayfa=1, **{tur: e[tur]})))
+        # Form çizgili defter sayfası değilse fazladan bulunan çizgi/hücre olmamalı.
+        if form is not form_cizgili_sayfa:
+            fazla += len(bilgi["cizgiler"]) + len(bilgi["hucreler"]) - len(eslesen)
+        if yerlesimler:
+            r = kpdf.pdfe_yaz(profil, str(yol), [y for *_, y in yerlesimler], tmp_path / f"tcikti{fi}.pdf")
+            for (tur, h, _), ry in zip(yerlesimler, r["yazilan"]):
+                ok = _yerinde_tarama(ry, tur, h)
+                yerinde += ok
+                if not ok:
+                    print("yerinde değil", form.__name__, tur, h, ry)
+        assert all(c["imza_alani"] is None for c in bilgi["cizgiler"] + bilgi["hucreler"])
+    print(json.dumps({"hedef": toplam, "bulunan": bulunan, "yerinde": yerinde, "fazla": fazla}))
+    assert bulunan / toplam >= 0.95, (bulunan, toplam)
+    assert yerinde / toplam >= 0.95, (yerinde, toplam)
+
+
+def _yerinde_tarama(r, tur, h):
+    x, y, en, boy = r["x"], r["y"], r["en"], r["boy"]
+    if tur == "cizgi":
+        x0, cy, x1 = h
+        return x >= x0 - 2 and x + en <= x1 + 2 and y + boy <= cy + 2 and y + boy >= cy - 5 and y >= cy - 12
+    x0, y0, x1, y1 = h
+    return x >= x0 - 1 and y >= y0 - 1 and x + en <= x1 + 1 and y + boy <= y1 + 1
+
+
+def test_vektor_sayfada_taranmis_degil():
+    veri, _ = _pdf(form_cizgiler)
+    bilgi = kpdf.incele(io.BytesIO(veri))
+    assert not bilgi["sayfalar"][0]["taranmis"]

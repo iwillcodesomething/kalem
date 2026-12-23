@@ -497,3 +497,21 @@ CI'da aynı durumun açık lisanslı benzeri ("kareli defter" testi) çalışır
 - Sonuç: dönüş farkı 30,6° (düz) → 14,0° (%54); uçlardaki açı farkı değişmedi (%60). Bölme oranları ve Ekrem'in
   sayfası (142/142) değişmedi. Python aynı çizer (capraz 18/18).
 
+## K-31 — B2.1: taranmış PDF formunda çizgi ve hücre bulma (23 Aralık 2026)
+
+- Sorun: B2 (K-22) çizgi ve hücreleri yalnızca PDF'in çizim komutlarından buluyordu; taranmış (sayfa resmi olan)
+  formlarda liste boş geliyordu. Gerçek formların çoğu taranmış.
+- Karar: sayfada hiç çizim yoksa ve sayfanın en az yarısını kaplayan bir resim varsa çizgiler resmin
+  piksellerinden bulunur. Koyu: zeminden (90. yüzdelik) belirgin koyu (zeminin %12'si, en az 30 ton) her piksel;
+  böylece açık renkli defter satırları da sayılır. Eğiklik −2°..2° arasında 0,05° adımla, yatay izdüşümü en keskin
+  yapan açıdan bulunur, resim düzeltilir. Her satırda 0,5 mm'lik boşlukları kapatılmış koyu koşular, komşu
+  satırlarda üst üste binenler birleştirilerek (merdivenleşmiş hafif eğik çizgi dahil) parça olur; 1,5 mm'den ince
+  ve 5 mm'den uzun parçalar çizgidir. Dikey çizgiler aynı yöntemle devrik resimde. Sonra hücre ve yazı çizgisi
+  bulma B2'deki gibi (düzeltilmiş çerçevede); her çizgi ve hücre merkezinden özgün (eğik) yerine kaydırılır.
+- Taramada etiket okunamaz: `imza_alani` bilinmiyor (`null`) olarak döner; beceri yapay zekâya sayfanın
+  görüntüsüne bakıp imza yerine yazmamasını söyler. Yalnız bir isimden oluşan imza benzeri metin zaten reddedilir.
+- Ölçüm: B2'nin 10 formu 200 dpi resim olarak çizilip −0,5°/0,3°/0,6° eğildi, gürültü (σ 6) ve JPEG 75 eklendi, tam
+  sayfa resim PDF'i yapıldı: 48 hedefin **48'i** bulundu ve yazı 48'inde de yerine oturdu; fazladan bulunan 1
+  (`testler/test_pdf_duzen.py`). Sayfa başına ≈ 2 sn.
+- Sınır: 90° döndürülmüş resim, eğri ya da perspektifli (telefonla çekilmiş) sayfa, çok soluk çizgi denenmedi.
+

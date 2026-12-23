@@ -177,11 +177,16 @@ def birlestir(olcumler: list[Olcum]) -> Stil | None:
     olcekler = [float(F32(x) / F32(xy_ort)) for x in xyler] if xy_ort is not None and xy_ort > 0 else []
     araliklar = [a for o in olcumler for a in o.satir_araliklari]
     # Satır başı oynaması her sayfanın kendi ortancasına göre ölçülür (iki sayfanın kenar boşluğu farklı olabilir).
+    # Örnek sayfa satırları farklı karakterlerle başlar; kelimeli en az üç satır varsa satır başı yalnızca
+    # onlardan ölçülür (K-36).
+    yalniz_kelimeli = sum(1 for o in olcumler for s in o.satirlar if s.kelime_bosluklari) >= 3
     sol_kenarlar = []
     for o in olcumler:
-        m = ortanca([s.sol_x for s in o.satirlar])
-        m = 0.0 if m is None else m
-        sol_kenarlar += [float(F32(s.sol_x) - F32(m)) for s in o.satirlar]
+        secilen = [s for s in o.satirlar if s.kelime_bosluklari] if yalniz_kelimeli else o.satirlar
+        m = ortanca([s.sol_x for s in secilen])
+        if m is None:
+            m = 0.0
+        sol_kenarlar += [float(F32(s.sol_x) - F32(m)) for s in secilen]
 
     bosluklar = [b.bosluk for b in harf]
     ha = ortanca(bosluklar)

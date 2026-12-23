@@ -552,3 +552,14 @@ gerekiyordu. 840 dp, Android'in "geniş pencere" sınırı.
 
 **Sınama:** emülatörde `GenisEkranTest`: 1280×800 dp'de iki sütun var ve "Yaz" sonrası yazı sağ sütunda;
 400×800 dp'de tek sütun. Gerçek Tab S10+'ta denenmedi.
+
+## K-36 — Satır başı oynaması doğal yazıdan (23 Aralık 2026)
+
+**Karar:** profilde en az üç kelimeli satır (doğal yazı sayfası) varsa satır başının oynaması yalnızca o
+satırlardan öğrenilir; yoksa eskisi gibi tüm satırlardan (Kotlin ve Python aynı).
+
+**Neden:** örnek sayfanın satırları a, ö, A, Ö, 0 ve "." ile başlıyor; ilk karakterin mürekkep başlangıcı
+karakterden karaktere değiştiği için satır başı olduğundan oynak ölçülüyordu (Kalam'da 0,307; gerçek 0,198).
+
+**Sonuç:** Kalam yazma davranışı farkı %15 → %9; Caveat %11 → %12 (ölçüm oynaması), Patrick Hand değişmedi.
+Kotlin–Python eşliği 18/18 (eşlik denetimi Python tarafında bir değişken çakışmasını yakaladı, düzeltildi).

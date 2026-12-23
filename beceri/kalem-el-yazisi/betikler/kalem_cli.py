@@ -184,9 +184,11 @@ def komut_denetle(a):
         print("Kalem üretim kaydı: " + ("var" if kpdf.uretim_kaydi_var_mi(str(yol)) else "yok"))
         return
     veri = yol.read_bytes()
-    guc, bulundu = damga.denetle(Image.open(io.BytesIO(veri)))
+    guc, bulundu, olcek = damga.denetle_olcekli(Image.open(io.BytesIO(veri)))
     kayit = damga.png_kaydi_oku(veri) if veri[:8] == b"\x89PNG\r\n\x1a\n" else None
     print(f"Görünmez damga gücü: {guc:.1f} (eşik 7) → {'bulundu' if bulundu else 'bulunamadı'}")
+    if bulundu and abs(olcek - 1) > 0.005:
+        print(f"Görsel özgün boyutunun ≈ {olcek:.2f} katına yeniden boyutlandırılmış.")
     print(f"PNG kaydı: {kayit or 'yok'}")
 
 

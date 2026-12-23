@@ -93,8 +93,16 @@ class CekirdekTest {
         assertTrue(Damga.denetle(j.width, j.height, Sahte.argb(j)).bulundu)
         val kirp = img.getSubimage(13, 29, img.width - 40, img.height - 50)
         assertTrue(Damga.denetle(kirp.width, kirp.height, Sahte.argb(kirp)).bulundu)
+        // K-29: küçültülmüş (ve sonra sıkıştırılmış) görselde de bulunur, ölçeği kestirilir.
+        for (o in listOf(0.5, 0.7)) {
+            val k = Sahte.jpeg(Sahte.olcekle(img, o), 0.8f)
+            val d = Damga.denetle(k.width, k.height, Sahte.argb(k))
+            assertTrue(d.bulundu && kotlin.math.abs(d.olcek - o) < 0.01, "ölçek $o: güç ${d.guc} ölçek ${d.olcek}")
+        }
         val damgasiz = Sahte.bufferedImage(Yazici.yaz(banka, OrnekMetin.DENEME_METNI, YaziAyari(tohum = 9, damga = false)).goruntu)
         assertTrue(!Damga.denetle(damgasiz.width, damgasiz.height, Sahte.argb(damgasiz)).bulundu)
+        val dk = Sahte.olcekle(damgasiz, 0.5)
+        assertTrue(!Damga.denetle(dk.width, dk.height, Sahte.argb(dk)).bulundu)
         val ornek = Sahte.sayfa("Caveat", OrnekMetin.METIN, 4L, Sahte.Bozulma.HAFIF)
         assertTrue(!Damga.denetle(ornek.width, ornek.height, Sahte.argb(ornek)).bulundu)
     }

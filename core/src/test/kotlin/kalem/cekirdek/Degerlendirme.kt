@@ -106,8 +106,8 @@ fun main(args: Array<String>) {
     // --- Damga ---
     rapor.appendLine("\n## 3. Görünmez damga\n")
     rapor.appendLine("Eşik: güç ≥ ${Damga.ESIK}.\n")
-    rapor.appendLine("| Durum | Güç | Bulundu |")
-    rapor.appendLine("|---|---|---|")
+    rapor.appendLine("| Durum | Güç | Bulundu | Ölçek |")
+    rapor.appendLine("|---|---|---|---|")
     val cikti = Yazici.yaz(b1["Kalam"]!!, OrnekMetin.DENEME_METNI, YaziAyari(tohum = 3L, kagit = Kagit.CIZGILI))
     val img = Sahte.bufferedImage(cikti.goruntu)
     ImageIO.write(img, "png", File(dizin, "cikti-cizgili-Kalam.png"))
@@ -119,12 +119,16 @@ fun main(args: Array<String>) {
         "JPEG kalite 60" to Sahte.jpeg(img, 0.60f),
         "Kırpılmış (sol üst 37×51 px kesik)" to img.getSubimage(37, 51, img.width - 80, img.height - 90),
         "Yarı boyuta küçültülmüş" to kucult(img, 0.5),
+        "0,7'ye küçültülmüş + JPEG 80" to Sahte.jpeg(kucult(img, 0.7), 0.8f),
+        "Üçte birine küçültülmüş" to kucult(img, 1.0 / 3),
+        "1,5 kat büyütülmüş" to kucult(img, 1.5),
+        "Damgasız, yarı boyut" to kucult(ornekSayfa, 0.5),
         "Damgasız (örnek sayfa fotoğrafı)" to ornekSayfa,
         "Damgasız (damga kapalı üretim)" to Sahte.bufferedImage(Yazici.yaz(b1["Kalam"]!!, OrnekMetin.DENEME_METNI, YaziAyari(tohum = 3L, damga = false)).goruntu),
     )
     for ((ad, im) in durumlar) {
         val d = Damga.denetle(im.width, im.height, Sahte.argb(im))
-        rapor.appendLine("| $ad | %.1f | ${if (d.bulundu) "evet" else "hayır"} |".format(d.guc))
+        rapor.appendLine("| $ad | %.1f | ${if (d.bulundu) "evet" else "hayır"} | ${if (d.bulundu) "%.3f".format(d.olcek) else "–"} |".format(d.guc))
         println("damga $ad guc=${d.guc} bulundu=${d.bulundu}")
     }
 

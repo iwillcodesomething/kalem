@@ -173,6 +173,12 @@ if (dizin / "kotlin-model.txt").exists():
     karsilastir(kb, "kotlin-yeni.png", True, yeni_yazilislar=True)
 
 # --- V5: vuruşlar (sıra, noktalar, kalınlık) SVG üzerinden ---
+if (dizin / "kotlin-damga.txt").exists():
+    kg, kb_, ko = (dizin / "kotlin-damga.txt").read_text().split()
+    pg, pb, po = damga.denetle_olcekli(Image.open(dizin / "damga-yarim.png"))
+    print(f"damga yarı boyut: kotlin güç {kg} ölçek {ko}; python güç {pg:.4f} ölçek {po:.5f}")
+    kontrol("Damga, yarı boyuta küçültülmüş (K-29)", (kb_ == "true") == pb and pb and abs(float(kg) - pg) < 0.05 and abs(float(ko) - po) < 1e-3,
+            f"güç {pg:.2f} / {float(kg):.2f}, ölçek {po:.3f}")
 if (dizin / "kotlin-vurus.svg").exists():
     import re
 

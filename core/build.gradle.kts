@@ -90,6 +90,8 @@ tasks.register<JavaExec>("bitisik") {
     systemProperty("java.awt.headless", "true")
     if (System.getenv("KALEM_AYRINTI") != null) systemProperty("kalem.tani", "1")
     System.getenv("KALEM_TUR")?.let { systemProperty("kalem.tur", it) }
+    System.getenv("KALEM_UZANTI")?.let { systemProperty("kalem.uzanti", it) }
+    System.getenv("KALEM_UZANTI_PAYI")?.let { systemProperty("kalem.uzantiPayi", it) }
     maxHeapSize = "3g"
     args(layout.buildDirectory.dir("bitisik").get().asFile.path)
 }
@@ -117,4 +119,12 @@ tasks.register<JavaExec>("vurus") {
     if (System.getenv("KALEM_AYRINTI") != null) systemProperty("kalem.ayrinti", "1")
     maxHeapSize = "3g"
     args(layout.buildDirectory.dir("vurus").get().asFile.path)
+}
+
+// Geliştirme tanısı: KALEM_YAZAR=Sacramento KALEM_HARF=. ./gradlew :core:bitisikTani
+tasks.register<JavaExec>("bitisikTani") {
+    classpath = sourceSets["test"].runtimeClasspath
+    mainClass.set("kalem.cekirdek.BitisikTaniKt")
+    systemProperty("java.awt.headless", "true")
+    maxHeapSize = "3g"
 }

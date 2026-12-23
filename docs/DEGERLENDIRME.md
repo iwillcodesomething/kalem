@@ -120,37 +120,40 @@ sayfalarda doğru bölünen harf **%27,5** idi; gerçekten bitişik yazı tipler
 
 | Yazı tipi | Doğru bölünen harf | Bağ payı olmadan | Eşlenen satır |
 |---|---|---|---|
-| DancingScript | 498/520 (96%) | 94% | 13/13 |
-| GreatVibes | 464/520 (89%) | 87% | 13/13 |
-| Allura | 499/520 (96%) | 92% | 13/13 |
-| Sacramento | 441/520 (85%) | 62% | 13/13 |
-| KaushanScript | 501/520 (96%) | 96% | 13/13 |
+| DancingScript | 500/520 (96%) | 94% | 13/13 |
+| GreatVibes | 475/520 (91%) | 89% | 13/13 |
+| Allura | 505/520 (97%) | 94% | 13/13 |
+| Sacramento | 457/520 (88%) | 64% | 13/13 |
+| KaushanScript | 507/520 (98%) | 98% | 13/13 |
 | Courgette | 520/520 (100%) | 100% | 13/13 |
-| **Toplam** | 2923/3120 (93.7%) | 88.6% | |
+| **Toplam** | 2964/3120 (95.0%) | 89.9% | |
 
 Denetim metni (yöntem ayarlanırken hiç kullanılmadı):
 
 | Yazı tipi | Doğru bölünen harf |
 |---|---|
 | DancingScript | 212/225 (94%) |
-| GreatVibes | 192/225 (85%) |
-| Allura | 218/225 (97%) |
-| Sacramento | 185/225 (82%) |
+| GreatVibes | 195/225 (87%) |
+| Allura | 222/225 (99%) |
+| Sacramento | 189/225 (84%) |
 | KaushanScript | 215/225 (96%) |
 | Courgette | 225/225 (100%) |
-| **Toplam** | 1247/1350 (92.4%) |
+| **Toplam** | 1258/1350 (93.2%) |
 
 Harf sınıflarına göre doğru bölünen (tüm yazı tipleri):
 
 | Sınıf | Ayar metinleri | Denetim metni |
 |---|---|---|
 | g, ğ | 132/132 (100%) | 35/36 (97%) |
-| ç, Ç | 66/78 (85%) | 29/36 (81%) |
-| Büyük harf | 112/114 (98%) | 27/30 (90%) |
+| ç, Ç | 69/78 (88%) | 29/36 (81%) |
+| Büyük harf | 114/114 (100%) | 27/30 (90%) |
+
+- K-28'den önce (nokta/virgül ve uzantı uyumu yokken): ayar %93,7, denetim %92,4; Sacramento %84,8 / %82,2;
+  ç %85 / %81. Sacramento ayar metninde hedefin (≥ %88) bir harf altında kaldı (457/520); denetimde %84.
 
 - "Bağ payı olmadan" sütunu, iki harf arasındaki bağ çizgisinin hangi harfe verildiğini de hata sayan katı ölçüdür.
 - Kaushan Script ve Courgette'te harflerin çoğu zaten ayrık. Gerçekten bitişik dört yazı tipinin ortalaması ayar
-  metninde ≈ %89,5, denetim metninde ≈ %88.
+  metninde ≈ %93, denetim metninde ≈ %91.
 - Ekrem'in (ayrık yazılmış) S25+ sayfası V3'te de 142/142; V2.1 ile aynı.
 - Bağlı yazma: DancingScript sayfasından çıkarılan profilde 341 yazılıştan ~310'u bağ noktası taşıyor; aynı profil
   bağ noktaları silinerek yazıldığında harfler ayrı ayrı, V3'te bağ çizgileriyle birleşik çıkıyor
@@ -163,11 +166,11 @@ karşılaştırılır (`KALEM_BAG=1 ./gradlew :core:bitisik`, yöntem K-23). Yal
 
 | Yazı tipi | Bağ sayısı | Yatay çizimde ortalama açı farkı | Öğrenilmiş yönle | İyileşme |
 |---|---|---|---|---|
-| DancingScript | 166 | 26.1° | 8.2° | %68 |
-| GreatVibes | 143 | 30.2° | 11.5° | %62 |
-| Allura | 127 | 29.0° | 7.8° | %73 |
-| Sacramento | 167 | 29.3° | 11.2° | %62 |
-| **Toplam** | 603 | 28.6° | 9.7° | %66 |
+| DancingScript | 166 | 26.1° | 8.3° | %68 |
+| GreatVibes | 144 | 30.4° | 11.7° | %62 |
+| Allura | 127 | 28.3° | 8.0° | %72 |
+| Sacramento | 167 | 29.1° | 10.6° | %63 |
+| **Toplam** | 604 | 28.4° | 9.7° | %66 |
 
 - Ayrık sayfa (Ekrem'in S25+ sayfası) 142/142; bölme sonuçları değişmedi, bağ yönü yalnızca ek bilgi.
 - Gerçek bir kişinin bağlarıyla ölçülmedi.

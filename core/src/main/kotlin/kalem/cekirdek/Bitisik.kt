@@ -65,11 +65,21 @@ object Bitisik {
     /** Üstünde ayrı nokta/şapka olan harfler (ı, l gibi işaretsizlerden ayırmak için). */
     private const val UST_ISARETLI = "ijöüğİÖÜĞ"
     private const val ALT_ISARETLI = "çşÇŞ"
+    private const val NOKTALAMA = ".,;:"
+    private const val CIKINTILI = "bdfhklt"
+    private const val KUYRUKLU = "gğjpqy"
+    /** Bazı yazı tiplerinde f, z ve çengelli harfler de banttan aşağı iner: kuyrukları cezalandırılmaz. */
+    private const val KUYRUK_SERBEST = "fzçş"
+    internal var UZANTI_CEZASI = (System.getProperty("kalem.uzanti") ?: "2").toFloat()
+    internal var UZANTI_PAYI = (System.getProperty("kalem.uzantiPayi") ?: "0.45").toFloat()
     private const val SIGMA = 0.45f
     private const val SIGMA_BUYUK = 1.2f
 
     private class Profil(val u0: Int, val sayi: IntArray, val kosu: IntArray, val ust: IntArray, val alt: IntArray, val ince: IntArray) {
         val genislik get() = sayi.size
+        /** Önek toplamları: sütunlarda yazı bandının çok üstündeki (çıkıntı) ve çok altındaki (kuyruk) mürekkep. */
+        var cikinti = IntArray(sayi.size + 1)
+        var kuyruk = IntArray(sayi.size + 1)
     }
 
     /**
@@ -151,6 +161,24 @@ object Bitisik {
             Profil(a, sayi, kosu, ust, alt, ince)
         }
 
+        // --- Çıkıntı ve kuyruk (b, d, h, k, l, t'nin üst uzantısı; g, j, p, y'nin alt kuyruğu) ---
+        // Ayrı küçük parçalar (nokta, şapka, ayrı çekilmiş t çizgisi) sayılmaz; yalnızca harfin kendi gövdesi.
+        run {
+            val bilesenMap0 = harita.bilesenler.associateBy { it.etiket }
+            val ustSinir = yUst - UZANTI_PAYI * xh; val altSinir = yTaban + UZANTI_PAYI * xh
+            for ((li, p) in profiller.withIndex()) {
+                val toplam = lekeler[li].etiketler.sumOf { bilesenMap0[it]?.alan ?: 0 }
+                val ci = IntArray(p.genislik); val ku = IntArray(p.genislik)
+                for (k in xs.indices) if (sahip[k] == li) {
+                    val b = bilesenMap0[harita.etiket[ys[k] * en + xs[k]]] ?: continue
+                    if (b.alan <= 0.15f * toplam && b.boy <= 0.6f * xh) continue
+                    val c = u(xs[k], ys[k]) - p.u0
+                    if (ys[k] < ustSinir) ci[c]++ else if (ys[k] > altSinir) ku[c]++
+                }
+                for (c in 0 until p.genislik) { p.cikinti[c + 1] = p.cikinti[c] + ci[c]; p.kuyruk[c + 1] = p.kuyruk[c] + ku[c] }
+            }
+        }
+
         // --- İşaretler: i/j noktası, ö/ü noktaları, ğ şapkası (yazı bandının üstünde), ç/ş çengeli (altında) ---
         // Harfin üstündeki/altındaki küçük ayrı parçalar, o harfin yerini gösteren güçlü ipuçlarıdır.
         val bilesenMap = harita.bilesenler.associateBy { it.etiket }
@@ -176,7 +204,8 @@ object Bitisik {
         fun genislikMaliyeti(w: Float, birim: Float, c: Char): Float {
             val e = max(1f, P * birim)
             // Büyük harflerin süsü (baştaki uzun giriş çizgisi, kuyruk) yazı tipine göre çok değişir: genişliği gevşek tutulur.
-            val d = ln(max(1f, w) / e) / (if (c.isUpperCase()) SIGMA_BUYUK else SIGMA)
+            // Nokta ve virgülün eni kalem kalınlığına bağlıdır, yazı tipine göre çok değişir: o da gevşek tutulur.
+            val d = ln(max(1f, w) / e) / (if (c.isUpperCase() || c in NOKTALAMA) SIGMA_BUYUK else SIGMA)
             return d * d
         }
 
@@ -231,8 +260,23 @@ object Bitisik {
             var m = 0f
             if (ustBek && u == 0) m += ISARET_CEZASI
             if (!ustBek && u > 0) m += ISARET_CEZASI * u
+            // Nokta ve virgül tabanda duran küçük ayrı parçadır: alt işaret gibi görünür, cezalandırılmaz.
+            val noktalama = c in NOKTALAMA
             if (altBek && l == 0) m += ISARET_CEZASI
-            if (!altBek && l > 0) m += ISARET_CEZASI * l
+            if (!altBek && !noktalama && l > 0) m += ISARET_CEZASI * l
+            return m
+        }
+
+        // Uzantı uyumu: çıkıntılı harfin diliminde çıkıntı, çıkıntısız harfinkinde çıkıntı olmamalı (kuyruk da öyle).
+        val uzantiOlcek = max(1f, kalinlik) * xh * 0.5f
+        fun uzantiMaliyeti(li: Int, a: Int, b: Int, c: Char): Float {
+            if (UZANTI_CEZASI <= 0f || !c.isLowerCase()) return 0f
+            val p = profiller[li]
+            val ci = (p.cikinti[b] - p.cikinti[a]) / uzantiOlcek
+            val ku = (p.kuyruk[b] - p.kuyruk[a]) / uzantiOlcek
+            var m = 0f
+            if (c in CIKINTILI) { if (ci < 0.15f) m += UZANTI_CEZASI } else m += UZANTI_CEZASI * min(1f, ci)
+            if (c in KUYRUKLU) { if (ku < 0.15f) m += UZANTI_CEZASI } else if (c !in KUYRUK_SERBEST) m += UZANTI_CEZASI * min(1f, ku)
             return m
         }
 
@@ -259,7 +303,7 @@ object Bitisik {
                         val sonMu = t == k - 1
                         if (sonMu != (b == n - 1)) continue
                         val c = F[t][a] + genislikMaliyeti(w, birim, beklenen[j + t]) + (if (sonMu) 0f else km[kon[b]]) +
-                            isaretMaliyeti(li, kon[a], kon[b], beklenen[j + t])
+                            isaretMaliyeti(li, kon[a], kon[b], beklenen[j + t]) + uzantiMaliyeti(li, kon[a], kon[b], beklenen[j + t])
                         if (c < F[t + 1][b]) { F[t + 1][b] = c; G[t + 1][b] = a }
                     }
                 }

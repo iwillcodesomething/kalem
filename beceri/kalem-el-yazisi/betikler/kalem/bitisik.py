@@ -52,6 +52,14 @@ UST_KESIM = F32(1)
 # Üstünde ayrı nokta/şapka olan harfler (ı, l gibi işaretsizlerden ayırmak için).
 UST_ISARETLI = "ijöüğİÖÜĞ"
 ALT_ISARETLI = "çşÇŞ"
+NOKTALAMA = ".,;:"
+# Çıkıntılı (bandın üstüne uzanan) ve kuyruklu (altına inen) küçük harfler (K-28).
+CIKINTILI = "bdfhklt"
+KUYRUKLU = "gğjpqy"
+# Bazı yazı tiplerinde f, z ve çengelli harfler de banttan aşağı iner: kuyrukları cezalandırılmaz.
+KUYRUK_SERBEST = "fzçş"
+UZANTI_CEZASI = F32(2)
+UZANTI_PAYI = F32(0.45)
 SIGMA = F32(0.45)
 # Büyük harflerin süsü (baştaki uzun giriş çizgisi, kuyruk) yazı tipine göre çok değişir: genişliği gevşek tutulur.
 SIGMA_BUYUK = F32(1.2)
@@ -94,10 +102,13 @@ class Sonuc:
 
 
 class _Profil:
-    __slots__ = ("u0", "sayi", "kosu", "ust", "alt", "ince")
+    __slots__ = ("u0", "sayi", "kosu", "ust", "alt", "ince", "cikinti", "kuyruk")
 
     def __init__(self, u0, sayi, kosu, ust, alt, ince):
         self.u0, self.sayi, self.kosu, self.ust, self.alt, self.ince = u0, sayi, kosu, ust, alt, ince
+        # Önek toplamları: sütunlarda yazı bandının çok üstündeki (çıkıntı) ve çok altındaki (kuyruk) mürekkep.
+        self.cikinti = np.zeros(len(sayi) + 1, np.int64)
+        self.kuyruk = np.zeros(len(sayi) + 1, np.int64)
 
     @property
     def genislik(self) -> int:
@@ -217,6 +228,26 @@ def bol(lekeler: list[Leke], harita: EtiketHaritasi, beklenen: str, kelime_basi:
             np.add.at(ince, cs[bas[uygun]], 1)
         profiller.append(_Profil(a, sayi, kosu, ust, alt, ince))
 
+    # --- Çıkıntı ve kuyruk (b, d, h, k, l, t'nin üst uzantısı; g, j, p, y'nin alt kuyruğu) ---
+    # Ayrı küçük parçalar (nokta, şapka, ayrı çekilmiş t çizgisi) sayılmaz; yalnızca harfin kendi gövdesi.
+    _bl = harita.bilesenler
+    alan_d = np.array([0] + [b.alan for b in _bl], np.int64)
+    boy_d = np.array([0] + [b.boy for b in _bl], np.int64)
+    ust_sinir = y_ust - UZANTI_PAYI * xh
+    alt_sinir = y_taban + UZANTI_PAYI * xh
+    for li, l in enumerate(lekeler):
+        p = profiller[li]
+        toplam = sum(_bl[e - 1].alan for e in l.etiketler if 1 <= e <= len(_bl))
+        sec = sahip == li
+        et = harita.etiket[ys[sec], xs[sec]]
+        kucuk = (alan_d[et].astype(F32) <= F32(0.15) * F32(toplam)) & (boy_d[et].astype(F32) <= F32(0.6) * xh)
+        cc = U[sec] - p.u0
+        yy = ys32[sec]
+        ust_m = ~kucuk & (yy < ust_sinir)
+        alt_m = ~kucuk & ~(yy < ust_sinir) & (yy > alt_sinir)
+        p.cikinti[1:] = np.cumsum(np.bincount(cc[ust_m], minlength=p.genislik))
+        p.kuyruk[1:] = np.cumsum(np.bincount(cc[alt_m], minlength=p.genislik))
+
     # --- İşaretler: i/j noktası, ö/ü noktaları, ğ şapkası (yazı bandının üstünde), ç/ş çengeli (altında) ---
     # Harfin üstündeki/altındaki küçük ayrı parçalar, o harfin yerini gösteren güçlü ipuçlarıdır.
     bilesenler = harita.bilesenler
@@ -247,7 +278,8 @@ def bol(lekeler: list[Leke], harita: EtiketHaritasi, beklenen: str, kelime_basi:
     def genislik_maliyeti(w, birim, c):
         """w sayı ya da dizi (float32); c harfin kendisi (büyük harfte genişlik gevşek)."""
         e = max(F32(1), P * birim)
-        d = _ln(np.maximum(F32(1), w) / e) / (SIGMA_BUYUK if c.isupper() else SIGMA)
+        # Nokta ve virgülün eni kalem kalınlığına bağlıdır, yazı tipine göre çok değişir: o da gevşek tutulur.
+        d = _ln(np.maximum(F32(1), w) / e) / (SIGMA_BUYUK if (c.isupper() or c in NOKTALAMA) else SIGMA)
         return d * d
 
     # Kesim maliyeti: c sütununda kesmek ne kadar kötü (0 = bağ çizgisinin ince tek geçişi).
@@ -329,6 +361,10 @@ def bol(lekeler: list[Leke], harita: EtiketHaritasi, beklenen: str, kelime_basi:
 
         t.u = say(ust)
         t.l = say(alt)
+        cik = p.cikinti[kon]
+        kuy = p.kuyruk[kon]
+        t.ci = (cik[None, :] - cik[:, None]).astype(F32) / uzanti_olcek  # [a, b]
+        t.ku = (kuy[None, :] - kuy[:, None]).astype(F32) / uzanti_olcek
         tablolar[li] = t
         return t
 
@@ -337,8 +373,28 @@ def bol(lekeler: list[Leke], harita: EtiketHaritasi, beklenen: str, kelime_basi:
         alt_bek = c in ALT_ISARETLI
         m = np.zeros(t.u.shape, np.int64)
         m += (t.u == 0) if ust_bek else t.u
-        m += (t.l == 0) if alt_bek else t.l
+        # Nokta ve virgül tabanda duran küçük ayrı parçadır: alt işaret gibi görünür, cezalandırılmaz.
+        if alt_bek:
+            m += t.l == 0
+        elif c not in NOKTALAMA:
+            m += t.l
         return (m * ISARET_CEZASI).astype(F32)
+
+    # Uzantı uyumu: çıkıntılı harfin diliminde çıkıntı, çıkıntısız harfinkinde çıkıntı olmamalı (kuyruk da öyle).
+    uzanti_olcek = max(F32(1), kalinlik) * xh * F32(0.5)
+
+    def uzanti_maliyeti(t: _Tablo, c: str) -> np.ndarray:
+        if UZANTI_CEZASI <= F32(0) or not c.islower():
+            return np.zeros(t.u.shape, F32)
+        if c in CIKINTILI:
+            m = np.where(t.ci < F32(0.15), UZANTI_CEZASI, F32(0)).astype(F32)
+        else:
+            m = (UZANTI_CEZASI * np.minimum(F32(1), t.ci)).astype(F32)
+        if c in KUYRUKLU:
+            m = m + np.where(t.ku < F32(0.15), UZANTI_CEZASI, F32(0)).astype(F32)
+        elif c not in KUYRUK_SERBEST:
+            m = m + (UZANTI_CEZASI * np.minimum(F32(1), t.ku)).astype(F32)
+        return m.astype(F32)
 
     def ic_bol_hepsi(li: int, j: int, kmax: int) -> list:
         """Lekenin j..j+k−1 harflerine bölünmesi, k = 1..kmax: her k için (maliyet, kesimler)."""
@@ -366,6 +422,7 @@ def bol(lekeler: list[Leke], harita: EtiketHaritasi, beklenen: str, kelime_basi:
                 c = F[t][:, None] + genislik_maliyeti(t_.w, birim, beklenen[j + t])
                 c = c + t_.km[None, :]
                 c = c + isaret_maliyeti(t_, beklenen[j + t])
+                c = c + uzanti_maliyeti(t_, beklenen[j + t])
                 c = np.where(gecerli, c, _ARTI_SONSUZ)
                 a_en = np.argmin(c, axis=0)  # ilk en küçük: Kotlin'de a artan sırada, sıkı "<"
                 c_en = c[a_en, np.arange(n)]
@@ -384,6 +441,7 @@ def bol(lekeler: list[Leke], harita: EtiketHaritasi, beklenen: str, kelime_basi:
                 cs = F[t] + genislik_maliyeti(w_son, birim, beklenen[j + t])
                 cs = cs + F32(0)
                 cs = cs + isaret_maliyeti(t_, beklenen[j + t])[:, n - 1]
+                cs = cs + uzanti_maliyeti(t_, beklenen[j + t])[:, n - 1]
                 cs = np.where(gecerli, cs, _ARTI_SONSUZ)
                 a = int(np.argmin(cs))
                 if cs[a] < SONSUZ:

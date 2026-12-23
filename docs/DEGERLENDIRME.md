@@ -163,11 +163,27 @@ karşılaştırılır (`KALEM_BAG=1 ./gradlew :core:bitisik`, yöntem K-23). Yal
 
 | Yazı tipi | Bağ sayısı | Yatay çizimde ortalama açı farkı | Öğrenilmiş yönle | İyileşme |
 |---|---|---|---|---|
-| DancingScript | 166 | 26.1° | 8.2° | %68 |
-| GreatVibes | 143 | 30.2° | 11.5° | %62 |
-| Allura | 127 | 29.0° | 7.8° | %73 |
-| Sacramento | 167 | 29.3° | 11.2° | %62 |
-| **Toplam** | 603 | 28.6° | 9.7° | %66 |
+| DancingScript | 166 | 25.8° | 10.6° | %59 |
+| GreatVibes | 143 | 29.1° | 10.9° | %62 |
+| Allura | 127 | 26.7° | 10.7° | %60 |
+| Sacramento | 167 | 29.5° | 12.4° | %58 |
+| **Toplam** | 603 | 27.8° | 11.2° | %60 |
+
+Dönüş (eğrilik):
+
+| Yazı tipi | Bağ | Düz çizimde dönüş farkı | Öğrenilmiş yönlerle | İyileşme |
+|---|---|---|---|---|
+| DancingScript | 106 | 30.7° | 18.6° | %39 |
+| GreatVibes | 27 | 35.0° | 19.5° | %44 |
+| Allura | 62 | 17.6° | 17.3° | %2 |
+| Sacramento | 137 | 35.5° | 14.5° | %59 |
+| **Toplam** | 332 | 30.6° | 16.7° | %45 |
+
+- K-30'dan sonra (yön her harfin kendi mürekkebinden, tek yandan): uçlardaki açı farkı yatay çizime göre %60 az
+  (önceki iki yanlı ölçüyle %66; iki ölçünün "gerçek" değeri farklı olduğundan doğrudan karşılaştırılamaz).
+- Dönüş: bağın sağ ucundaki yön ile sol ucundaki yön arasındaki fark (eğriliğin ölçüsü), gerçeği her iki harfin
+  kendi mürekkebinden ölçülür. 1.3'teki iki yanlı yönle 29,2°, düz çizimde 30,6° idi (%4); şimdi 16,7° (%45). Hedef
+  (%50) tutmadı; Allura'da bağlar zaten az kıvrık.
 
 - Ayrık sayfa (Ekrem'in S25+ sayfası) 142/142; bölme sonuçları değişmedi, bağ yönü yalnızca ek bilgi.
 - Gerçek bir kişinin bağlarıyla ölçülmedi.

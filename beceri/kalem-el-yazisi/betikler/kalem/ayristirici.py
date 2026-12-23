@@ -744,11 +744,30 @@ def _kes(g: _Grup, c: str, n: GriGoruntu, harita: EtiketHaritasi, taban: float, 
     a = np.clip((F32(1) - deger) / F32(koyuluk), 0, 1)
     alfa = np.where(yakin, np.floor(a * F32(255) + F32(0.5)), 0).astype(np.uint8)
 
+    # Bağ yönü bu harfin kendi mürekkebinden (tek yandan, vuruş maskesiyle) yeniden ölçülür (K-30): bağ eğrisi iki
+    # ucunda da kendi harfinin çizgisini sürdürsün. Ölçülemezse kesimdeki iki yanlı yön kalır.
+    sutunlar = None
+
+    def tek_yan(lx, ly):
+        nonlocal sutunlar
+        if sutunlar is None:
+            from . import vurus as vr
+
+            m = vr.maske(Glif(c, gen, gboy, alfa, taban - gy0, xy, 0)).reshape(gboy, gen)
+            sutunlar = {}
+            for x in range(gen):
+                ys_ = np.nonzero(m[:, x])[0]
+                if ys_.size:
+                    sutunlar[x] = [int(v) for v in ys_]
+        return bt._bag_yonu(sutunlar, lx, ly, xy)
+
     # Bağ koşusu bazen komşu harfin çizgisinden seçilir ve nokta bu harfin kutusunun dışına düşer: yok sayılır.
     def yerel(b):
         if b is None:
             return None
-        p = BagNoktasi(b.x - F32(gx0), b.y - F32(gy0), b.kalinlik, b.yon)
+        lx, ly = b.x - F32(gx0), b.y - F32(gy0)
+        tek = tek_yan(lx, ly)
+        p = BagNoktasi(lx, ly, b.kalinlik, b.yon if np.isnan(tek) else tek)
         return p if 0 <= p.x < gen and 0 <= p.y < gboy else None
 
     return Glif(c, gen, gboy, alfa, taban - gy0, xy, 0, yerel(g.giris), yerel(g.cikis))

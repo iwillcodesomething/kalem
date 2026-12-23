@@ -228,6 +228,30 @@ Bir satır (41 karakter, Caveat): modelle 15 ms, modelsiz 9 ms (model önbellekt
 - Rastgele bükme de ayırt edilemiyor (%48): deneme yazarlarının yazılışları arasındaki fark yapay olduğu için
   bu veri öğrenilen yapıyı sınamaya yetmiyor. Gerçek bir kişinin iki sayfasıyla ölçülmeli.
 
+### Gerçek sayfada doğrulama (K-35)
+
+Ekrem'in gerçek sayfası (depoda değil) kendi içinde bölündü: her harfin yazılışları rastgele iki yarıya ayrıldı,
+model yalnızca A yarısından öğrendi, B yarısı hiç görülmemiş gerçek yazılışlar (20 bölme, 580 karşılaştırma,
+`KALEM_FOTO=... ./gradlew :core:yazilisModeli`). Harf başına 2–3 yazılış olduğu için 1-NN ayırt etme kurulamıyor;
+iki ölçüt: **yenilik** (adayın A'daki en benzer yazılışa benzerliği; gerçek B ne kadarsa o kadar olmalı) ve
+**okunurluk** (A'nın tüm harfleri içinde en benzeri aynı harf mi).
+
+| Aday | Yenilik | Okunurluk |
+|---|---|---|
+| Gerçek B yazılışları | 0.816 | 82% |
+| Kopya (eski davranış) | 1.000 | 100% |
+| Model, önceki ayar (sınır %30, kat 0,5) | 0.930 | 100% |
+| **Model, yeni ayar (sınır %60, kat 1,0)** | **0.853** | **93%** |
+| Model, sınır %60, kat 2,0 | 0.820 | 85% |
+| Rastgele bükme, kat 2,0 | 0.845 | 90% |
+
+- Önceki ayarda üretilen yazılışlar gerçek oynamanın yalnızca üçte birini veriyordu (kat büyütülse de 0,92'nin
+  altına inmiyordu: katlanma sınırı bükülmeyi kesiyordu). Yeni ayar farkın ⅔'ünü kapatıyor, okunurluk gerçekten
+  yüksek kalıyor.
+- Yazı tiplerinde (yukarıdaki tablo, kat 1,0, sınır %60) ayırt etme %46: yeni ayar orada da ayırt edilemiyor.
+- Aynı yenilikte öğrenilen bükme ile rastgele bükme benzer okunurluk veriyor: tek sayfadaki ≈27 çift, öğrenilen
+  yapının üstünlüğünü göstermeye yetmiyor. Bunu ancak ikinci bir gerçek sayfa ve kör test (1.2) gösterir.
+
 ## Vuruşlar ve vektör çıktı (V5)
 
 Yöntem K-25'te (`./gradlew :core:vurus`).

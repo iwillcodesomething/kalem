@@ -25,6 +25,7 @@ EN_AZ_CIFT = 8
 HARF_BASINA_CIFT = 6
 EN_COK_CIFT = 360
 ESIK = 0.7
+KATLANMA_SINIRI = 0.6  # komşu düğümlerin kayma farkı en çok düğüm aralığının bu oranı (K-35)
 EN_COK_BILESEN = 10
 Q = 1600
 LAMBDA = 1_000_000
@@ -55,7 +56,7 @@ class YazilisModeli:
                         en_cok = max(en_cok, abs(d[p + 2] - d[p]))
                     if j + 1 < G:
                         en_cok = max(en_cok, abs(d[p + 2 * G] - d[p]))
-        sinir = 0.3 * ARALIK * 4
+        sinir = KATLANMA_SINIRI * ARALIK * 4
         oran = sinir / en_cok if en_cok > sinir else 1.0
         return np.array([d[i] * oran / 4.0 for i in range(PARAM)], F32)
 

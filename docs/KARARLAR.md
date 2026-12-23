@@ -526,3 +526,17 @@ yazma birer saniyenin altında. Enerji tamsayı toplamı olduğundan bölgesel f
 model bit bit değişmez, eski profiller ve Python becerisi etkilenmez.
 
 **Sonuç:** eğitim 3977 ms → ≈0,7 sn (≈6 kat); diğer adımlar değişmedi.
+
+## K-35 — V4'ün gerçek sayfada doğrulanması ve daha geniş bükme (23 Aralık 2026)
+
+**Karar:** yazılış modelinde komşu düğüm kayma sınırı düğüm aralığının %30'undan %60'ına, yazarken kullanılan
+kat 0,5'ten 1,0'a çıktı (Kotlin ve Python aynı). `:core:yazilisModeli`, `KALEM_FOTO` verilince gerçek sayfayı kendi
+içinde yarıya bölüp yenilik ve okunurluk ölçüyor (sayfa ve görseller depoya girmez).
+
+**Neden:** V4 yalnızca yazı tiplerinde ölçülmüştü. Gerçek sayfada gerçek iki yazılış arasındaki fark (yenilik
+0,816), modelin ürettiğinden (0,930) çok büyük çıktı; sınır %30'da kat ne olursa olsun 0,92'nin altına inilemiyordu.
+%60'ta ve kat 1,0'da yenilik 0,853, okunurluk %93 (gerçek %82); yazı tiplerinde ayırt etme %46 kaldı. %60'ta çizgi
+kendi üstüne katlanmıyor (katlanma, fark düğüm aralığını geçince başlar).
+
+**Sınır:** tek gerçek sayfayla öğrenilen bükmenin rastgele bükmeden üstün olduğu gösterilemedi; "Yeni yazılışlar"
+anahtarı varsayılan olarak kapalı kalıyor. Kesin karar ikinci gerçek sayfa ve kör testle (1.2).

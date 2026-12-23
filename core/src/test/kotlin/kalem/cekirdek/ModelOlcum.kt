@@ -135,6 +135,7 @@ fun main(args: Array<String>) {
         val ms = (System.nanoTime() - t) / 1e6
         println("gercek: kesilen ${s.glifler.size}, cift ${m?.ciftSayisi}, bilesen ${m?.bilesenler?.size}, egitim ${"%.0f".format(ms)} ms")
         rapor.appendLine("\nGerçek örnek sayfa (depoda değil): ${s.glifler.size} harf, ${m?.ciftSayisi} çift, ${m?.bilesenler?.size} bileşen, eğitim %.0f ms.".format(ms))
+        rapor.appendLine(gercekSayfaDogrulama(Kalite.kullanilacaklar(b)))
         for (yeni in listOf(false, true)) {
             val r = Yazici.yaz(b, "Yarın saat dokuzda kütüphanede buluşalım.\nYarın saat dokuzda kütüphanede buluşalım.", YaziAyari(damga = false, tohum = 4, yeniYazilislar = yeni))
             ImageIO.write(Sahte.bufferedImage(r.goruntu), "png", File(dizin, "gercek-${if (yeni) "yeni" else "kopya"}.png"))
@@ -146,3 +147,67 @@ fun main(args: Array<String>) {
 
 private fun nYenSay(gercek: Map<Char, List<Glif>>, uretilen: Map<Char, List<Glif>>): Int =
     gercek.filterKeys { it in uretilen }.values.sumOf { it.size }
+
+/**
+ * Yazı tipi dışı doğrulama (K-35): gerçek bir sayfanın kendi içinde. Her harfin yazılışları rastgele iki yarıya
+ * ayrılır; model yalnızca A yarısından öğrenir, B yarısı hiç görülmemiş gerçek yazılışlardır. B'nin her yazılışı
+ * için A'dan bir yazılış ya olduğu gibi (kopya), ya modelle, ya yapısız rastgele bükmeyle aday olur.
+ * Bir sayfada harf başına 2–3 yazılış olduğundan 1-NN ayırt etme kurulamaz; ölçüt yenilik: adayın A'daki en benzer
+ * yazılışa benzerliği, gerçek B yazılışlarınınkine ne kadar yakın. 20 bölme ortalaması.
+ */
+internal fun gercekSayfaDogrulama(glifler: Map<Char, List<Glif>>, bolme: Int = 20, katlar: List<Float> = listOf(0.5f, 1f, 2f, 4f, 8f)): String {
+    var kurulan = 0; var cift = 0; var nY = 0
+    var yG = 0.0; var yK = 0.0
+    val yU = DoubleArray(katlar.size); val yR = DoubleArray(katlar.size)
+    var oG = 0; var oK = 0; val oU = IntArray(katlar.size); val oR = IntArray(katlar.size)
+    for (t in 0 until bolme) {
+        val rnd = Random(900L + t)
+        val a = HashMap<Char, List<Glif>>(); val bb = HashMap<Char, List<Glif>>()
+        for ((c, l) in glifler) {
+            if (l.size < 2 || !c.isLetterOrDigit()) continue
+            val k = l.shuffled(rnd)
+            a[c] = k.take((k.size + 1) / 2); bb[c] = k.drop((k.size + 1) / 2)
+        }
+        val m = YazilisModeli.egit(a) ?: continue
+        kurulan++; cift += m.ciftSayisi
+        val iz = m.varyanslar.sum()
+        val ref = a.mapValues { (_, l) -> l.map { Benzerlik.vektor(it) } }
+        fun yen(c: Char, g: Glif): Double { val v = Benzerlik.vektor(g); return ref[c]!!.maxOf { Benzerlik.ncc(v, it) }.toDouble() }
+        // Okunurluk: A'nın tüm harfleri içinde en benzer yazılış aynı harf mi.
+        fun oku(c: Char, g: Glif): Int {
+            val v = Benzerlik.vektor(g)
+            var en = -2f; var h = ' '
+            for ((cc, l) in ref) for (r in l) { val x = Benzerlik.ncc(v, r); if (x > en) { en = x; h = cc } }
+            return if (h == c) 1 else 0
+        }
+        for ((c, lb) in bb) {
+            val ka = a[c]!!
+            for (g in lb) {
+                val tg = ka[rnd.nextInt(ka.size)]
+                yG += yen(c, g); yK += yen(c, tg); nY++; oG += oku(c, g); oK += oku(c, tg)
+                for ((ki, kat) in katlar.withIndex()) {
+                    val z = FloatArray(m.bilesenler.size) { rnd.nextGaussian().toFloat().coerceIn(-2.5f, 2.5f) }
+                    val u = m.uret(tg, m.bukulme(z, kat))
+                    yU[ki] += yen(c, u); oU[ki] += oku(c, u)
+                    val sd = sqrt(iz * kat / YazilisModeli.PARAM).toFloat() / 4f
+                    val r = m.uret(tg, FloatArray(YazilisModeli.PARAM) { rnd.nextGaussian().toFloat().coerceIn(-2.5f, 2.5f) * sd })
+                    yR[ki] += yen(c, r); oR[ki] += oku(c, r)
+                }
+            }
+        }
+    }
+    if (kurulan == 0) return "\nYazı tipi dışı doğrulama: model kurulamadı (yarım sayfada yeterli çift yok)."
+    val sb = StringBuilder()
+    sb.append("\nYazı tipi dışı doğrulama, gerçek sayfa (K-35; $bolme rastgele yarı bölme, model $kurulan bölmede kuruldu, " +
+        "ortalama ${cift / kurulan} çift, $nY karşılaştırma). Yenilik = A'daki en benzer yazılışa benzerlik:\n\n")
+    sb.append("| Aday | Yenilik | Gerçeğe fark | Okunurluk |\n|---|---|---|---|\n")
+    val g = yG / nY
+    fun o(x: Int) = "%.0f%%".format(100.0 * x / nY)
+    sb.append("| Gerçek B yazılışları | %.3f | | %s |\n".format(g, o(oG)))
+    sb.append("| Kopya | %.3f | %+.3f | %s |\n".format(yK / nY, yK / nY - g, o(oK)))
+    for ((ki, kat) in katlar.withIndex()) {
+        sb.append("| Model, kat $kat | %.3f | %+.3f | %s |\n".format(yU[ki] / nY, yU[ki] / nY - g, o(oU[ki])))
+        sb.append("| Rastgele bükme, kat $kat | %.3f | %+.3f | %s |\n".format(yR[ki] / nY, yR[ki] / nY - g, o(oR[ki])))
+    }
+    return sb.toString()
+}

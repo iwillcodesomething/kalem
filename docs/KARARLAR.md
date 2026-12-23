@@ -540,3 +540,15 @@ kendi üstüne katlanmıyor (katlanma, fark düğüm aralığını geçince baş
 
 **Sınır:** tek gerçek sayfayla öğrenilen bükmenin rastgele bükmeden üstün olduğu gösterilemedi; "Yeni yazılışlar"
 anahtarı varsayılan olarak kapalı kalıyor. Kesin karar ikinci gerçek sayfa ve kör testle (1.2).
+
+## K-34 — Büyük ekran düzeni (23 Aralık 2026)
+
+**Karar:** Tüm ekranların içeriği en çok 720 dp genişlikte ortalanır. 840 dp'den geniş ekranlarda (Galaxy Tab
+S10+, yatay telefon değil) "Yaz" ekranı iki sütundur: solda metin ve ayarlar, sağda üretilen yazı ve kaydetme
+düğmeleri; iki sütun ayrı kayar. Telefon düzeni değişmedi.
+
+**Neden:** tablette düğmeler ve metin kutusu ekran boyu uzuyor, çıktıyı görmek için her seferinde aşağı kaymak
+gerekiyordu. 840 dp, Android'in "geniş pencere" sınırı.
+
+**Sınama:** emülatörde `GenisEkranTest`: 1280×800 dp'de iki sütun var ve "Yaz" sonrası yazı sağ sütunda;
+400×800 dp'de tek sütun. Gerçek Tab S10+'ta denenmedi.

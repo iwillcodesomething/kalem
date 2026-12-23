@@ -43,6 +43,8 @@ class YazilisModeli(
         const val EN_COK_CIFT = 360
         /** Hizalama sonrası benzerlik bundan düşükse iki yazılış farklı biçim sayılır (ör. iki ayrı "a" yazılışı). */
         const val ESIK = 0.7
+        /** Komşu düğümlerin kayma farkı en çok düğüm aralığının bu oranı (katlanma olmasın; K-35'te 0,3 → 0,6). */
+        internal var KATLANMA_SINIRI = System.getProperty("kalem.katlanma")?.toDouble() ?: 0.6
         const val EN_COK_BILESEN = 10
         /** Kanonik görüntünün 3×3 bulanıklaştırılmış toplam ölçeği (0..[TAM]). */
         private const val TAM = 255 * 9 * 16
@@ -123,24 +125,24 @@ class YazilisModeli(
         /** Kaynak kanonik görüntüyü düğüm kaymalarıyla (çeyrek piksel) büker: W(u) = S(u + d(u)). */
         internal fun buk(s: IntArray, d: IntArray): IntArray {
             val w = IntArray(K * K)
-            for (j in 0 until K) {
-                val cy = min(j / ARALIK, G - 2); val wy1 = 2 * (j - ARALIK * cy) + 1; val wy0 = 20 - wy1
-                for (i in 0 until K) {
-                    val cx = min(i / ARALIK, G - 2); val wx1 = 2 * (i - ARALIK * cx) + 1; val wx0 = 20 - wx1
-                    val n00 = cy * G + cx; val n01 = n00 + 1; val n10 = n00 + G; val n11 = n10 + 1
-                    // Kayma, 1/1600 piksel cinsinden (tam sayı).
-                    val dx = wx0 * wy0 * d[2 * n00] + wx1 * wy0 * d[2 * n01] + wx0 * wy1 * d[2 * n10] + wx1 * wy1 * d[2 * n11]
-                    val dy = wx0 * wy0 * d[2 * n00 + 1] + wx1 * wy0 * d[2 * n01 + 1] + wx0 * wy1 * d[2 * n10 + 1] + wx1 * wy1 * d[2 * n11 + 1]
-                    val tx = i * Q + dx; val ty = j * Q + dy
-                    val x0 = Math.floorDiv(tx, Q); val fx = Math.floorMod(tx, Q)
-                    val y0 = Math.floorDiv(ty, Q); val fy = Math.floorMod(ty, Q)
-                    fun p(x: Int, y: Int): Long = if (x in 0 until K && y in 0 until K) s[y * K + x].toLong() else 0L
-                    val t = p(x0, y0) * (Q - fx) * (Q - fy) + p(x0 + 1, y0) * fx * (Q - fy) +
-                        p(x0, y0 + 1) * (Q - fx) * fy + p(x0 + 1, y0 + 1) * fx * fy
-                    w[j * K + i] = ((t + Q.toLong() * Q / 2) / (Q.toLong() * Q)).toInt()
-                }
-            }
+            for (j in 0 until K) for (i in 0 until K) w[j * K + i] = bukPiksel(s, d, i, j)
             return w
+        }
+
+        private fun bukPiksel(s: IntArray, d: IntArray, i: Int, j: Int): Int {
+            val cy = min(j / ARALIK, G - 2); val wy1 = 2 * (j - ARALIK * cy) + 1; val wy0 = 20 - wy1
+            val cx = min(i / ARALIK, G - 2); val wx1 = 2 * (i - ARALIK * cx) + 1; val wx0 = 20 - wx1
+            val n00 = cy * G + cx; val n01 = n00 + 1; val n10 = n00 + G; val n11 = n10 + 1
+            // Kayma, 1/1600 piksel cinsinden (tam sayı).
+            val dx = wx0 * wy0 * d[2 * n00] + wx1 * wy0 * d[2 * n01] + wx0 * wy1 * d[2 * n10] + wx1 * wy1 * d[2 * n11]
+            val dy = wx0 * wy0 * d[2 * n00 + 1] + wx1 * wy0 * d[2 * n01 + 1] + wx0 * wy1 * d[2 * n10 + 1] + wx1 * wy1 * d[2 * n11 + 1]
+            val tx = i * Q + dx; val ty = j * Q + dy
+            val x0 = Math.floorDiv(tx, Q); val fx = Math.floorMod(tx, Q)
+            val y0 = Math.floorDiv(ty, Q); val fy = Math.floorMod(ty, Q)
+            fun p(x: Int, y: Int): Long = if (x in 0 until K && y in 0 until K) s[y * K + x].toLong() else 0L
+            val t = p(x0, y0) * (Q - fx) * (Q - fy) + p(x0 + 1, y0) * fx * (Q - fy) +
+                p(x0, y0 + 1) * (Q - fx) * fy + p(x0 + 1, y0 + 1) * fx * fy
+            return ((t + Q.toLong() * Q / 2) / (Q.toLong() * Q)).toInt()
         }
 
         private fun enerji(w: IntArray, t: IntArray, d: IntArray): Long {
@@ -168,16 +170,32 @@ class YazilisModeli(
         /** Kaynağı hedefe büken düğüm kaymaları (çeyrek piksel); hizalanamıyorsa null. */
         internal fun hizala(kaynak: IntArray, hedef: IntArray): IntArray? {
             val d = IntArray(PARAM)
-            var w = buk(kaynak, d)
+            val w = buk(kaynak, d)
             var e = enerji(w, hedef, d)
+            // Bir düğüm yalnızca çevresindeki en çok 2×2 hücreyi büker: enerji farkı yalnızca o bölgede hesaplanır.
+            // Sonuç tam bükme + tam enerjiyle bit bit aynıdır (tamsayı toplamı), yalnızca daha hızlıdır.
+            val gecici = IntArray(4 * ARALIK * ARALIK)
             for (adim in ADIMLAR) {
                 for (tur in 0 until 3) {
                     var iyilesti = false
                     for (p in 0 until PARAM) for (yon in intArrayOf(1, -1)) {
+                        val n = p / 2; val nx = n % G; val ny = n / G
+                        val i0 = max(nx - 1, 0) * ARALIK; val i1 = min(nx, G - 2) * ARALIK + ARALIK
+                        val j0 = max(ny - 1, 0) * ARALIK; val j1 = min(ny, G - 2) * ARALIK + ARALIK
+                        val eski = d[p]
                         d[p] += yon * adim
-                        val w2 = buk(kaynak, d)
-                        val e2 = enerji(w2, hedef, d)
-                        if (e2 < e) { e = e2; w = w2; iyilesti = true } else d[p] -= yon * adim
+                        var fark = LAMBDA * (d[p].toLong() * d[p] - eski.toLong() * eski)
+                        var k = 0
+                        for (j in j0 until j1) for (i in i0 until i1) {
+                            val v = bukPiksel(kaynak, d, i, j); gecici[k++] = v
+                            val f1 = (v - hedef[j * K + i]).toLong(); val f0 = (w[j * K + i] - hedef[j * K + i]).toLong()
+                            fark += f1 * f1 - f0 * f0
+                        }
+                        if (fark < 0) {
+                            e += fark; iyilesti = true
+                            k = 0
+                            for (j in j0 until j1) for (i in i0 until i1) w[j * K + i] = gecici[k++]
+                        } else d[p] = eski
                     }
                     if (!iyilesti) break
                 }
@@ -235,7 +253,7 @@ class YazilisModeli(
             val e = bilesenler[k]
             for (i in 0 until PARAM) d[i] += a * e[i]
         }
-        // Katlanma olmasın: komşu iki düğümün kayma farkı düğüm aralığının %30'unu geçerse bükülme küçültülür
+        // Katlanma olmasın: komşu iki düğümün kayma farkı düğüm aralığının %60'ını geçerse bükülme küçültülür
         // (yoksa çizgi kendi üstüne katlanıp ikizlenir).
         var enCok = 0.0
         for (j in 0 until G) for (i in 0 until G) for (k in 0..1) {
@@ -243,7 +261,7 @@ class YazilisModeli(
             if (i + 1 < G) enCok = max(enCok, abs(d[p + 2] - d[p]))
             if (j + 1 < G) enCok = max(enCok, abs(d[p + 2 * G] - d[p]))
         }
-        val sinir = 0.3 * ARALIK * 4
+        val sinir = KATLANMA_SINIRI * ARALIK * 4
         val oran = if (enCok > sinir) sinir / enCok else 1.0
         return FloatArray(PARAM) { (d[it] * oran / 4.0).toFloat() }
     }

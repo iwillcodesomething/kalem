@@ -1,6 +1,7 @@
 """PDF sayfasındaki yazı çizgilerini ve tablo hücrelerini bulur (B2).
 
-Yalnızca PDF'in kendi çizim komutlarına bakılır (çizgi, dikdörtgen); taranmış (resim) sayfalarda çizgi bulunmaz.
+PDF'in kendi çizim komutlarına bakılır (çizgi, dikdörtgen). Sayfada hiç çizim yoksa ve sayfa bir resimden (taranmış
+form) oluşuyorsa çizgiler resmin piksellerinden bulunur (B2.1, K-31); o zaman etiket okunamaz, imza yeri bilinmez.
 Koordinatlar içeride PDF puntosudur (sol alt köşe); dışarıya sol üst köşeden milimetre olarak verilir.
 
 - **Yazı çizgisi:** üstüne yazılacak yatay çizgi (ör. "Ad: ________"). Tablo kenarı olan çizgiler sayılmaz.
@@ -11,8 +12,10 @@ Kalem oraya yazmaz.
 """
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 
+import numpy as np
 from pypdf.generic import ContentStream
 
 MM = 72.0 / 25.4
@@ -45,6 +48,7 @@ class Yapi:
     hucreler: list[Hucre] = field(default_factory=list)
     cizgi_imza: list[bool] = field(default_factory=list)
     cizgi_boy: list[float] = field(default_factory=list)  # çizginin üstündeki yazı yeri (pt)
+    taranmis: bool = False  # çizgiler sayfa resminden bulundu: etiket ve imza yeri bilinmiyor
 
 
 def _carp(a, b):
@@ -60,8 +64,9 @@ def _uygula(m, x, y):
     return m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]
 
 
-def _parcalar(icerik, kaynaklar, okuyucu, ctm, yatay, dikey, kutular, derinlik=0):
-    """İçerik akışındaki çizgileri toplar. yatay: (x0, x1, y), dikey: (y0, y1, x), kutular: (x0, y0, x1, y1)."""
+def _parcalar(icerik, kaynaklar, okuyucu, ctm, yatay, dikey, kutular, derinlik=0, resimler=None):
+    """İçerik akışındaki çizgileri toplar. yatay: (x0, x1, y), dikey: (y0, y1, x), kutular: (x0, y0, x1, y1).
+    resimler: verilirse çizilen resimler (nesne, dönüşüm) olarak eklenir."""
     if icerik is None or derinlik > 4:
         return
     try:
@@ -133,11 +138,15 @@ def _parcalar(icerik, kaynaklar, okuyucu, ctm, yatay, dikey, kutular, derinlik=0
                 if nesne is None:
                     continue
                 nesne = nesne.get_object()
+                if nesne.get("/Subtype") == "/Image":
+                    if resimler is not None:
+                        resimler.append((nesne, list(m)))
+                    continue
                 if nesne.get("/Subtype") != "/Form":
                     continue
                 fm = [float(v) for v in nesne.get("/Matrix", [1, 0, 0, 1, 0, 0])]
                 _parcalar(nesne, nesne.get("/Resources", kaynaklar), okuyucu, _carp(fm, m), yatay, dikey, kutular,
-                          derinlik + 1)
+                          derinlik + 1, resimler)
         except (ValueError, TypeError, IndexError):
             continue
 
@@ -214,6 +223,139 @@ def _hucreler(yatay, dikey, kutular):
     return [c for c in tekil if not any(icinde(c, d) for d in tekil)]
 
 
+# --- Taranmış sayfa (B2.1, K-31) ---
+TARAMA_EN_KISA = 5 * MM  # resimden alınan çizgi parçası en az bu uzunlukta
+TARAMA_KALIN = 1.5 * MM  # bundan kalın koyu bölge çizgi değil (dolgu, logo)
+
+
+def _kosular(satir: np.ndarray, bosluk: int):
+    """Bir satırdaki koyu koşular (bas, son dahil); en çok `bosluk` piksellik aralıklar kapatılır."""
+    d = np.diff(np.concatenate([[0], satir.astype(np.int8), [0]]))
+    bas = np.nonzero(d == 1)[0]
+    son = np.nonzero(d == -1)[0] - 1
+    out = []
+    for a, b in zip(bas.tolist(), son.tolist()):
+        if out and a - out[-1][1] - 1 <= bosluk:
+            out[-1][1] = b
+        else:
+            out.append([a, b])
+    return out
+
+
+def _yatay_cizgiler(koyu: np.ndarray, en_kisa: int, en_kalin: int, bosluk: int):
+    """Koyu maskede yatay çizgiler: (x0, x1, y_orta) piksel. Komşu satırlarda üst üste binen koşular (merdivenleşmiş
+    hafif eğik çizgi dahil) tek parçadır; parça en_kalin'dan ince ve en_kisa'dan uzunsa çizgidir."""
+    kucuk = min(en_kisa, 3 * bosluk)
+    kosular = []  # (y, a, b)
+    satir_bas = []
+    for y in range(koyu.shape[0]):
+        satir_bas.append(len(kosular))
+        for a, b in _kosular(koyu[y], bosluk):
+            if b - a + 1 >= kucuk:
+                kosular.append((y, a, b))
+    satir_bas.append(len(kosular))
+    ana = list(range(len(kosular)))
+
+    def bul(i):
+        while ana[i] != i:
+            ana[i] = ana[ana[i]]
+            i = ana[i]
+        return i
+
+    for y in range(1, koyu.shape[0]):
+        onceki = range(satir_bas[y - 1], satir_bas[y])
+        for j in range(satir_bas[y], satir_bas[y + 1]):
+            _, a, b = kosular[j]
+            for i in onceki:
+                _, c, d = kosular[i]
+                if a <= d + bosluk and b >= c - bosluk:
+                    ri, rj = bul(i), bul(j)
+                    if ri != rj:
+                        ana[rj] = ri
+    gruplar: dict[int, list] = {}
+    for i, (y, a, b) in enumerate(kosular):
+        r = bul(i)
+        g = gruplar.get(r)
+        if g is None:
+            gruplar[r] = [a, b, y, y]
+        else:
+            g[0], g[1], g[2], g[3] = min(g[0], a), max(g[1], b), min(g[2], y), max(g[3], y)
+    return [(g[0], g[1], (g[2] + g[3]) / 2) for g in gruplar.values()
+            if g[3] - g[2] + 1 <= en_kalin and g[1] - g[0] + 1 >= en_kisa]
+
+
+def _egiklik(koyu: np.ndarray) -> float:
+    """Taramanın eğikliği (derece, -2..2): yatay izdüşümü en keskin yapan açı."""
+    ys, xs = np.nonzero(koyu)
+    if xs.size < 100:
+        return 0.0
+    if xs.size > 200000:
+        sec = np.linspace(0, xs.size - 1, 200000).astype(np.int64)
+        ys, xs = ys[sec], xs[sec]
+    en_iyi, en_iyi_p = 0.0, -1.0
+    for d20 in range(-40, 41):
+        a = math.radians(d20 / 20)
+        yy = np.round(ys * math.cos(a) - xs * math.sin(a)).astype(np.int64)
+        h = np.bincount(yy - yy.min())
+        p = float((h.astype(np.float64) ** 2).sum())
+        if p > en_iyi_p:
+            en_iyi_p, en_iyi = p, d20 / 20
+    return en_iyi
+
+
+def _resim_cizgileri(nesne, m, yatay, dikey):
+    """Taranmış sayfa resminden yatay ve dikey çizgileri bulur, eğikliği giderilmiş çerçevede sayfa puntosuna çevirip
+    ekler. Dönüş: o çerçeveden özgün sayfaya kaydırma işlevi (ya da resim kullanılamazsa None)."""
+    if abs(m[1]) > 1e-6 or abs(m[2]) > 1e-6 or m[0] <= 0 or m[3] == 0:
+        return None  # döndürülmüş resim desteklenmiyor
+    try:
+        img = nesne.decode_as_image().convert("L")
+    except Exception:  # noqa: BLE001  çözülemeyen resim biçimi
+        return None
+    W, H = img.size
+    px_pt_x = m[0] / W  # bir pikselin punto karşılığı
+    px_pt_y = abs(m[3]) / H
+    g = np.asarray(img, np.float32)
+    zemin = float(np.percentile(g, 90))
+    # Açık renkli çizgiler (defter satırı) de sayılsın: zeminden belirgin koyu her piksel.
+    esik = zemin - max(30.0, 0.12 * zemin)
+    koyu = g < esik
+    aci = _egiklik(koyu)
+    if abs(aci) >= 0.05:
+        img = img.rotate(aci, resample=0, fillcolor=255)  # Image.NEAREST; düzeltilmiş resimde ara
+        koyu = np.asarray(img, np.float32) < esik
+    cx, cy = W / 2, H / 2
+    ra = math.radians(aci)
+
+    def geri(x, y):
+        """Düzeltilmiş resimdeki pikselden özgün resim pikseline (PIL rotate saat yönünün tersine döndürür)."""
+        dx, dy = x - cx, y - cy
+        return cx + dx * math.cos(ra) + dy * math.sin(ra), cy - dx * math.sin(ra) + dy * math.cos(ra)
+
+    def sayfaya(x, y):
+        u, v = (x + 0.5) / W, 1 - (y + 0.5) / H
+        return m[0] * u + m[2] * v + m[4], m[1] * u + m[3] * v + m[5]
+
+    # Çizgiler düzeltilmiş (eğikliği giderilmiş) resmin çerçevesinde sayfa puntosuna çevrilir; hücreler de bu
+    # çerçevede bulunur. Sonra her çizgi ve hücre merkezinden özgün (eğik) yerine kaydırılır.
+    bosluk = max(2, round(0.5 * MM / px_pt_x))
+    for x0, x1, y in _yatay_cizgiler(koyu, max(3, round(TARAMA_EN_KISA / px_pt_x)), max(1, round(TARAMA_KALIN / px_pt_y)), bosluk):
+        (ax, ay), (bx, by) = sayfaya(x0, y), sayfaya(x1 + 1, y)
+        yatay.append((min(ax, bx), max(ax, bx), (ay + by) / 2))
+    for y0, y1, x in _yatay_cizgiler(koyu.T, max(3, round(TARAMA_EN_KISA / px_pt_y)), max(1, round(TARAMA_KALIN / px_pt_x)), bosluk):
+        (ax, ay), (bx, by) = sayfaya(x, y0), sayfaya(x, y1 + 1)
+        dikey.append((min(ay, by), max(ay, by), (ax + bx) / 2))
+
+    def kaydirma(X, Y):
+        """Düzeltilmiş çerçevedeki sayfa noktasının özgün sayfadaki yerine kayması (dx, dy) punto."""
+        x = (X - m[4]) / m[0] * W - 0.5
+        y = (1 - (Y - m[5]) / m[3]) * H - 0.5
+        X2, Y2 = sayfaya(*geri(x, y))
+        return X2 - X, Y2 - Y
+
+    return kaydirma
+
+
 def _imza_mi(metin: str) -> bool:
     t = metin.lower().replace("İ".lower(), "i")
     return any(s in t for s in IMZA_SOZCUKLERI)
@@ -222,8 +364,19 @@ def _imza_mi(metin: str) -> bool:
 def yapi_bul(sayfa, okuyucu=None, etiketler=None) -> Yapi:
     """Sayfanın yazı çizgilerini ve hücrelerini bulur. etiketler: [(x_pt, y_pt, metin, genişlik_pt)] sayfadaki
     metinler (etiket ve imza alanı tespiti için)."""
-    yatay, dikey, kutular = [], [], []
-    _parcalar(sayfa.get_contents(), sayfa.get("/Resources"), okuyucu, [1, 0, 0, 1, 0, 0], yatay, dikey, kutular)
+    yatay, dikey, kutular, resimler = [], [], [], []
+    _parcalar(sayfa.get_contents(), sayfa.get("/Resources"), okuyucu, [1, 0, 0, 1, 0, 0], yatay, dikey, kutular,
+              resimler=resimler)
+    taranmis = False
+    kaydirma = None
+    if not yatay and not dikey and not kutular and resimler:
+        # Çizim yok: sayfanın çoğunu kaplayan en büyük resim taranmış formdur (K-31).
+        mb = sayfa.mediabox
+        alan = float(mb.width) * float(mb.height)
+        nesne, m = max(resimler, key=lambda r: abs(r[1][0] * r[1][3] - r[1][1] * r[1][2]))
+        if abs(m[0] * m[3] - m[1] * m[2]) >= 0.5 * alan:
+            kaydirma = _resim_cizgileri(nesne, m, yatay, dikey)
+            taranmis = kaydirma is not None
     yatay = _birlestir(yatay)
     dikey = _birlestir(dikey)
     hucreler = [Hucre(*c) for c in _hucreler(yatay, dikey, kutular)]
@@ -240,11 +393,19 @@ def yapi_bul(sayfa, okuyucu=None, etiketler=None) -> Yapi:
                 return True
         return False
 
-    yapi = Yapi(hucreler=hucreler)
+    yapi = Yapi(hucreler=hucreler, taranmis=taranmis)
     for c in yatay:
         if c[1] - c[0] < EN_KISA_CIZGI or hucre_kenari(c):
             continue
         yapi.cizgiler.append(Cizgi(c[0], c[1], c[2]))
+    if kaydirma is not None:
+        # Eğik taramada her çizgi ve hücre merkezinden özgün yerine kaydırılır (boyları aynı kalır).
+        for c in yapi.cizgiler:
+            dx, dy = kaydirma((c.x0 + c.x1) / 2, c.y)
+            c.x0, c.x1, c.y = c.x0 + dx, c.x1 + dx, c.y + dy
+        for h in hucreler:
+            dx, dy = kaydirma((h.x0 + h.x1) / 2, (h.y0 + h.y1) / 2)
+            h.x0, h.x1, h.y0, h.y1 = h.x0 + dx, h.x1 + dx, h.y0 + dy, h.y1 + dy
     yapi.cizgiler.sort(key=lambda c: (-c.y, c.x0))  # yukarıdan aşağı, soldan sağa
     for c in yapi.cizgiler:
         # Üstündeki en yakın çizgi ya da metin: yazının sığacağı yükseklik.

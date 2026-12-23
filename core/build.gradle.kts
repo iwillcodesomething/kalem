@@ -90,6 +90,11 @@ tasks.register<JavaExec>("bitisik") {
     systemProperty("java.awt.headless", "true")
     if (System.getenv("KALEM_AYRINTI") != null) systemProperty("kalem.tani", "1")
     System.getenv("KALEM_TUR")?.let { systemProperty("kalem.tur", it) }
+    System.getenv("KALEM_UZANTI")?.let { systemProperty("kalem.uzanti", it) }
+    System.getenv("KALEM_UZANTI_PAYI")?.let { systemProperty("kalem.uzantiPayi", it) }
+
+    System.getenv("KALEM_IKI_YANLI")?.let { systemProperty("kalem.ikiYanli", it) }
+    System.getenv("KALEM_TEK_YAN_PENCERE")?.let { systemProperty("kalem.tekYanPencere", it) }
     maxHeapSize = "3g"
     args(layout.buildDirectory.dir("bitisik").get().asFile.path)
 }
@@ -102,6 +107,7 @@ tasks.register<JavaExec>("yazilisModeli") {
     systemProperty("java.awt.headless", "true")
     System.getenv("KALEM_KAT")?.let { systemProperty("kalem.kat", it) }
     System.getenv("KALEM_FOTO")?.let { systemProperty("kalem.foto", rootProject.file(it).path) }
+    System.getenv("KALEM_KATLANMA")?.let { systemProperty("kalem.katlanma", it) }
     maxHeapSize = "3g"
     args(layout.buildDirectory.dir("model").get().asFile.path)
 }
@@ -113,7 +119,27 @@ tasks.register<JavaExec>("vurus") {
     mainClass.set("kalem.cekirdek.VurusOlcumKt")
     systemProperty("java.awt.headless", "true")
     System.getenv("KALEM_TEKRAR")?.let { systemProperty("kalem.tekrar", it) }
+    System.getenv("KALEM_KATMAN")?.let { systemProperty("kalem.katman", it) }
     if (System.getenv("KALEM_AYRINTI") != null) systemProperty("kalem.ayrinti", "1")
     maxHeapSize = "3g"
     args(layout.buildDirectory.dir("vurus").get().asFile.path)
+}
+
+// Geliştirme tanısı: KALEM_YAZAR=Sacramento KALEM_HARF=. ./gradlew :core:bitisikTani
+tasks.register<JavaExec>("bitisikTani") {
+    classpath = sourceSets["test"].runtimeClasspath
+    mainClass.set("kalem.cekirdek.BitisikTaniKt")
+    systemProperty("java.awt.headless", "true")
+    maxHeapSize = "3g"
+}
+
+// Hız ölçümü: ./gradlew :core:hiz [-Pfoto=...]
+tasks.register<JavaExec>("hiz") {
+    group = "kalem"
+    description = "Ayrıştırma, yazma, model ve damga sürelerini ölçer"
+    classpath = sourceSets["test"].runtimeClasspath
+    mainClass.set("kalem.cekirdek.HizOlcumKt")
+    systemProperty("java.awt.headless", "true")
+    maxHeapSize = "3g"
+    args(listOfNotNull((project.findProperty("foto") as String?)?.let { rootProject.file(it).path }))
 }

@@ -93,8 +93,16 @@ class CekirdekTest {
         assertTrue(Damga.denetle(j.width, j.height, Sahte.argb(j)).bulundu)
         val kirp = img.getSubimage(13, 29, img.width - 40, img.height - 50)
         assertTrue(Damga.denetle(kirp.width, kirp.height, Sahte.argb(kirp)).bulundu)
+        // K-29: küçültülmüş (ve sonra sıkıştırılmış) görselde de bulunur, ölçeği kestirilir.
+        for (o in listOf(0.5, 0.7)) {
+            val k = Sahte.jpeg(Sahte.olcekle(img, o), 0.8f)
+            val d = Damga.denetle(k.width, k.height, Sahte.argb(k))
+            assertTrue(d.bulundu && kotlin.math.abs(d.olcek - o) < 0.01, "ölçek $o: güç ${d.guc} ölçek ${d.olcek}")
+        }
         val damgasiz = Sahte.bufferedImage(Yazici.yaz(banka, OrnekMetin.DENEME_METNI, YaziAyari(tohum = 9, damga = false)).goruntu)
         assertTrue(!Damga.denetle(damgasiz.width, damgasiz.height, Sahte.argb(damgasiz)).bulundu)
+        val dk = Sahte.olcekle(damgasiz, 0.5)
+        assertTrue(!Damga.denetle(dk.width, dk.height, Sahte.argb(dk)).bulundu)
         val ornek = Sahte.sayfa("Caveat", OrnekMetin.METIN, 4L, Sahte.Bozulma.HAFIF)
         assertTrue(!Damga.denetle(ornek.width, ornek.height, Sahte.argb(ornek)).bulundu)
     }
@@ -369,10 +377,16 @@ class CekirdekTest {
         assertTrue(svg.startsWith("<?xml") && svg.contains("<path") && svg.contains("yapay"))
         val pdf = VektorCizim.pdf(r, false)
         val metin = String(pdf, Charsets.US_ASCII)
-        assertTrue(metin.startsWith("%PDF-1.4") && metin.trimEnd().endsWith("%%EOF") && " S\n" in metin)
+        assertTrue(metin.startsWith("%PDF-1.4") && metin.trimEnd().endsWith("%%EOF") && "f*\n" in metin)
+        // K-27: harfler dolu katmanlarla; vektör çizim piksel çıktıyla en çok %6 (bulanık) farklı.
+        assertTrue(r.dolgular.isNotEmpty() && "fill-rule=\"evenodd\"" in svg)
+        val mr = (YaziAyari.MAVI shr 16) and 255
+        val pik = FloatArray(r.goruntu.en * r.goruntu.boy) { ((246 - ((r.goruntu.piksel[it] shr 16) and 255)).toFloat() / (246 - mr)).coerceIn(0f, 1f) }
+        val f = VektorCizim.fark(pik, VektorCizim.rasterleSayfa(r), r.goruntu.en, r.goruntu.boy, true)
+        assertTrue(f < 0.06, "vektör farkı $f")
         // Vektör kapalıyken vuruş yok ve çizim aynı.
         val r0 = Yazici.yaz(b, "Kalem 2", YaziAyari(damga = false, tohum = 3))
-        assertTrue(r0.vuruslar.isEmpty())
+        assertTrue(r0.vuruslar.isEmpty() && r0.dolgular.isEmpty())
         assertTrue(r0.goruntu.piksel.contentEquals(r.goruntu.piksel))
     }
 }

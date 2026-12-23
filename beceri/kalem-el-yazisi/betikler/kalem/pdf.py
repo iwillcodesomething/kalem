@@ -167,14 +167,16 @@ def incele(pdf) -> dict:
             pass
         metinler.extend(parcalar[:400])
         yapi = pdf_duzen.yapi_bul(p, r, pdf_duzen.sayfa_etiketleri(p))
+        # Taranmış sayfada etiket okunamaz: imza yeri bilinmez (None); yapay zekâ sayfanın görüntüsüne bakmalı.
+        sayfalar[-1]["taranmis"] = yapi.taranmis
         for no, c in enumerate(yapi.cizgiler, 1):
             cizgiler.append({"sayfa": i + 1, "cizgi": no, "x": round((c.x0 - float(mb.left)) / MM, 1),
                              "y": round((float(mb.top) - c.y) / MM, 1), "en": round((c.x1 - c.x0) / MM, 1),
-                             "imza_alani": yapi.cizgi_imza[no - 1]})
+                             "imza_alani": None if yapi.taranmis else yapi.cizgi_imza[no - 1]})
         for no, h in enumerate(yapi.hucreler, 1):
             hucreler.append({"sayfa": i + 1, "hucre": no, "x": round((h.x0 - float(mb.left)) / MM, 1),
                              "y": round((float(mb.top) - h.y1) / MM, 1), "en": round((h.x1 - h.x0) / MM, 1),
-                             "boy": round((h.y1 - h.y0) / MM, 1), "imza_alani": h.imza})
+                             "boy": round((h.y1 - h.y0) / MM, 1), "imza_alani": None if yapi.taranmis else h.imza})
     return {"sayfalar": sayfalar, "alanlar": alanlar, "metinler": metinler, "cizgiler": cizgiler[:300],
             "hucreler": hucreler[:300]}
 

@@ -22,6 +22,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -72,6 +74,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.sp
 import io.github.iwillcodesomething.kalem.BuildConfig
 import io.github.iwillcodesomething.kalem.veri.Goruntuler
@@ -148,21 +151,61 @@ private fun MesgulKatmani(ne: String) {
     }
 }
 
+/** Geniş ekranda (tablet, açık katlanabilir) içerik bu genişlikte ortalanır; düğmeler ekran boyu uzamaz. */
+private val ICERIK_EN = 720.dp
+/** Bu genişlikten büyük ekranlarda "Yaz" ekranı iki sütun olur (ayarlar solda, çıktı sağda). */
+internal val IKI_SUTUN_EN = 840.dp
+
 @Composable
 private fun Sayfa(baslik: String, geri: (() -> Unit)?, icerik: @Composable ColumnScope.() -> Unit) {
-    Column(
+    Box(
         Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+            .verticalScroll(rememberScrollState()),
+        contentAlignment = Alignment.TopCenter,
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            if (geri != null) TextButton(onClick = geri) { Text("‹ Geri") }
-            Text(baslik, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = MurekkepRengi)
+        Column(
+            Modifier
+                .widthIn(max = ICERIK_EN)
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            SayfaBasligi(baslik, geri)
+            icerik()
+            Spacer(Modifier.height(24.dp))
         }
-        icerik()
-        Spacer(Modifier.height(24.dp))
+    }
+}
+
+@Composable
+private fun SayfaBasligi(baslik: String, geri: (() -> Unit)?) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        if (geri != null) TextButton(onClick = geri) { Text("‹ Geri") }
+        Text(baslik, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = MurekkepRengi)
+    }
+}
+
+/** Geniş ekran: başlık üstte, iki ayrı kaydırılan sütun yan yana. */
+@Composable
+private fun IkiSutunluSayfa(
+    baslik: String,
+    geri: (() -> Unit)?,
+    sol: @Composable ColumnScope.() -> Unit,
+    sag: @Composable ColumnScope.() -> Unit,
+) {
+    Column(Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 12.dp)) {
+        SayfaBasligi(baslik, geri)
+        Row(Modifier.fillMaxSize().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+            Column(
+                Modifier.weight(0.4f).fillMaxSize().verticalScroll(rememberScrollState()).testTag("sol-sutun"),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) { sol(); Spacer(Modifier.height(24.dp)) }
+            Column(
+                Modifier.weight(0.6f).fillMaxSize().verticalScroll(rememberScrollState()).testTag("sag-sutun"),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) { sag(); Spacer(Modifier.height(24.dp)) }
+        }
     }
 }
 
@@ -519,103 +562,132 @@ private fun YazEkrani(model: KalemModel, profilId: String) {
     val pdfKaydet = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { u ->
         if (u != null) model.vektorKaydet(u, pdf = true)
     }
-    Sayfa("Yaz", { model.geri() }) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-            Text(profil?.ad ?: "Profil", fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-            TextButton(onClick = { model.harflereGit(profilId, yazdan = true) }) { Text("Harflerim") }
-        }
-        OutlinedTextField(
-            value = model.yaziMetni,
-            onValueChange = { model.yaziMetni = it },
-            label = { Text("Yazılacak metin") },
-            minLines = 3,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(selected = model.murekkepMavi, onClick = { model.murekkepMavi = true }, label = { Text("Mavi") })
-            FilterChip(selected = !model.murekkepMavi, onClick = { model.murekkepMavi = false }, label = { Text("Siyah") })
-            FilterChip(selected = !model.cizgili, onClick = { model.cizgili = false }, label = { Text("Düz kâğıt") })
-            FilterChip(selected = model.cizgili, onClick = { model.cizgili = true }, label = { Text("Çizgili") })
-        }
-        Text("Boyut", fontSize = 13.sp)
-        Slider(value = model.boyut, onValueChange = { model.boyut = it }, valueRange = 22f..48f)
-        Text("Doğallık: ${if (model.dogallik < 0.5f) "düzgün" else if (model.dogallik < 1.4f) "doğal" else "dağınık"}", fontSize = 13.sp)
-        Slider(value = model.dogallik, onValueChange = { model.dogallik = it }, valueRange = 0f..2f)
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth().clickable { model.stilAyarla(!model.stilAcik) },
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text("Yazma stilim", fontSize = 14.sp)
-                Text("Harf ve kelime aralığı, satır eğimi örnek sayfalarından öğrenilir.", fontSize = 12.sp, color = Color(0xFF6B7280))
-            }
-            Switch(checked = model.stilAcik, onCheckedChange = { model.stilAyarla(it) })
-        }
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth().clickable { model.enIyiAyarla(!model.enIyiAcik) },
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text("En iyi yazılışlarım", fontSize = 14.sp)
-                Text("Noktası kesilmiş, boyu ya da yeri çok farklı yazılışlar kullanılmaz.", fontSize = 12.sp, color = Color(0xFF6B7280))
-            }
-            Switch(checked = model.enIyiAcik, onCheckedChange = { model.enIyiAyarla(it) })
-        }
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth().clickable { model.yeniYazilisAyarla(!model.yeniYazilisAcik) },
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text("Yeni yazılışlar", fontSize = 14.sp)
-                Text("Her harf, yalnızca senin yazılışlarından öğrenilen oynamayla yeniden çizilir; aynı harf hiç iki kez aynı çıkmaz.", fontSize = 12.sp, color = Color(0xFF6B7280))
-            }
-            Switch(checked = model.yeniYazilisAcik, onCheckedChange = { model.yeniYazilisAyarla(it) })
-        }
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth().clickable { model.damgaAyarla(!model.damgaAcik) },
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text("Görünmez damga", fontSize = 14.sp)
-                Text("Çıktının Kalem ile üretildiği sonradan anlaşılabilsin.", fontSize = 12.sp, color = Color(0xFF6B7280))
-            }
-            Switch(checked = model.damgaAcik, onCheckedChange = { model.damgaAyarla(it) })
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            Button(onClick = { model.yaz(profilId) }, modifier = Modifier.weight(1f)) { Text("Yaz") }
-            OutlinedButton(onClick = { model.yaz(profilId, yeniTohum = true) }, modifier = Modifier.weight(1f), enabled = model.cikti != null) {
-                Text("Başka yazılış")
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        if (maxWidth >= IKI_SUTUN_EN) {
+            IkiSutunluSayfa(
+                "Yaz", { model.geri() },
+                sol = { YazAyarlari(model, profilId, profil?.ad) },
+                sag = {
+                    YazCiktisi(model, oynat, { oynat = it }, { svgKaydet.launch("kalem.svg") }, { pdfKaydet.launch("kalem.pdf") })
+                    if (model.cikti == null) BilgiKarti("Metni yazıp \"Yaz\"a dokun; el yazın burada görünür.")
+                },
+            )
+        } else {
+            Sayfa("Yaz", { model.geri() }) {
+                YazAyarlari(model, profilId, profil?.ad)
+                YazCiktisi(model, oynat, { oynat = it }, { svgKaydet.launch("kalem.svg") }, { pdfKaydet.launch("kalem.pdf") })
             }
         }
-        model.cikti?.let { c ->
-            if (oynat) {
-                CizimCanlandirma(c.sonuc, Modifier.fillMaxWidth().border(1.dp, Color(0x22000000))) { oynat = false }
-            } else {
-                Image(
-                    bitmap = remember(c) { c.bitmap.asImageBitmap() },
-                    contentDescription = "Üretilen el yazısı",
-                    contentScale = ContentScale.FillWidth,
-                    modifier = Modifier.fillMaxWidth().border(1.dp, Color(0x22000000)),
-                )
-            }
-            if (c.eksikler.isNotEmpty()) Text("Profilde olmadığı için boş bırakılanlar: ${c.eksikler.joinToString(" ")}", fontSize = 13.sp, color = Color(0xFF9A3412))
-            if (c.yedekler.isNotEmpty()) Text("Benzeriyle yazılanlar: ${c.yedekler.joinToString(" ")}", fontSize = 13.sp)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                OutlinedButton(onClick = { model.galeriyeKaydet() }, modifier = Modifier.weight(1f)) { Text("Galeriye kaydet") }
-                OutlinedButton(onClick = { model.paylas() }, modifier = Modifier.weight(1f)) { Text("Paylaş") }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                OutlinedButton(onClick = { oynat = !oynat }, modifier = Modifier.weight(1f), enabled = c.sonuc.vuruslar.isNotEmpty()) {
-                    Text(if (oynat) "Durdur" else "Çizimi oynat")
-                }
-                OutlinedButton(onClick = { svgKaydet.launch("kalem.svg") }, modifier = Modifier.weight(1f)) { Text("SVG") }
-                OutlinedButton(onClick = { pdfKaydet.launch("kalem.pdf") }, modifier = Modifier.weight(1f)) { Text("PDF") }
-            }
-            Text(
-                if (c.damgali) "Bu görselde görünmez Kalem damgası ve \"yapay üretim\" kaydı var." else "Damga kapalı: bu görselde Kalem işareti yok.",
-                fontSize = 12.sp,
+    }
+}
+
+@Composable
+private fun ColumnScope.YazAyarlari(model: KalemModel, profilId: String, profilAdi: String?) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+        Text(profilAdi ?: "Profil", fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+        TextButton(onClick = { model.harflereGit(profilId, yazdan = true) }) { Text("Harflerim") }
+    }
+    OutlinedTextField(
+        value = model.yaziMetni,
+        onValueChange = { model.yaziMetni = it },
+        label = { Text("Yazılacak metin") },
+        minLines = 3,
+        modifier = Modifier.fillMaxWidth(),
+    )
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FilterChip(selected = model.murekkepMavi, onClick = { model.murekkepMavi = true }, label = { Text("Mavi") })
+        FilterChip(selected = !model.murekkepMavi, onClick = { model.murekkepMavi = false }, label = { Text("Siyah") })
+        FilterChip(selected = !model.cizgili, onClick = { model.cizgili = false }, label = { Text("Düz kâğıt") })
+        FilterChip(selected = model.cizgili, onClick = { model.cizgili = true }, label = { Text("Çizgili") })
+    }
+    Text("Boyut", fontSize = 13.sp)
+    Slider(value = model.boyut, onValueChange = { model.boyut = it }, valueRange = 22f..48f)
+    Text("Doğallık: ${if (model.dogallik < 0.5f) "düzgün" else if (model.dogallik < 1.4f) "doğal" else "dağınık"}", fontSize = 13.sp)
+    Slider(value = model.dogallik, onValueChange = { model.dogallik = it }, valueRange = 0f..2f)
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth().clickable { model.stilAyarla(!model.stilAcik) },
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text("Yazma stilim", fontSize = 14.sp)
+            Text("Harf ve kelime aralığı, satır eğimi örnek sayfalarından öğrenilir.", fontSize = 12.sp, color = Color(0xFF6B7280))
+        }
+        Switch(checked = model.stilAcik, onCheckedChange = { model.stilAyarla(it) })
+    }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth().clickable { model.enIyiAyarla(!model.enIyiAcik) },
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text("En iyi yazılışlarım", fontSize = 14.sp)
+            Text("Noktası kesilmiş, boyu ya da yeri çok farklı yazılışlar kullanılmaz.", fontSize = 12.sp, color = Color(0xFF6B7280))
+        }
+        Switch(checked = model.enIyiAcik, onCheckedChange = { model.enIyiAyarla(it) })
+    }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth().clickable { model.yeniYazilisAyarla(!model.yeniYazilisAcik) },
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text("Yeni yazılışlar", fontSize = 14.sp)
+            Text("Her harf, yalnızca senin yazılışlarından öğrenilen oynamayla yeniden çizilir; aynı harf hiç iki kez aynı çıkmaz.", fontSize = 12.sp, color = Color(0xFF6B7280))
+        }
+        Switch(checked = model.yeniYazilisAcik, onCheckedChange = { model.yeniYazilisAyarla(it) })
+    }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth().clickable { model.damgaAyarla(!model.damgaAcik) },
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text("Görünmez damga", fontSize = 14.sp)
+            Text("Çıktının Kalem ile üretildiği sonradan anlaşılabilsin.", fontSize = 12.sp, color = Color(0xFF6B7280))
+        }
+        Switch(checked = model.damgaAcik, onCheckedChange = { model.damgaAyarla(it) })
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+        Button(onClick = { model.yaz(profilId) }, modifier = Modifier.weight(1f).testTag("yaz-dugmesi")) { Text("Yaz") }
+        OutlinedButton(onClick = { model.yaz(profilId, yeniTohum = true) }, modifier = Modifier.weight(1f), enabled = model.cikti != null) {
+            Text("Başka yazılış")
+        }
+    }
+}
+
+@Composable
+private fun ColumnScope.YazCiktisi(
+    model: KalemModel,
+    oynat: Boolean,
+    oynatAyarla: (Boolean) -> Unit,
+    svg: () -> Unit,
+    pdf: () -> Unit,
+) {
+    model.cikti?.let { c ->
+        if (oynat) {
+            CizimCanlandirma(c.sonuc, Modifier.fillMaxWidth().border(1.dp, Color(0x22000000))) { oynatAyarla(false) }
+        } else {
+            Image(
+                bitmap = remember(c) { c.bitmap.asImageBitmap() },
+                contentDescription = "Üretilen el yazısı",
+                contentScale = ContentScale.FillWidth,
+                modifier = Modifier.fillMaxWidth().border(1.dp, Color(0x22000000)),
             )
         }
+        if (c.eksikler.isNotEmpty()) Text("Profilde olmadığı için boş bırakılanlar: ${c.eksikler.joinToString(" ")}", fontSize = 13.sp, color = Color(0xFF9A3412))
+        if (c.yedekler.isNotEmpty()) Text("Benzeriyle yazılanlar: ${c.yedekler.joinToString(" ")}", fontSize = 13.sp)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            OutlinedButton(onClick = { model.galeriyeKaydet() }, modifier = Modifier.weight(1f)) { Text("Galeriye kaydet") }
+            OutlinedButton(onClick = { model.paylas() }, modifier = Modifier.weight(1f)) { Text("Paylaş") }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            OutlinedButton(onClick = { oynatAyarla(!oynat) }, modifier = Modifier.weight(1f), enabled = c.sonuc.vuruslar.isNotEmpty()) {
+                Text(if (oynat) "Durdur" else "Çizimi oynat")
+            }
+            OutlinedButton(onClick = svg, modifier = Modifier.weight(1f)) { Text("SVG") }
+            OutlinedButton(onClick = pdf, modifier = Modifier.weight(1f)) { Text("PDF") }
+        }
+        Text(
+            if (c.damgali) "Bu görselde görünmez Kalem damgası ve \"yapay üretim\" kaydı var." else "Damga kapalı: bu görselde Kalem işareti yok.",
+            fontSize = 12.sp,
+        )
     }
 }
 
@@ -627,7 +699,7 @@ private fun DamgaEkrani(model: KalemModel) {
         if (u != null) model.damgaDenetle(u)
     }
     Sayfa("Damga denetle", { model.geri() }) {
-        Text("Bir görselin Kalem ile üretilip üretilmediğine bakar. Kırpılmış ve sıkıştırılmış görsellerde de çalışır; küçültülmüş görsellerde damga kaybolabilir.", fontSize = 14.sp)
+        Text("Bir görselin Kalem ile üretilip üretilmediğine bakar. Kırpılmış, sıkıştırılmış ve küçültülmüş görsellerde de çalışır; çok küçültülmüş ya da çok sıkıştırılmış görselde damga kaybolabilir.", fontSize = 14.sp)
         Button(onClick = { galeri.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, modifier = Modifier.fillMaxWidth()) {
             Text("Görsel seç")
         }
@@ -642,6 +714,9 @@ private fun DamgaEkrani(model: KalemModel) {
                     Text("Görünmez damga gücü: ${"%.1f".format(r.guc)} (eşik 7, ${if (r.bulundu) "bulundu" else "bulunamadı"})", fontSize = 13.sp)
                     Text("PNG içindeki kayıt: ${r.pngKaydi ?: "yok"}", fontSize = 13.sp)
                     Text("Boyut: ${r.boyut}", fontSize = 13.sp)
+                    if (r.bulundu && kotlin.math.abs(r.olcek - 1.0) > 0.005) {
+                        Text("Görsel özgün boyutunun ≈ ${"%.2f".format(r.olcek)} katına yeniden boyutlandırılmış.", fontSize = 13.sp)
+                    }
                 }
             }
         }

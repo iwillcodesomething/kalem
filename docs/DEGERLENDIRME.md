@@ -38,8 +38,10 @@ Emülatörde aynı yol gerçek Android çözücüsüyle de sınanır (EXIF yön�
 
 Yazar tanıma: **6 / 6**. Ortalama benzerlik: kendi yazarıyla 0,969, en yakın başka yazarla 0,721.
 
-Görünmez damga (eşik 7): ham 31,8; JPEG 85 → 28,1; JPEG 60 → 25,5; kırpılmış 32,0 (hepsi bulundu).
-Yarı boyuta küçültülmüş 3,0 (bulunamadı). Damgasız görseller 3,0–3,4 (yanlış alarm yok).
+Görünmez damga (eşik 7): ham 31,9; JPEG 85 → 28,1; JPEG 60 → 25,4; kırpılmış 31,9 (hepsi bulundu).
+Yeniden boyutlandırma (K-29'dan sonra; önce yarı boyutta 3,0, bulunamıyordu): yarı boyut 22,0 (ölçek 0,500);
+0,7'ye küçültülüp JPEG 80 → 18,9; üçte biri 20,1; 1,5 kat büyütülmüş 29,2 (hepsi bulundu, ölçek doğru kestirildi).
+Damgasız görseller 3,7–4,2, damgasız yarı boyut 3,8 (yanlış alarm yok). `./gradlew :core:degerlendir`.
 
 ## Gerçek fotoğraf: Ekrem'in S25+ örnek sayfası (17 Aralık 2026)
 
@@ -75,11 +77,17 @@ V2 ilk yayımlandığında verilen %7, 5 tohumluk iyi bir ölçümdü.
 
 **Yazı tipi yazarları** (örnek sayfa + doğal yazı sayfası; "gerçek" bağımsız bir sayfadan; ayrıntı `olcum.md`):
 
-| Yazar (harf boşluğu, satır eğimi) | V1 fark | V2 fark |
-|---|---|---|
-| Caveat (dar, ±1,2°) | %39 | %12 |
-| Kalam (geniş, ±0,4°) | %56 | %16 |
-| Patrick Hand (orta, ±2,0°) | %31 | %31 |
+| Yazar (harf boşluğu, satır eğimi) | V1 fark | V2 fark | K-36 sonrası |
+|---|---|---|---|
+| Caveat (dar, ±1,2°) | %35 | %11 | %12 |
+| Kalam (geniş, ±0,4°) | %39 | %15 | **%9** |
+| Patrick Hand (orta, ±2,0°) | %28 | %28 | %28 |
+
+K-36: satır başı oynaması, kelimeli (doğal yazı) satır varsa yalnızca onlardan öğrenilir (Kalam satır başı:
+gerçek 0,198, önce 0,307, sonra 0,167). Patrick Hand'deki kalan fark yazı tipi yapaylığı: deneme sayfalarında
+satır başı hiç oynamıyor, ölçülen oynama yalnızca ilk harfin yazı tipindeki sol boşluğu (B, A, Y, P… harften
+harfe farklı); gerçek bir yazarda satır başı gerçekten oynar. Ekrem'in sayfasında (yalnızca örnek sayfa,
+kelimeli satır yok) değişiklik yok.
 
 Kelime içi harf aralığı V2'de gerçeğe %5–15 yakın (Kalam: gerçek 1,00, V1 0,21, V2 0,97). Patrick Hand'de
 bütün özellikler iyileşti; yalnız satır başı oynaması (gerçek 0,08, V2 0,30) fazla tahmin edildi, çünkü
@@ -120,37 +128,40 @@ sayfalarda doğru bölünen harf **%27,5** idi; gerçekten bitişik yazı tipler
 
 | Yazı tipi | Doğru bölünen harf | Bağ payı olmadan | Eşlenen satır |
 |---|---|---|---|
-| DancingScript | 498/520 (96%) | 94% | 13/13 |
-| GreatVibes | 464/520 (89%) | 87% | 13/13 |
-| Allura | 499/520 (96%) | 92% | 13/13 |
-| Sacramento | 441/520 (85%) | 62% | 13/13 |
-| KaushanScript | 501/520 (96%) | 96% | 13/13 |
+| DancingScript | 500/520 (96%) | 94% | 13/13 |
+| GreatVibes | 475/520 (91%) | 89% | 13/13 |
+| Allura | 505/520 (97%) | 94% | 13/13 |
+| Sacramento | 457/520 (88%) | 64% | 13/13 |
+| KaushanScript | 507/520 (98%) | 98% | 13/13 |
 | Courgette | 520/520 (100%) | 100% | 13/13 |
-| **Toplam** | 2923/3120 (93.7%) | 88.6% | |
+| **Toplam** | 2964/3120 (95.0%) | 89.9% | |
 
 Denetim metni (yöntem ayarlanırken hiç kullanılmadı):
 
 | Yazı tipi | Doğru bölünen harf |
 |---|---|
 | DancingScript | 212/225 (94%) |
-| GreatVibes | 192/225 (85%) |
-| Allura | 218/225 (97%) |
-| Sacramento | 185/225 (82%) |
+| GreatVibes | 195/225 (87%) |
+| Allura | 222/225 (99%) |
+| Sacramento | 189/225 (84%) |
 | KaushanScript | 215/225 (96%) |
 | Courgette | 225/225 (100%) |
-| **Toplam** | 1247/1350 (92.4%) |
+| **Toplam** | 1258/1350 (93.2%) |
 
 Harf sınıflarına göre doğru bölünen (tüm yazı tipleri):
 
 | Sınıf | Ayar metinleri | Denetim metni |
 |---|---|---|
 | g, ğ | 132/132 (100%) | 35/36 (97%) |
-| ç, Ç | 66/78 (85%) | 29/36 (81%) |
-| Büyük harf | 112/114 (98%) | 27/30 (90%) |
+| ç, Ç | 69/78 (88%) | 29/36 (81%) |
+| Büyük harf | 114/114 (100%) | 27/30 (90%) |
+
+- K-28'den önce (nokta/virgül ve uzantı uyumu yokken): ayar %93,7, denetim %92,4; Sacramento %84,8 / %82,2;
+  ç %85 / %81. Sacramento ayar metninde hedefin (≥ %88) bir harf altında kaldı (457/520); denetimde %84.
 
 - "Bağ payı olmadan" sütunu, iki harf arasındaki bağ çizgisinin hangi harfe verildiğini de hata sayan katı ölçüdür.
 - Kaushan Script ve Courgette'te harflerin çoğu zaten ayrık. Gerçekten bitişik dört yazı tipinin ortalaması ayar
-  metninde ≈ %89,5, denetim metninde ≈ %88.
+  metninde ≈ %93, denetim metninde ≈ %91.
 - Ekrem'in (ayrık yazılmış) S25+ sayfası V3'te de 142/142; V2.1 ile aynı.
 - Bağlı yazma: DancingScript sayfasından çıkarılan profilde 341 yazılıştan ~310'u bağ noktası taşıyor; aynı profil
   bağ noktaları silinerek yazıldığında harfler ayrı ayrı, V3'te bağ çizgileriyle birleşik çıkıyor
@@ -163,11 +174,34 @@ karşılaştırılır (`KALEM_BAG=1 ./gradlew :core:bitisik`, yöntem K-23). Yal
 
 | Yazı tipi | Bağ sayısı | Yatay çizimde ortalama açı farkı | Öğrenilmiş yönle | İyileşme |
 |---|---|---|---|---|
-| DancingScript | 166 | 26.1° | 8.2° | %68 |
-| GreatVibes | 143 | 30.2° | 11.5° | %62 |
-| Allura | 127 | 29.0° | 7.8° | %73 |
-| Sacramento | 167 | 29.3° | 11.2° | %62 |
-| **Toplam** | 603 | 28.6° | 9.7° | %66 |
+| DancingScript | 166 | 26.1° | 8.3° | %68 |
+| GreatVibes | 144 | 30.4° | 11.7° | %62 |
+| Allura | 127 | 28.3° | 8.0° | %72 |
+| Sacramento | 167 | 29.1° | 10.6° | %63 |
+| **Toplam** | 604 | 28.4° | 9.7° | %66 |
+
+| DancingScript | 166 | 25.8° | 10.6° | %59 |
+| GreatVibes | 143 | 29.1° | 10.9° | %62 |
+| Allura | 127 | 26.7° | 10.7° | %60 |
+| Sacramento | 167 | 29.5° | 12.4° | %58 |
+| **Toplam** | 603 | 27.8° | 11.2° | %60 |
+
+Dönüş (eğrilik):
+
+| Yazı tipi | Bağ | Düz çizimde dönüş farkı | Harf ortancası yönüyle | Karşı uca göre yönle (K-32) | İyileşme |
+|---|---|---|---|---|---|
+| DancingScript | 106 | 30.7° | 18.6° | 12.7° | %58 |
+| GreatVibes | 27 | 35.0° | 19.5° | 19.4° | %45 |
+| Allura | 62 | 17.6° | 17.3° | 16.1° | %9 |
+| Sacramento | 137 | 35.5° | 14.5° | 12.9° | %64 |
+| **Toplam** | 332 | 30.6° | 16.7° | 14.0° | %54 |
+
+- K-30'dan sonra (yön her harfin kendi mürekkebinden, tek yandan): uçlardaki açı farkı yatay çizime göre %60 az
+  (önceki iki yanlı ölçüyle %66; iki ölçünün "gerçek" değeri farklı olduğundan doğrudan karşılaştırılamaz).
+- Dönüş: bağın sağ ucundaki yön ile sol ucundaki yön arasındaki fark (eğriliğin ölçüsü), gerçeği her iki harfin
+  kendi mürekkebinden ölçülür. 1.3'teki iki yanlı yönle 29,2°, düz çizimde 30,6° idi (%4); K-30'la 16,7° (%45);
+  K-32'yle (yön karşı ucun yüksekliğine göre seçilir) **14,0° (%54)**, hedef (%50) tuttu. Allura'da bağlar zaten
+  az kıvrık (%9).
 
 - Ayrık sayfa (Ekrem'in S25+ sayfası) 142/142; bölme sonuçları değişmedi, bağ yönü yalnızca ek bilgi.
 - Gerçek bir kişinin bağlarıyla ölçülmedi.
@@ -186,19 +220,43 @@ yöntem K-24, kat 0,5).
 
 | Yazar | Çift | Bileşen | Eğitim | Gerçek yenilik | Kopya | Üretilmiş yenilik | Ayırt etme (kopya) | Ayırt etme (üretilmiş) | Ayırt etme (rastgele bükme) | Tanınan yazar |
 |---|---|---|---|---|---|---|---|---|---|---|
-| Caveat | 87 | 10 | 3225 ms | 0.975 | 1.000 | 0.975 | 60% | 48% | 45% | Caveat |
-| Kalam | 87 | 10 | 3400 ms | 0.982 | 1.000 | 0.981 | 55% | 49% | 46% | Kalam |
-| PatrickHand | 87 | 10 | 3032 ms | 0.979 | 1.000 | 0.984 | 60% | 47% | 45% | PatrickHand |
-| IndieFlower | 87 | 10 | 3035 ms | 0.971 | 1.000 | 0.973 | 58% | 45% | 52% | IndieFlower |
-| ArchitectsDaughter | 87 | 10 | 2673 ms | 0.974 | 1.000 | 0.977 | 60% | 41% | 48% | ArchitectsDaughter |
-| ShadowsIntoLight | 87 | 10 | 2495 ms | 0.977 | 1.000 | 0.977 | 58% | 44% | 51% | ShadowsIntoLight |
+| Caveat | 87 | 10 | 871 ms | 0.975 | 1.000 | 0.975 | 60% | 48% | 45% | Caveat |
+| Kalam | 87 | 10 | 602 ms | 0.982 | 1.000 | 0.981 | 55% | 49% | 46% | Kalam |
+| PatrickHand | 87 | 10 | 749 ms | 0.979 | 1.000 | 0.984 | 60% | 47% | 45% | PatrickHand |
+| IndieFlower | 87 | 10 | 796 ms | 0.971 | 1.000 | 0.973 | 58% | 45% | 52% | IndieFlower |
+| ArchitectsDaughter | 87 | 10 | 592 ms | 0.974 | 1.000 | 0.977 | 60% | 41% | 48% | ArchitectsDaughter |
+| ShadowsIntoLight | 87 | 10 | 656 ms | 0.977 | 1.000 | 0.977 | 58% | 44% | 51% | ShadowsIntoLight |
 | **Toplam** | | | | 0.976 | 1.000 | 0.978 | 59% | 46% | 48% | 6/6 |
 
 Bir satır (41 karakter, Caveat): modelle 15 ms, modelsiz 9 ms (model önbellekte).
 
-- Ekrem'in gerçek sayfasında (depoda değil) model kuruluyor: 142 harf, 83 çift, 10 bileşen, eğitim 2,8 sn.
+- Ekrem'in gerçek sayfasında (depoda değil) model kuruluyor: 142 harf, 83 çift, 10 bileşen, eğitim 2,8 sn (K-33 öncesi; hızlı hizalamayla yaklaşık 0,5 sn).
 - Rastgele bükme de ayırt edilemiyor (%48): deneme yazarlarının yazılışları arasındaki fark yapay olduğu için
   bu veri öğrenilen yapıyı sınamaya yetmiyor. Gerçek bir kişinin iki sayfasıyla ölçülmeli.
+
+### Gerçek sayfada doğrulama (K-35)
+
+Ekrem'in gerçek sayfası (depoda değil) kendi içinde bölündü: her harfin yazılışları rastgele iki yarıya ayrıldı,
+model yalnızca A yarısından öğrendi, B yarısı hiç görülmemiş gerçek yazılışlar (20 bölme, 580 karşılaştırma,
+`KALEM_FOTO=... ./gradlew :core:yazilisModeli`). Harf başına 2–3 yazılış olduğu için 1-NN ayırt etme kurulamıyor;
+iki ölçüt: **yenilik** (adayın A'daki en benzer yazılışa benzerliği; gerçek B ne kadarsa o kadar olmalı) ve
+**okunurluk** (A'nın tüm harfleri içinde en benzeri aynı harf mi).
+
+| Aday | Yenilik | Okunurluk |
+|---|---|---|
+| Gerçek B yazılışları | 0.816 | 82% |
+| Kopya (eski davranış) | 1.000 | 100% |
+| Model, önceki ayar (sınır %30, kat 0,5) | 0.930 | 100% |
+| **Model, yeni ayar (sınır %60, kat 1,0)** | **0.853** | **93%** |
+| Model, sınır %60, kat 2,0 | 0.820 | 85% |
+| Rastgele bükme, kat 2,0 | 0.845 | 90% |
+
+- Önceki ayarda üretilen yazılışlar gerçek oynamanın yalnızca üçte birini veriyordu (kat büyütülse de 0,92'nin
+  altına inmiyordu: katlanma sınırı bükülmeyi kesiyordu). Yeni ayar farkın ⅔'ünü kapatıyor, okunurluk gerçekten
+  yüksek kalıyor.
+- Yazı tiplerinde (yukarıdaki tablo, kat 1,0, sınır %60) ayırt etme %46: yeni ayar orada da ayırt edilemiyor.
+- Aynı yenilikte öğrenilen bükme ile rastgele bükme benzer okunurluk veriyor: tek sayfadaki ≈27 çift, öğrenilen
+  yapının üstünlüğünü göstermeye yetmiyor. Bunu ancak ikinci bir gerçek sayfa ve kör test (1.2) gösterir.
 
 ## Vuruşlar ve vektör çıktı (V5)
 
@@ -231,15 +289,45 @@ Fark: iki görüntü 1 piksel bulanıklaştırılıp mürekkep yoğunluğu fark�
 
 | Yazar | Vuruş | SVG boyutu | Fark (bulanık) | Fark (ham) |
 |---|---|---|---|---|
-| Caveat | 258 | 85 KB | 27.4% | 34.5% |
-| Kalam | 252 | 109 KB | 21.0% | 26.5% |
-| PatrickHand | 240 | 95 KB | 21.5% | 26.9% |
-| IndieFlower | 308 | 121 KB | 23.3% | 31.8% |
-| ArchitectsDaughter | 265 | 124 KB | 22.0% | 28.6% |
-| ShadowsIntoLight | 311 | 129 KB | 21.9% | 29.6% |
-| **Ortalama** | | | 22.9% | 29.6% |
+| Caveat | 258 | 366 KB | 2.1% | 4.0% |
+| Kalam | 252 | 431 KB | 1.8% | 3.2% |
+| PatrickHand | 240 | 377 KB | 1.9% | 3.3% |
+| IndieFlower | 308 | 423 KB | 2.4% | 4.1% |
+| ArchitectsDaughter | 265 | 393 KB | 2.1% | 3.5% |
+| ShadowsIntoLight | 311 | 389 KB | 2.5% | 4.0% |
+| **Ortalama** | | | 2.1% | 3.7% |
+
+- K-27'den sonra: SVG/PDF'te harfler, mürekkep tonlarının 4 düzeyli eş-değer dolgularıyla çizilir (vuruşlar
+  yalnızca canlandırma ve bağ çizgileri için). Önceki vuruş çizimiyle ortalama %22,9 / %29,6 idi.
+- Bağımsız denetim (Caveat sayfası, PDF başka çiziciyle 1600 piksele çizilip aynı ölçü): Cairo ile %4,1 bulanık /
+  %5,3 ham, Poppler ile %7,3 / %8,2. Fark büyük ölçüde çizicilerin kenar yumuşatmasından; Poppler kenarları biraz
+  kalın çiziyor.
+- Bedeli dosya boyutu: SVG sayfa başına ≈ 370–430 KB (vuruşlarla 85–130 KB).
+- Harf düzeyindeki yukarıdaki tablo vuruş çiziminindir (canlandırmanın ölçüsü); değişmedi.
 
 - Ekrem'in gerçek sayfasından (depoda değil) çıkarılan profille vektör PDF yazılabiliyor; sırası gerçek kalem
   verisiyle ölçülmedi.
 
 ![Vuruşlar sırayla renkli; her vuruşun başı koyu, sonu açık](ornekler/v5-vurus-sirasi.png)
+
+## Hız (K-33)
+
+`./gradlew :core:hiz` (isteğe bağlı `-Pfoto=...`). Bilgisayarda (JVM, tek iş parçacığı) 3 tekrarın ortalaması;
+telefonda birkaç kat yavaş olması beklenir. Metin: deneme metninin 4 katı, 603 karakter.
+
+| Adım | Önce | Sonra |
+|---|---|---|
+| Ayrıştırma: gerçek fotoğraf (1932×2576, depoda değil) | 878 ms | 977 ms (değişmedi, ölçüm oynaması) |
+| Ayrıştırma: örnek sayfa (2400×1583) | 675 ms | 670 ms |
+| Ayrıştırma: bitişik sayfa (1900×1038) | 614 ms | 897 ms (değişmedi, ölçüm oynaması) |
+| Yazma: ayrık profil | 142 ms | 153 ms |
+| Yazma: bitişik profil | 133 ms | 132 ms |
+| Yazma: vektörlü (SVG/PDF) | 222 ms | 211 ms |
+| Yazma: yeni yazılışlar (model önbellekte) | 159 ms | 181 ms |
+| **Model eğitimi (V4)** | **3977 ms** | **638–798 ms** |
+| Damga denetimi (1600×3746) | 190 ms | 170 ms |
+
+Tek darboğaz modelin eğitimiydi (ayrıştırma ve yazma zaten bir saniyenin altında). Hizalama artık yalnızca oynayan
+düğümün bölgesini yeniden büküyor; çıkan model önceki ile bit bit aynı (`:core:capraz` "Yazılış modeli (V4)":
+177 çift, 10 bileşen, Kotlin = Python). Python'da aynı yöntem ≈1,5 kat hızlandırıyor (numpy küçük dilimlerde
+pahalı).

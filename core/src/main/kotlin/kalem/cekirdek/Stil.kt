@@ -119,9 +119,15 @@ class Stil(
             val araliklar = olcumler.flatMap { it.satirAraliklari }
             // Satır başı oynaması her sayfanın kendi ortancasına göre ölçülür: iki sayfanın kenar boşluğu
             // farklıysa bu, satır başının oynaması değildir.
+            // Örnek sayfanın satırları farklı karakterlerle başlar (a, Ö, 0, "."): ilk harfin mürekkep başlangıcı
+            // karakterden karaktere değişir, bu satır başının oynaması değildir. Kelimeli (doğal yazı) en az üç
+            // satır varsa satır başı yalnızca onlardan ölçülür (K-36).
+            val kelimeli = { r: SatirOlcumu -> r.kelimeBosluklari.isNotEmpty() }
+            val yalnizKelimeli = olcumler.sumOf { o -> o.satirlar.count(kelimeli) } >= 3
             val solKenarlar = olcumler.flatMap { o ->
-                val m = ortanca(o.satirlar.map { it.solX }) ?: 0f
-                o.satirlar.map { it.solX - m }
+                val l = if (yalnizKelimeli) o.satirlar.filter(kelimeli) else o.satirlar
+                val m = ortanca(l.map { it.solX }) ?: 0f
+                l.map { it.solX - m }
             }
 
             val ha = ortanca(harf.map { it.bosluk }) ?: 0.16f

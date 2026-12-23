@@ -79,6 +79,7 @@ class YaziSonucu:
     yedekler: list = field(default_factory=list)  # benzeriyle değiştirilen karakterler (ör. Ğ yerine G)
     satir_metinleri: list = field(default_factory=list)
     vuruslar: list = field(default_factory=list)  # V5: vektor.SayfaVurusu listesi (ayar.vektor açıksa)
+    dolgular: list = field(default_factory=list)  # vektor.SayfaDolgu listesi, vektör dışa aktarım için (K-27)
 
 
 def _rgb(renk) -> tuple[int, int, int]:
@@ -113,7 +114,7 @@ class _Yerlesim:
         self.giris_bag: BagNoktasi | None = None
 
 
-YENI_YAZILIS_KATI = F32(0.5)  # üretilen yazılışın kaynaktan uzaklığı: iki yazılış arası farkın bu katı (K-24)
+YENI_YAZILIS_KATI = F32(1.0)  # üretilen yazılışın kaynaktan uzaklığı: iki yazılış arası farkın bu katı (K-24, K-35)
 _model_onbellegi: dict = {}
 
 
@@ -249,7 +250,7 @@ def yaz(banka: HarfBankasi, metin: str, ayar: YaziAyari | None = None) -> YaziSo
             # çizgisiyle ulaşacak biçimde dizilir. Bağ noktası olmayan (ayrık yazılmış) profillerde hiçbir şey
             # değişmez.
             for i in range(len(y) - 1):
-                _baglanti_kur(y[i], y[i + 1], st is not None, xh)
+                _baglanti_kur(y[i], y[i + 1], st is not None, xh, glifler)
             if kelime_ogrenildi and y:
                 # Öğrenilmiş kelime aralığı mürekkepten mürekkebe ölçülür: son harften sonra harf aralığı eklenmez.
                 y[-1].ilerleme -= y[-1].bosluk
@@ -276,6 +277,9 @@ def yaz(banka: HarfBankasi, metin: str, ayar: YaziAyari | None = None) -> YaziSo
     renk_argb = (0xFF << 24) | (mr << 16) | (mg << 8) | mb
     sayfa_vuruslari = [] if ayar.vektor else None
     vurus_onbellegi: dict = {}
+    sayfa_dolgulari = [] if ayar.vektor else None
+    kontur_onbellegi: dict = {}
+    harf_sayaci = 0
     for si, satir in enumerate(satirlar):
         taban0 = 3.2 * xh + 0.9 * xh + si * satir_yuk
         egim = math.radians((st.satir_egimi_sapma if st is not None else 0.5) * d * gauss())
@@ -314,6 +318,22 @@ def yaz(banka: HarfBankasi, metin: str, ayar: YaziAyari | None = None) -> YaziSo
                                 vw[k_] = nk.kalinlik * F32(olcek)
                             sayfa_vuruslari.append(vektor_mod.SayfaVurusu(
                                 vx, vy, vw, renk_argb, min(F32(1), max(F32(0), v.koyuluk * F32(y.baski)))))
+                        harf_sayaci += 1
+                        kl_ = kontur_onbellegi.get(id(gl))
+                        if kl_ is None or kl_[0] is not gl:
+                            kl_ = (gl, vektor_mod.katmanlar(gl))
+                            kontur_onbellegi[id(gl)] = kl_
+                        for esik_, ton_, kl in kl_[1]:
+                            sayfa_kl = []
+                            for c_ in kl:
+                                o_ = np.empty(c_.size, F32)
+                                for k_ in range(c_.size // 2):
+                                    o_[2 * k_], o_[2 * k_ + 1] = _ekran_noktasi(gl, sol_x, taban, olcek, y.aci, c_[2 * k_], c_[2 * k_ + 1])
+                                sayfa_kl.append(o_)
+                            tb_ = ton_ * F32(y.baski)
+                            if tb_ >= F32(0.02):
+                                sayfa_dolgulari.append(vektor_mod.SayfaDolgu(sayfa_kl, renk_argb, min(F32(1), max(F32(0), tb_)),
+                                                                             harf_sayaci))
                     gb = y.giris_bag
                     if gb is not None and onceki_cikis is not None:
                         px, py = _ekran_noktasi(gl, sol_x, taban, olcek, y.aci, gb.x, gb.y)
@@ -328,7 +348,7 @@ def yaz(banka: HarfBankasi, metin: str, ayar: YaziAyari | None = None) -> YaziSo
                                 w = F32(2) * max(F32(0.8), yaricap)
                                 kk = min(onceki_cikis[3], F32(y.baski) * _koyuluk(gl))
                                 sayfa_vuruslari.append(vektor_mod.SayfaVurusu(
-                                    e[0], e[1], np.full(e[0].size, w, F32), renk_argb, min(F32(1), max(F32(0), kk))))
+                                    e[0], e[1], np.full(e[0].size, w, F32), renk_argb, min(F32(1), max(F32(0), kk)), bag=True))
                     cb = y.cikis_bag
                     if cb is not None:
                         px, py = _ekran_noktasi(gl, sol_x, taban, olcek, y.aci, cb.x, cb.y)
@@ -347,10 +367,29 @@ def yaz(banka: HarfBankasi, metin: str, ayar: YaziAyari | None = None) -> YaziSo
     katman[..., 3] = np.floor(alfa_toplam * F32(255) + F32(0.5)).astype(np.uint8)
     metinler = [" ".join("".join(x.c for x in k) for k in s) for s in satirlar]
     return YaziSonucu(Image.fromarray(rgb, "RGB"), Image.fromarray(katman, "RGBA"), eksik, yedek, metinler,
-                      sayfa_vuruslari if sayfa_vuruslari is not None else [])
+                      sayfa_vuruslari if sayfa_vuruslari is not None else [],
+                      sayfa_dolgulari if sayfa_dolgulari is not None else [])
 
 
-def _baglanti_kur(a: _Yerlesim, b: _Yerlesim, koyu: bool, xh: float):
+YON_KOMSU = 5  # komşu bağ yüksekliğine göre yön seçiminde bakılan yazılış sayısı (K-32)
+
+
+def kosullu_yon(liste, giris: bool, h):
+    """Bağ ucunun yönü, karşı ucun yüksekliğine göre (K-32): bu harfin, o uçtaki bağ noktası karşı uca en yakın
+    yükseklikte olan YON_KOMSU yazılışının yön ortancası (Kotlin: kosulluYon)."""
+    v = []
+    for g in liste or []:
+        bn = g.giris if giris else g.cikis
+        if bn is None or np.isnan(bn.yon) or not _guvenilir(bn):
+            continue
+        v.append(((F32(g.taban_y) - bn.y) / F32(g.x_yukseklik), bn.yon))
+    if not v:
+        return None
+    s = sorted((t[1] for t in sorted(v, key=lambda t: abs(t[0] - F32(h)))[:YON_KOMSU]))
+    return s[len(s) // 2]
+
+
+def _baglanti_kur(a: _Yerlesim, b: _Yerlesim, koyu: bool, xh: float, glifler=None):
     """[a] ile [b] arasında bağ kurulacaksa ikisinin bağ noktalarını belirler ve [a]nın ilerlemesini, çıkışı
     girişe kısa bir köprüyle ulaşacak biçimde ayarlar. Bağ, en az bir tarafta öğrenilmiş bir bağ noktası
     varsa kurulur; öbür taraf (o harf kelime başında ya da sonunda kesilmişse) mürekkebinden tahmin edilir."""
@@ -379,8 +418,13 @@ def _baglanti_kur(a: _Yerlesim, b: _Yerlesim, koyu: bool, xh: float):
         return
     kopru = 0.06 * xh + 0.5 * abs(va - vb)
     a.ilerleme = float(pa.x - mka[0]) * a.olcek + kopru - float(pb.x - mkb[0]) * b.olcek
-    a.cikis_bag = pa
-    b.giris_bag = pb
+    ha = (F32(ga.taban_y) - pa.y) / F32(ga.x_yukseklik)
+    hb = (F32(gb.taban_y) - pb.y) / F32(gb.x_yukseklik)
+    glifler = glifler or {}
+    ya = kosullu_yon(glifler.get(ga.karakter), False, hb)
+    yb = kosullu_yon(glifler.get(gb.karakter), True, ha)
+    a.cikis_bag = pa if ya is None else BagNoktasi(pa.x, pa.y, pa.kalinlik, ya)
+    b.giris_bag = pb if yb is None else BagNoktasi(pb.x, pb.y, pb.kalinlik, yb)
 
 
 def _guvenilir(b: BagNoktasi) -> bool:

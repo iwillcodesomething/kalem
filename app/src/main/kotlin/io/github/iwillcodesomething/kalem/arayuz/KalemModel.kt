@@ -52,7 +52,7 @@ class YaziCiktisi(
     val sonuc: YaziSonucu,
 )
 
-class DamgaRaporu(val pngKaydi: String?, val guc: Double, val bulundu: Boolean, val boyut: String)
+class DamgaRaporu(val pngKaydi: String?, val guc: Double, val bulundu: Boolean, val boyut: String, val olcek: Double = 1.0)
 
 class KalemModel(app: Application) : AndroidViewModel(app) {
     private val depo = ProfilDeposu(app)
@@ -436,7 +436,7 @@ class KalemModel(app: Application) : AndroidViewModel(app) {
                 val kayit = bayt?.let { PngMetin.oku(it) }
                 val b = Goruntuler.oku(ctx, uri, enUzun = 6000)
                 val d = Damga.denetle(b.width, b.height, Goruntuler.argb(b))
-                DamgaRaporu(kayit, d.guc, d.bulundu, "${b.width}×${b.height}")
+                DamgaRaporu(kayit, d.guc, d.bulundu, "${b.width}×${b.height}", d.olcek)
             }
         }
     }

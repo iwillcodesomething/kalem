@@ -54,7 +54,8 @@ Profil dosyası senin el yazını taşır; herkese açık bir yere koyma.
 `beceri/kalem-el-yazisi/` klasörü, Claude gibi beceri destekleyen yapay zekâ ajanlarının kullanabileceği bir
 beceridir. Aynı yerel algoritmayla örnek sayfa fotoğrafından profil (`.klm`, uygulamayla ortak) çıkarır,
 metni el yazısıyla PNG'ye ya da yeni bir PDF'e yazar, var olan bir PDF'te form alanlarını, yazı çizgilerini,
-tablo hücrelerini ve verilen konumları doldurur. İmza alanına yazmaz. İnternet ya da dış API kullanmaz.
+tablo hücrelerini ve verilen konumları doldurur; taranmış (resim) formlarda da çizgi ve hücreleri bulur. İmza
+alanına yazmaz. İnternet ya da dış API kullanmaz.
 
 Becerinin **kör test** aracı (`kor-test`), gerçek ve üretilmiş satırları karışık bir PDF'e koyar; cevap anahtarı
 ayrı dosyadadır. Böylece Kalem'in yazısının senin yazından ayırt edilip edilemediğini kendin sınayabilirsin.
@@ -86,7 +87,8 @@ aralığını öğretir.
 7. Her harf kalem vuruşlarına da ayrılır (V5): mürekkep inceltilip iskelete indirgenir, vuruşlar harfin okulda
    öğretilen yazılış sırasıyla dizilir. Yaz ekranındaki **Çizimi oynat** yazıyı kalemle yazılıyormuş gibi
    gösterir; **SVG** ve **PDF** her boyutta keskin vektör çıktı verir (beceride `--cikis yazi.svg` ya da
-   `--cikis yazi.pdf --vektor`). Vektör çıktıda görünmez damga yoktur; yerine belgeye "yapay üretim" kaydı yazılır.
+   `--cikis yazi.pdf --vektor`). Vektörde harfler mürekkep tonlarıyla dolu çizilir, bağlar vuruş olarak.
+   Vektör çıktıda görünmez damga yoktur; yerine belgeye "yapay üretim" kaydı yazılır.
 
 ## Kurallar
 
@@ -105,14 +107,15 @@ Kötüye kullanım riskine karşı ([docs/ETIK.md](docs/ETIK.md)):
 
 - Örnek sayfadan harf çıkarma: hafif fotoğraf bozulmasında satırların %98'i eşlendi, harflerin %99'u doğru karaktere atandı.
 - Üretilen yazı, yazar tanıma testinde **6 yazarın 6'sında** doğru yazara atandı (ortalama benzerlik 0,96; en yakın başka yazar 0,71).
-- Damga ham PNG'de, JPEG (kalite 60–85) ve kırpmada bulundu; yarı boyuta küçültmede kayboldu.
-- Bitişik yazı (V3, 6 bitişik yazı tipi): harflerin %93,7'si doğru bölündü, ayarlarda hiç kullanılmamış metinde %92,4
-  (V2.1'de %27). Gerçekten bitişik dört yazı tipinde ≈ %88–90.
+- Damga ham PNG'de, JPEG (kalite 60–85), kırpmada ve yeniden boyutlandırmada (üçte birden 1,5 kata) bulundu.
+- Bitişik yazı (V3, 6 bitişik yazı tipi): harflerin %95'i doğru bölündü, ayarlarda hiç kullanılmamış metinde %93,2
+  (V2.1'de %27). Gerçekten bitişik dört yazı tipinde ≈ %93 (denetimde ≈ %91).
 - Yeni yazılışlar (V4): üretilen ve gerçek yazılışlar karıştırıldığında en yakın komşu yöntemi %46 oranında
   doğru ayırdı (%50 = ayırt edilemez); üretilen yazılışlar 6 yazarın 6'sında doğru yazara atandı. Eğitim
-  ≈ 3 sn, model ≈ 4 KB.
-- Vuruş sırası (V5): sırası bilinen vuruşlarla çizilmiş 74 karakterde %95 doğru. Vektör çıktının piksel çıktıdan
-  mürekkep farkı ≈ %23 (ince çizgilerin kenarında; hedef %5 tutmadı).
+  ≈ 0,7 sn (bilgisayarda), model ≈ 4 KB. Gerçek bir sayfada üretilen yazılışlar gerçek oynamaya yaklaşıyor
+  (K-35); bunun gözle ayırt edilip edilemediği henüz kör testle ölçülmedi.
+- Vuruş sırası (V5): sırası bilinen vuruşlarla çizilmiş 74 karakterde %95 doğru. Vektör çıktının (SVG/PDF) piksel
+  çıktıdan mürekkep farkı ≈ %2 (harfler dolu katmanlarla çiziliyor, K-27).
 
 Gerçek el yazısında harfler her seferinde daha farklıdır; bu ölçüm iyimserdir. Gerçek kâğıt ve telefon
 kamerasıyla sonuç henüz ölçülmedi ([docs/S25-DENEME.md](docs/S25-DENEME.md)).

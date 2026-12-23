@@ -66,13 +66,26 @@ class YaziSonucu(
     val satirMetinleri: List<String>,
     /** V5: sayfadaki vuruşlar, yazılış sırasıyla ([YaziAyari.vektor] açıksa; yoksa boş). */
     val vuruslar: List<SayfaVurusu> = emptyList(),
+    /** Harflerin dolu biçimleri, vektör dışa aktarım için ([YaziAyari.vektor] açıksa; yoksa boş). */
+    val dolgular: List<SayfaDolgu> = emptyList(),
 )
 
 /**
  * Sayfada tek bir vuruş: noktalar sayfa pikseli (piksel merkezi tam sayıda), her noktada kalem kalınlığı;
  * [renk] ARGB, [koyuluk] mürekkep yoğunluğu (0..1).
  */
-class SayfaVurusu(val x: FloatArray, val y: FloatArray, val kalinlik: FloatArray, val renk: Int, val koyuluk: Float)
+class SayfaVurusu(
+    val x: FloatArray, val y: FloatArray, val kalinlik: FloatArray, val renk: Int, val koyuluk: Float,
+    /** Harfler arası bağ çizgisi (harfin kendi vuruşu değil). */
+    val bag: Boolean = false,
+)
+
+/** Sayfada bir harfin dolu biçimi: dış çizgileri (kapalı çokgenler, x y sırayla, sayfa pikseli), çift-tek kuralıyla. */
+class SayfaDolgu(
+    val konturlar: List<FloatArray>, val renk: Int, val koyuluk: Float,
+    /** Aynı harfin katmanları aynı numarayı taşır (açıktan koyuya). */
+    val harf: Int = 0,
+)
 
 /**
  * Harf bankasıyla yeni metin yazar.
@@ -100,7 +113,7 @@ object Yazici {
     }
 
     /** Üretilen yazılışın kaynak yazılıştan uzaklığı: kişinin iki yazılışı arasındaki farkın bu katı (K-24). */
-    const val YENI_YAZILIS_KATI = 0.5f
+    const val YENI_YAZILIS_KATI = 1.0f
 
     private val modelOnbellegi = object : LinkedHashMap<Long, Optional<YazilisModeli>>(8, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Long, Optional<YazilisModeli>>?) = size > 4
@@ -142,6 +155,9 @@ object Yazici {
         val model = if (ayar.yeniYazilislar) modelAl(banka, glifler) else null
         val sayfaVuruslari: MutableList<SayfaVurusu>? = if (ayar.vektor) ArrayList() else null
         val vurusOnbellegi = java.util.IdentityHashMap<Glif, List<Vurus>>()
+        val sayfaDolgulari: MutableList<SayfaDolgu>? = if (ayar.vektor) ArrayList() else null
+        var harfSayaci = 0
+        val konturOnbellegi = java.util.IdentityHashMap<Glif, List<Triple<Float, Float, List<FloatArray>>>>()
 
         fun gauss(): Float {
             // Box–Muller; uçları kırpılmış.
@@ -225,7 +241,7 @@ object Yazici {
                 // Bitişik yazı (V3): bağ noktası olan harfler, öncekinin çıkışı sonrakinin girişine kısa bir bağ
                 // çizgisiyle ulaşacak biçimde dizilir. Bağ noktası olmayan (ayrık yazılmış) profillerde hiçbir şey
                 // değişmez.
-                for (i in 0 until y.size - 1) baglantiKur(y[i], y[i + 1], st != null, xh)
+                for (i in 0 until y.size - 1) baglantiKur(y[i], y[i + 1], st != null, xh, glifler)
                 // Öğrenilmiş kelime aralığı mürekkepten mürekkebe ölçülür: kelimenin son harfinden sonra harf
                 // aralığı eklenmez.
                 if (kelimeOgrenildi && y.isNotEmpty()) y.last().ilerleme -= y.last().bosluk
@@ -279,6 +295,19 @@ object Yazici {
                                 }
                                 sayfaVuruslari.add(SayfaVurusu(vx, vy, vw, ayar.murekkep, (v.koyuluk * y.baski).coerceIn(0f, 1f)))
                             }
+                            harfSayaci++
+                            // Katmanlar: açıktan koyuya eş-değer dolgular (yumuşak kenar ve baskı farkı da vektöre geçsin).
+                            for ((esik, ton, kl) in konturOnbellegi.getOrPut(gl) { VektorCizim.katmanlar(gl) }) {
+                                val sayfaKl = kl.map { c ->
+                                    FloatArray(c.size).also { o ->
+                                        for (k in 0 until c.size / 2) {
+                                            val p = ekranNoktasi(gl, solX, taban, olcek, y.aci, c[2 * k], c[2 * k + 1])
+                                            o[2 * k] = p[0]; o[2 * k + 1] = p[1]
+                                        }
+                                    }
+                                }
+                                if (ton * y.baski >= 0.02f) sayfaDolgulari!!.add(SayfaDolgu(sayfaKl, ayar.murekkep, (ton * y.baski).coerceIn(0f, 1f), harfSayaci))
+                            }
                         }
                         val gb = y.girisBag
                         if (gb != null && oncekiCikis != null) {
@@ -293,7 +322,7 @@ object Yazici {
                                     val w = 2f * max(0.8f, yaricap)
                                     // Bağ, önceki harfin son vuruşunun devamıdır (kalem kalkmaz) ama ayrı tutulur.
                                     sayfaVuruslari.add(SayfaVurusu(e[0], e[1], FloatArray(e[0].size) { w }, ayar.murekkep,
-                                        min(oncekiCikis[3], y.baski * koyuluk(gl)).coerceIn(0f, 1f)))
+                                        min(oncekiCikis[3], y.baski * koyuluk(gl)).coerceIn(0f, 1f), bag = true))
                                 }
                             }
                         }
@@ -310,7 +339,7 @@ object Yazici {
         }
         if (ayar.damga) Damga.ekle(g)
         val metinler = satirlar.map { s -> s.joinToString(" ") { k -> k.joinToString("") { it.c.toString() } } }
-        return YaziSonucu(g, eksik, yedek, metinler, sayfaVuruslari ?: emptyList())
+        return YaziSonucu(g, eksik, yedek, metinler, sayfaVuruslari ?: emptyList(), sayfaDolgulari ?: emptyList())
     }
 
     /**
@@ -318,7 +347,27 @@ object Yazici {
      * girişe kısa bir köprüyle ulaşacak biçimde ayarlar. Bağ, en az bir tarafta öğrenilmiş bir bağ noktası
      * varsa kurulur; öbür taraf (o harf kelime başında ya da sonunda kesilmişse) mürekkebinden tahmin edilir.
      */
-    private fun baglantiKur(a: Yerlesim, b: Yerlesim, koyu: Boolean, xh: Float) {
+    /** Komşu bağ yüksekliğine göre yön seçiminde bakılan yazılış sayısı (K-32). */
+    const val YON_KOMSU = 5
+
+    /**
+     * Bağ ucunun yönü, karşı ucun yüksekliğine göre (K-32): bu harfin, o uçtaki bağ noktası karşı uca en yakın
+     * yükseklikte olan [YON_KOMSU] yazılışının yön ortancası. Yükseklik taban çizgisinden, x yüksekliği cinsinden.
+     * Ör. "o"dan sonra (yüksek çıkış) gelen harfin girişi, "a"dan sonrakinden farklı açıyla başlar.
+     */
+    internal fun kosulluYon(l: List<Glif>?, giris: Boolean, h: Float): Float? {
+        val v = ArrayList<Pair<Float, Float>>()
+        for (g in l.orEmpty()) {
+            val bn = (if (giris) g.giris else g.cikis) ?: continue
+            if (bn.yon.isNaN() || !guvenilir(bn)) continue
+            v.add(((g.tabanY - bn.y) / g.xYukseklik) to bn.yon)
+        }
+        if (v.isEmpty()) return null
+        val s = v.sortedBy { kotlin.math.abs(it.first - h) }.take(YON_KOMSU).map { it.second }.sorted()
+        return s[s.size / 2]
+    }
+
+    private fun baglantiKur(a: Yerlesim, b: Yerlesim, koyu: Boolean, xh: Float, glifler: Map<Char, List<Glif>>) {
         val ga = a.glif ?: return
         val gb = b.glif ?: return
         if (!a.c.isLetter() || !b.c.isLetter()) return
@@ -336,8 +385,10 @@ object Yazici {
         if (kotlin.math.abs(va - vb) > 0.45f * xh) return
         val kopru = 0.06f * xh + 0.5f * kotlin.math.abs(va - vb)
         a.ilerleme = (pa.x - mka.first) * a.olcek + kopru - (pb.x - mkb.first) * b.olcek
-        a.cikisBag = pa
-        b.girisBag = pb
+        val ha = (ga.tabanY - pa.y) / ga.xYukseklik
+        val hb = (gb.tabanY - pb.y) / gb.xYukseklik
+        a.cikisBag = kosulluYon(glifler[ga.karakter], false, hb)?.let { BagNoktasi(pa.x, pa.y, pa.kalinlik, it) } ?: pa
+        b.girisBag = kosulluYon(glifler[gb.karakter], true, ha)?.let { BagNoktasi(pb.x, pb.y, pb.kalinlik, it) } ?: pb
     }
 
     /** Tek piksellik koşular çoğunlukla bağ değil harfin ince bir yeridir (ör. kavis tepesi). */

@@ -116,6 +116,15 @@ fun main(args: Array<String>) {
         ImageIO.write(Sahte.bufferedImage(y.goruntu), "png", File(dizin, "kotlin-yeni.png"))
         println("kotlin-model.txt: ${m.ciftSayisi} çift, ${m.bilesenler.size} bileşen; kotlin-yeni.png: ${y.goruntu.en}x${y.goruntu.boy}")
     }
+    // K-29: damgalı yazı yarı boyuta küçültülmüş; iki taraf aynı görselde aynı gücü ve ölçeği bulmalı.
+    run {
+        val y = Yazici.yaz(b, OrnekMetin.DENEME_METNI, YaziAyari(tohum = 7L))
+        val k = Sahte.olcekle(Sahte.bufferedImage(y.goruntu), 0.5)
+        ImageIO.write(k, "png", File(dizin, "damga-yarim.png"))
+        val d = Damga.denetle(k.width, k.height, Sahte.argb(k))
+        File(dizin, "kotlin-damga.txt").writeText("%.4f %s %.5f".format(java.util.Locale.ROOT, d.guc, d.bulundu, d.olcek))
+        println("damga-yarim.png: güç ${d.guc}, ölçek ${d.olcek}")
+    }
     // V5: aynı profille yazının vuruşları SVG olarak (çizim sırası ve kalınlıklar).
     run {
         val y = Yazici.yaz(b, OrnekMetin.DENEME_METNI, YaziAyari(tohum = 7L, damga = false, vektor = true))
@@ -123,7 +132,12 @@ fun main(args: Array<String>) {
         File(dizin, "kotlin-vurus.txt").writeText(y.vuruslar.joinToString("\n") { v ->
             "%.4f ".format(java.util.Locale.ROOT, v.koyuluk) + v.x.indices.joinToString(" ") { "%.3f,%.3f,%.3f".format(java.util.Locale.ROOT, v.x[it], v.y[it], v.kalinlik[it]) }
         })
-        println("kotlin-vurus.svg: ${y.vuruslar.size} vuruş")
+        File(dizin, "kotlin-dolgu.txt").writeText(y.dolgular.joinToString("\n") { d ->
+            "${d.harf} %.4f|".format(java.util.Locale.ROOT, d.koyuluk) + d.konturlar.joinToString(";") { k ->
+                (0 until k.size / 2).joinToString(" ") { "%.3f,%.3f".format(java.util.Locale.ROOT, k[2 * it], k[2 * it + 1]) }
+            }
+        })
+        println("kotlin-vurus.svg: ${y.vuruslar.size} vuruş, ${y.dolgular.size} dolgu katmanı")
     }
 
     // V3 (bitişik): DancingScript sahte sayfası, ondan Kotlin profili (bağ noktalı, sürüm 3) ve bağlı yazım.

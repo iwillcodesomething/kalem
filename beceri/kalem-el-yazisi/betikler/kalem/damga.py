@@ -4,6 +4,7 @@ Her Kalem çıktısına gözle görülmeyen (±4/255) bir desen eklenir. Desen 6
 hücrelerden oluşan ±1 dizisidir ve sayfa boyunca döşenir. Desen Kotlin'in kotlin.random.Random (XorWow)
 üreteciyle aynı tohumdan üretilir; böylece Android'in ürettiği damgayı Python, Python'unkini Android bulur.
 Denetlerken görüntünün ince ayrıntısı 64'lük ızgaraya katlanır ve desenle tüm kaydırmalarda karşılaştırılır.
+Küçültülmüş görselde (K-29) desenin dönemi ayrıntının öz-ilintisinden kestirilir ve o ölçekte katlanır.
 """
 from __future__ import annotations
 
@@ -149,29 +150,98 @@ def ekle(rgb: np.ndarray) -> np.ndarray:
     return np.clip(rgb.astype(np.int32) + d[..., None], 0, 255).astype(np.uint8)
 
 
-def denetle(img) -> tuple[float, bool]:
-    """PIL görüntüsünde (ya da (boy, en, 3) dizide) damgayı arar: (güç, bulundu)."""
+ARAMA_BOLGESI = 1024
+DONEM_ALT, DONEM_UST = 12, 199
+OLCEK_ALT, OLCEK_UST = 0.25, 2.0
+_DESEN_F = np.fft.fft2(DESEN.astype(np.float64))
+
+
+def _artik(a: np.ndarray) -> np.ndarray:
+    """İnce ayrıntı: parlaklık − 5×5 ortalaması, ±12'de kırpılmış (koyu mürekkep kenarları bastırılır)."""
     from .goruntu import GriGoruntu, kutu_bulanik
 
-    a = np.asarray(img.convert("RGB")) if hasattr(img, "convert") else np.asarray(img)
     boy, en = a.shape[:2]
-    if en < DONEM or boy < DONEM:
-        return 0.0, False
     f = np.float32
     l = f(0.299) * a[..., 0].astype(f) + f(0.587) * a[..., 1].astype(f) + f(0.114) * a[..., 2].astype(f)
     ort = kutu_bulanik(GriGoruntu(en, boy, l), 2).v
-    # Koyu mürekkep kenarları desenden çok daha güçlü; kırpılarak bastırılır.
-    r = np.clip(l - ort, -12, 12).astype(np.float64)
-    py = (-boy) % DONEM
-    px = (-en) % DONEM
-    r = np.pad(r, ((0, py), (0, px)))
-    kat = r.reshape(r.shape[0] // DONEM, DONEM, r.shape[1] // DONEM, DONEM).sum(axis=(0, 2))
-    # Tüm döngüsel kaydırmalarda ilinti: c[sy, sx] = Σ kat[(v+sy)%64, (u+sx)%64] · desen[v, u]
-    dizi = np.real(np.fft.ifft2(np.fft.fft2(kat) * np.conj(np.fft.fft2(DESEN.astype(np.float64)))))
+    return np.clip(l - ort, -12, 12).astype(np.float64)
+
+
+def _guc(r: np.ndarray, s: float) -> float:
+    """Ayrıntı s ölçeğinde özgün 64'lük ızgaraya katlanır ((x+0,5)/s), desenle tüm kaydırmalarda ilişkilendirilir."""
+    boy, en = r.shape
+    ox = np.floor((np.arange(en) + 0.5) / s).astype(np.int64) % DONEM
+    oy = np.floor((np.arange(boy) + 0.5) / s).astype(np.int64) % DONEM
+    if s == 1.0:
+        py, px = (-boy) % DONEM, (-en) % DONEM
+        rr = np.pad(r, ((0, py), (0, px)))
+        kat = rr.reshape(rr.shape[0] // DONEM, DONEM, rr.shape[1] // DONEM, DONEM).sum(axis=(0, 2))
+    else:
+        kat = np.zeros((DONEM, DONEM))
+        satir = np.zeros((boy, DONEM))
+        for x in range(DONEM):  # önce sütunları, sonra satırları katla
+            m = ox == x
+            if m.any():
+                satir[:, x] = r[:, m].sum(axis=1)
+        np.add.at(kat, oy, satir)
+    # c[sy, sx] = Σ kat[(v+sy)%64, (u+sx)%64] · desen[v, u]
+    dizi = np.real(np.fft.ifft2(np.fft.fft2(kat) * np.conj(_DESEN_F)))
     ortalama = dizi.mean()
     sapma = math.sqrt(max(1e-12, float((dizi * dizi).mean() - ortalama * ortalama)))
-    z = float((dizi.max() - ortalama) / sapma)
-    return z, z >= ESIK
+    return float((dizi.max() - ortalama) / sapma)
+
+
+def _donem_kestir(r: np.ndarray) -> float | None:
+    """Desenin görüntüdeki dönemi (piksel): ortadaki en çok 1024×1024'lük bölgenin yatay ve dikey öz-ilintisinin
+    12–199 arasındaki tepesi, parabolle inceltilmiş (Kotlin: donemKestir). Tepe dönemin bir katı olabilir."""
+    boy, en = r.shape
+    w, h = min(en, ARAMA_BOLGESI), min(boy, ARAMA_BOLGESI)
+    x0, y0 = (en - w) // 2, (boy - h) // 2
+    b = r[y0: y0 + h, x0: x0 + w].copy()
+    b -= b.mean()
+    en_cok = min(DONEM_UST, min(w, h) - 2)
+    if en_cok <= DONEM_ALT + 1:
+        return None
+    v = np.zeros(en_cok + 1)
+    for k in range(DONEM_ALT - 1, en_cok + 1):
+        v[k] = float((b[:, : w - k] * b[:, k:]).sum()) + float((b[: h - k, :] * b[k:, :]).sum())
+    k = DONEM_ALT
+    for j in range(DONEM_ALT, en_cok):
+        if v[j] > v[k]:
+            k = j
+    a, c = v[k - 1], v[k + 1]
+    pay = a - 2 * v[k] + c
+    return k + (0.5 * (a - c) / pay if pay < 0 else 0.0)
+
+
+def denetle_olcekli(img) -> tuple[float, bool, float]:
+    """PIL görüntüsünde (ya da (boy, en, 3) dizide) damgayı arar: (güç, bulundu, ölçek). Ölçek 1 = özgün boyut."""
+    a = np.asarray(img.convert("RGB")) if hasattr(img, "convert") else np.asarray(img)
+    boy, en = a.shape[:2]
+    if en < DONEM or boy < DONEM:
+        return 0.0, False, 1.0
+    r = _artik(a)
+    en_iyi, en_iyi_s = _guc(r, 1.0), 1.0
+    if en_iyi < ESIK:
+        # Küçültülmüş (ya da büyütülmüş) olabilir: kestirilen dönemin 1..8'de birlerini ve çevresini dene.
+        d = _donem_kestir(r)
+        if d is not None:
+            for m in range(1, 9):
+                s0 = d / DONEM / m
+                if s0 < OLCEK_ALT or s0 > OLCEK_UST:
+                    continue
+                for i in range(-3, 4):
+                    s = s0 + i * 0.001
+                    z = _guc(r, s)
+                    if z > en_iyi:
+                        en_iyi, en_iyi_s = z, s
+    return en_iyi, en_iyi >= ESIK, float(en_iyi_s)
+
+
+def denetle(img) -> tuple[float, bool]:
+    """PIL görüntüsünde (ya da (boy, en, 3) dizide) damgayı arar: (güç, bulundu). Küçültülmüşse de bulur (K-29)."""
+    guc, bulundu, _ = denetle_olcekli(img)
+    return guc, bulundu
 
 
 def png_kaydi_ekle(png: bytes, anahtar: str = PNG_ANAHTAR, deger: str = PNG_DEGER) -> bytes:

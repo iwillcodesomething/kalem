@@ -1,4 +1,4 @@
-"""V5: vuruşlardan vektör çizim (SVG, PDF) ve denetim için yeniden pikselleştirme (Kotlin: VektorCizim.kt, K-25)."""
+"""V5: vuruşlardan ve harf dolgularından vektör çizim (SVG, PDF) ve denetim için yeniden pikselleştirme (Kotlin: VektorCizim.kt, K-25, K-27)."""
 from __future__ import annotations
 
 import io
@@ -73,14 +73,181 @@ def fark(a, b, en, boy, bulanik: bool) -> float:
 
 class SayfaVurusu:
     """Sayfada tek bir vuruş: noktalar sayfa pikseli (merkez tam sayıda), kalınlık, ARGB renk, koyuluk."""
-    __slots__ = ("x", "y", "kalinlik", "renk", "koyuluk")
+    __slots__ = ("x", "y", "kalinlik", "renk", "koyuluk", "bag")
 
-    def __init__(self, x, y, kalinlik, renk, koyuluk):
+    def __init__(self, x, y, kalinlik, renk, koyuluk, bag=False):
+        self.bag = bool(bag)  # harfler arası bağ çizgisi
         self.x = np.asarray(x, F32)
         self.y = np.asarray(y, F32)
         self.kalinlik = np.asarray(kalinlik, F32)
         self.renk = int(renk)
         self.koyuluk = F32(koyuluk)
+
+
+class SayfaDolgu:
+    """Sayfada bir harfin dolu biçiminin bir katmanı: kapalı çokgenler (x y sırayla, sayfa pikseli), çift-tek kuralıyla."""
+    __slots__ = ("konturlar", "renk", "koyuluk", "harf")
+
+    def __init__(self, konturlar, renk, koyuluk, harf=0):
+        self.konturlar = [np.asarray(k, F32) for k in konturlar]
+        self.renk = int(renk)
+        self.koyuluk = F32(koyuluk)
+        self.harf = int(harf)
+
+
+KATMAN = 4  # dolgu katmanı sayısı (K-27)
+SADE = F32(0.1)  # kontur sadeleştirme payı (piksel)
+
+
+def _sadelestir_kapali(x, y, tol):
+    n = x.size
+    if n < 8:
+        return list(range(n))
+    uzak, d = 0, F32(-1)
+    for k in range(1, n):
+        dd = (x[k] - x[0]) * (x[k] - x[0]) + (y[k] - y[0]) * (y[k] - y[0])
+        if dd > d:
+            d, uzak = dd, k
+    xx = np.concatenate([x, x[:1]])
+    yy = np.concatenate([y, y[:1]])
+    a = _sadelestir(xx, yy, 0, uzak, tol)
+    b = _sadelestir(xx, yy, uzak, n, tol)
+    return a + b[1:-1]
+
+
+def konturlar(g, esik) -> list:
+    """Glif alfa ızgarasının esik eş-değer eğrileri (kare yürüyüşü), kapalı ve sadeleştirilmiş (Kotlin: konturlar)."""
+    en, boy = g.en, g.boy
+    esik = F32(esik)
+    al = np.asarray(g.alfa, np.uint8).reshape(boy, en).astype(F32) / F32(255)
+    p = np.zeros((boy + 2, en + 2), F32)
+    p[1:-1, 1:-1] = al
+    w = en + 2
+
+    def a(x, y):
+        return p[y + 1, x + 1]
+
+    def kenar_no(x, y, dikey):
+        return 2 * ((y + 1) * w + (x + 1)) + (1 if dikey else 0)
+
+    nokta = {}
+    komsu = {}
+
+    def bagla(pp, qq):
+        for u, v in ((pp, qq), (qq, pp)):
+            l = komsu.get(u)
+            if l is None:
+                komsu[u] = [v, -1]
+            elif l[1] == -1:
+                l[1] = v
+
+    def kesisim(x0, y0, x1, y1, dikey):
+        k = kenar_no(x0, y0, dikey)
+        if k not in nokta:
+            v0, v1 = a(x0, y0), a(x1, y1)
+            t = F32(0.5) if v1 == v0 else min(F32(1), max(F32(0), (esik - v0) / (v1 - v0)))
+            nokta[k] = (F32(x0) + F32(x1 - x0) * t, F32(y0) + F32(y1 - y0) * t)
+        return k
+
+    for y in range(-1, boy):
+        for x in range(-1, en):
+            v00, v10, v11, v01 = a(x, y), a(x + 1, y), a(x + 1, y + 1), a(x, y + 1)
+            kod = (1 if v00 >= esik else 0) | (2 if v10 >= esik else 0) | (4 if v11 >= esik else 0) | (8 if v01 >= esik else 0)
+            if kod == 0 or kod == 15:
+                continue
+            ust = lambda: kesisim(x, y, x + 1, y, False)  # noqa: E731
+            alt = lambda: kesisim(x, y + 1, x + 1, y + 1, False)  # noqa: E731
+            sol = lambda: kesisim(x, y, x, y + 1, True)  # noqa: E731
+            sag = lambda: kesisim(x + 1, y, x + 1, y + 1, True)  # noqa: E731
+            if kod in (1, 14):
+                bagla(sol(), ust())
+            elif kod in (2, 13):
+                bagla(ust(), sag())
+            elif kod in (3, 12):
+                bagla(sol(), sag())
+            elif kod in (4, 11):
+                bagla(sag(), alt())
+            elif kod in (6, 9):
+                bagla(ust(), alt())
+            elif kod in (7, 8):
+                bagla(sol(), alt())
+            else:  # eyer: ortadaki ortalamaya göre
+                orta = (v00 + v10 + v11 + v01) / F32(4) >= esik
+                if (kod == 5) == orta:
+                    bagla(sol(), alt())
+                    bagla(ust(), sag())
+                else:
+                    bagla(sol(), ust())
+                    bagla(sag(), alt())
+    gezildi = set()
+    sonuc = []
+    for bas in sorted(komsu):
+        if bas in gezildi:
+            continue
+        yol = []
+        onceki, su = -1, bas
+        while su not in gezildi:
+            gezildi.add(su)
+            yol.append(su)
+            l = komsu[su]
+            sonraki = l[0] if l[0] != onceki else l[1]
+            if sonraki == -1:
+                break
+            onceki, su = su, sonraki
+        if len(yol) < 3:
+            continue
+        xs = np.array([nokta[k][0] for k in yol], F32)
+        ys = np.array([nokta[k][1] for k in yol], F32)
+        secili = _sadelestir_kapali(xs, ys, SADE)
+        if len(secili) < 3:
+            continue
+        o = np.empty(2 * len(secili), F32)
+        o[0::2] = xs[secili]
+        o[1::2] = ys[secili]
+        sonuc.append(o)
+    return sonuc
+
+
+def katmanlar(g) -> list:
+    """Harfin katmanları, açıktan koyuya: (eşik, ton, konturlar). Tonlar mürekkep değerlerinin KATMAN düzeyli en iyi
+    nicemlemesi (Lloyd-Max), eşikler komşu tonların ortası, ilki en açık tonun yarısı (Kotlin: katmanlar)."""
+    h = [int(c) for c in np.bincount(np.asarray(g.alfa, np.uint8).ravel(), minlength=256)]
+    for v in range(9):
+        h[v] = 0
+    n = KATMAN
+    top = sum(h)
+    if top == 0:
+        return []
+    ton = [0.0] * n
+    b, j = 0, 0
+    for v in range(256):
+        b += h[v]
+        while j < n and b * (2 * n) >= top * (2 * j + 1):
+            ton[j] = float(v)
+            j += 1
+    esik = [0.0] * n
+    for _ in range(30):
+        esik[0] = ton[0] / 2.0
+        for j in range(1, n):
+            esik[j] = (ton[j - 1] + ton[j]) / 2.0
+        for j in range(n):
+            alt = esik[j]
+            ust = (ton[j] + ton[j + 1]) / 2.0 if j + 1 < n else 256.0
+            t = sy = 0
+            for v in range(256):
+                if alt <= v < ust:
+                    t += h[v]
+                    sy += h[v] * v
+            if t > 0:
+                ton[j] = sy / t
+    esik[0] = ton[0] / 2.0
+    for j in range(1, n):
+        esik[j] = (ton[j - 1] + ton[j]) / 2.0
+    sonuc = []
+    for j in range(n):
+        e = F32(esik[j] / 255.0)
+        sonuc.append((e, F32(ton[j] / 255.0), konturlar(g, e)))
+    return sonuc
 
 
 class Parca:
@@ -150,19 +317,32 @@ def _renk(p: Parca):
     return k(r), k(g), k(b)
 
 
+def _sayi1(v) -> str:
+    r = int(math.floor(float(F32(v)) * 10.0 + 0.5))
+    return str(r // 10) if r % 10 == 0 else repr(r / 10.0)
+
+
 def _sayi(v) -> str:
     r = math.floor(float(F32(v)) * 100.0 + 0.5) / 100.0  # Java Math.round(double) ile aynı yuvarlama
     return str(int(r)) if r == math.floor(r) else repr(r)
 
 
-def svg(vuruslar, en: int, boy: int, damga: bool) -> str:
+def svg(vuruslar, en: int, boy: int, damga: bool, dolgular=None) -> str:
     b = ['<?xml version="1.0" encoding="UTF-8"?>\n',
          f'<svg xmlns="http://www.w3.org/2000/svg" width="{en}" height="{boy}" viewBox="0 0 {en} {boy}">\n']
     if damga:
         b.append("<metadata>Kalem ile yapay olarak üretilmiş el yazısı taklidi; gerçek bir el yazısı değildir.</metadata>\n")
     b.append(f'<rect width="{en}" height="{boy}" fill="#ffffff"/>\n')
+    # Harfler dolu biçimleriyle (piksel çıktıyla aynı görünüm), bağ çizgileri vuruş olarak (K-27).
+    for dl in dolgular or []:
+        if not dl.konturlar:
+            continue
+        r, g, bb = _renk(Parca(None, None, F32(0), dl.renk, dl.koyuluk))
+        d = " ".join("".join(("M" if j == 0 else "L") + _sayi1(k[2 * j] + F32(0.5)) + " " + _sayi1(k[2 * j + 1] + F32(0.5))
+                             for j in range(k.size // 2)) + "Z" for k in dl.konturlar)
+        b.append(f'<path fill="#{r:02x}{g:02x}{bb:02x}" fill-rule="evenodd" d="{d}"/>\n')
     b.append('<g fill="none" stroke-linecap="round" stroke-linejoin="round">\n')
-    for v in vuruslar:
+    for v in _cizilecek(vuruslar, dolgular):
         for p in parcalar(v):
             r, g, bb = _renk(p)
             d = " ".join(("M" if k == 0 else "L") + _sayi(p.x[k] + F32(0.5)) + " " + _sayi(p.y[k] + F32(0.5))
@@ -174,12 +354,27 @@ def svg(vuruslar, en: int, boy: int, damga: bool) -> str:
     return "".join(b)
 
 
-def pdf(vuruslar, en: int, boy: int, damga: bool) -> bytes:
+def _cizilecek(vuruslar, dolgular):
+    """Dolgu varsa yalnızca bağ çizgileri vuruş olarak çizilir."""
+    return [v for v in vuruslar if not dolgular or v.bag]
+
+
+def pdf(vuruslar, en: int, boy: int, damga: bool, dolgular=None) -> bytes:
     """Tek sayfalık vektör PDF (A4 genişliğinde, yükseklik içeriğe göre)."""
     olcek = F32(595.28) / F32(en)
     sh = F32(boy) * olcek
     c = [f"1 1 1 rg 0 0 {_sayi(595.28)} {_sayi(sh)} re f\n1 J 1 j\n"]
-    for v in vuruslar:
+    for dl in dolgular or []:
+        if not dl.konturlar:
+            continue
+        r, g, bb = _renk(Parca(None, None, F32(0), dl.renk, dl.koyuluk))
+        c.append("%.3f %.3f %.3f rg\n" % (float(F32(r) / F32(255)), float(F32(g) / F32(255)), float(F32(bb) / F32(255))))
+        for k in dl.konturlar:
+            for j in range(k.size // 2):
+                c.append(_sayi((k[2 * j] + F32(0.5)) * olcek) + " " + _sayi(sh - (k[2 * j + 1] + F32(0.5)) * olcek) + (" m " if j == 0 else " l "))
+            c.append("h ")
+        c.append("f*\n")
+    for v in _cizilecek(vuruslar, dolgular):
         for p in parcalar(v):
             r, g, bb = _renk(p)
             c.append("%.3f %.3f %.3f RG %s w\n" % (float(F32(r) / F32(255)), float(F32(g) / F32(255)), float(F32(bb) / F32(255)),

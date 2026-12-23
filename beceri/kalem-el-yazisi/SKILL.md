@@ -75,7 +75,7 @@ Seçenekler: `--murekkep mavi|siyah`, `--kagit duz|cizgili`, `--dogallik 0..2` (
 ve satır eğimini kullanmaz; varsayılan düzen), `--tum-yazilislar` (otomatik yazılış seçimini kapatır, bkz.
 "Kötü yazılmış harfler"), `--yeni-yazilislar` (V4: her harfi, kişinin yalnızca kendi yazılışlarından öğrenilen
 küçük bir modelle örnekte olmayan yeni bir yazılışa çevirir; ilk yazışta model ≈ 20–30 sn'de kurulur, uzun metinde
-aynı yazılışların tekrarını önler), `--vektor` (V5: `.pdf` çıkışı kalem vuruşlarından vektör olarak, tek sayfa).
+aynı yazılışların tekrarını önler), `--vektor` (V5: `.pdf` çıkışı vektör olarak, tek sayfa; harfler mürekkep tonlarıyla dolu biçimde, piksel çıktıdan ≈ %2 farklı).
 `--cikis yazi.svg` her zaman vektördür. Vektör çıktıda görünmez damga yoktur; damga açıksa belgeye "yapay
 üretim" kaydı yazılır. PDF A4'tür, uzun metin sayfalara bölünür.
 En fazla 3000 karakter.
@@ -112,8 +112,11 @@ etiket varsa etiketin sağına ya da altına) oturur, koordinat hesaplamak gerek
 - Form alanına yazılınca alanın kutusu kaldırılır ve yazı sayfaya işlenir (alan artık doldurulabilir değil).
 - Hangi çizginin ya da hücrenin hangi etikete ait olduğunu `metinler`deki konumlardan çıkar (etiket çizginin solunda
   ya da hücrenin içinde/üstündedir). Numaralar sayfa başına, yukarıdan aşağı ve soldan sağadır.
-- Çizgi ve hücre yalnızca PDF'in kendi çizimlerinden bulunur; taranmış (resim) PDF'te liste boş gelir, o zaman
-  konum (`x`, `y`) kullan.
+- Taranmış (resim) PDF'te çizgi ve hücreler sayfa resminden bulunur (`sayfalar` kaydında `taranmis: true`). O zaman
+  sayfada okunabilir metin yoktur: `metinler` boş, `imza_alani` `null` (bilinmiyor) gelir. Hangi çizginin neye ait
+  olduğunu sayfanın görüntüsüne bakarak çıkar; imza, paraf ya da "imza" yazan bir yerin çizgisine veya hücresine
+  **yazma** (Kalem bunu taramada kendisi anlayamaz). Eğri ya da 90° döndürülmüş taramalarda liste boş gelebilir;
+  o zaman konum (`x`, `y`) kullan.
 - İmza alanları, imza çizgileri ve imza hücreleri (`imza_alani: true`) reddedilir.
 
 ```

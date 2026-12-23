@@ -407,3 +407,159 @@ CI'da aynı durumun açık lisanslı benzeri ("kareli defter" testi) çalışır
 - Emülatörde yeni test (SurumIkiTest): bağ yönlü profilin kaydedilip açılması, modelin telefonda eğitilmesi
   (süre günlüğe yazılır), yeni yazılışlarla vektörlü yazım, SVG ve PDF.
 - 1.2 (gerçek bitişik sayfa ve doğal yazı sayfası fotoğrafları) 2.0.0'a girmedi; fotoğraflar gelince ayrı sürüm.
+
+## K-27 — Vektör çıktıda harfler dolu katmanlarla (23 Aralık 2026)
+
+- Sorun: V5'te SVG/PDF harfleri kalem vuruşlarıyla çiziyordu; piksel çıktıdan farkı ≈ %23 (hedef < %5, K-25).
+  Fark iki yerden geliyordu: vuruşun sabit koyuluğu ve kalınlığı, mürekkebin yumuşak kenarlarını ve harf içindeki
+  ton değişimini taşıyamıyor.
+- Karar: dışa aktarımda her harf, kendi alfa görüntüsünün eş-değer eğrileriyle (kare yürüyüşü, kapalı çokgen,
+  Douglas–Peucker 0,1 piksel) **dolu** çizilir. Tek eşik %21 fark bırakıyordu; harfin mürekkep değerleri 4 düzeye
+  en iyi biçimde nicemlenir (Lloyd–Max, 256'lık histogram, 30 adım), her düzey bir katman olur: eşik komşu tonların
+  ortası, en açık katmanın eşiği en açık tonun yarısı. Katmanlar açıktan koyuya, saydamlıksız üst üste boyanır
+  (SVG `fill-rule="evenodd"`, PDF `f*`). Baskı farkı tona çarpılır; tonu %2'nin altında kalan katman atılır.
+- Vuruşlar kalır: canlandırma ("Çizimi oynat") ve harfler arası bağ çizgileri hâlâ vuruşla çizilir.
+- Ölçü (`./gradlew :core:vurus`, 6 yazı tipi, aynı K-25 ölçüsü): sayfa farkı **%22,9 → %2,1** (bulanık),
+  %29,6 → %3,7 (ham). Hedef tuttu. PDF'i Cairo ile çizip ölçünce %4,1, Poppler ile %7,3 (kenar yumuşatma farkı).
+- Katman sayısı denemesi (harf düzeyi, ham): 1 → %21, 2 → %10,5, 3 → %7,9, 4 → %5,7, 6 → %5,5. 4 seçildi: 6 katman
+  dosyayı %50 büyütüyor, fark çok az iniyor. Bedeli SVG'de sayfa başına ≈ 400 KB (vuruşlarla ≈ 110 KB); noktalar
+  0,1 piksel duyarlıkla yazılır.
+- Görünmez damga yine yok (piksel deseni vektöre girmez); "yapay üretim" kaydı aynen yazılır.
+- Python aynı katmanları çıkarır (528 katman, köşe köşe en çok 0,001 piksel fark; capraz denetimi 19/19).
+
+## K-28 — Bitişik bölmede nokta/virgül ve uzantı uyumu (23 Aralık 2026)
+
+- Sorun: en zayıf bitişik yazı tipi Sacramento %84,8 (denetim %82,2), ç %85; hedef ≥ %88 (1.1 kabulü). Hataların
+  iki kaynağı: (1) satır sonundaki nokta hiç kesilmiyor ya da önceki harfin kuyruğu noktaya veriliyordu (Sacramento
+  6 noktanın 6'sı); (2) dar harf dizilerinde ("attı", "kitabımı") kesimler bir harf kayıyordu: çıkıntılı harfin
+  (t, l, b) ilmeği komşu çıkıntısız harfe (a, ı) gidiyordu.
+- Karar 1 — noktalama: nokta ve virgülün eni kalem kalınlığına bağlı, yazı tipine göre çok değişir; genişlik
+  cezası büyük harfler gibi gevşek (σ 1,2). Tabanda duran ayrı küçük parça noktalama için alt işaret cezası
+  doğurmaz.
+- Karar 2 — uzantı uyumu: her dilimde yazı bandının 0,45 x yüksekliğinden fazla üstüne çıkan (çıkıntı) ve altına
+  inen (kuyruk) mürekkep sayılır; ayrı küçük parçalar (nokta, şapka) sayılmaz. Küçük harflerde: b d f h k l t
+  diliminde çıkıntı yoksa, öteki harflerin diliminde çıkıntı varsa ceza (en çok 2); g ğ j p q y diliminde kuyruk
+  yoksa, öteki harflerde kuyruk varsa ceza (f, z, ç, ş serbest; bazı yazı tiplerinde iner). Büyük harf, rakam ve
+  noktalama bu cezayı almaz.
+- Ceza ve pay denemesi (ayar / denetim, Sacramento): ceza 1 → %87,5 / %84,4; 2 → %87,9 / %84,0; 3 → %88,3 / %82,7;
+  pay 0,3 → aynı Sacramento, toplamda biraz iyi ama denetimde aynı; 0,8 → zayıf. Ceza 2, pay 0,45 seçildi: 3 ayar
+  metninde hedefi geçiyor ama denetimde düşürüyor (ayara uydurma).
+- Denenip bırakılan: t'nin ayrı çizgisini üst işaret saymamak, geniş parçaları işaretten çıkarmak (etkisiz);
+  ç çengelini dik izdüşümle ç'ye vermek (+1 harf, değmedi).
+- Sonuç (6 yazı tipi): ayar %93,7 → **%95,0**, denetim %92,4 → **%93,2**; Sacramento %84,8 → %87,9 (denetim
+  %82,2 → %84,0); ç %85 → %88 (denetim %81, değişmedi); büyük harf %98 → %100. Ekrem'in ayrık sayfası 142/142.
+  Sacramento'nun kalan hataları: çok dar kelime aralığında iki kelimenin birleşmesi ("parkta top"), t çizgisinin
+  iki harfe yayılması, büyük harf süsünden başlayan kaymalar. Yazı tipiyle daha fazla ayar yerine 1.2'de gerçek
+  bitişik sayfayla ölçmek doğru olur.
+- Python aynı kesimleri verir (capraz: Dancing Script 209 kesim farklı 0, Sacramento profili bayt bayt aynı).
+
+## K-29 — Görünmez damga küçültülmüş görselde de bulunur (23 Aralık 2026)
+
+- Sorun: damga desenin 64 piksellik dönemine katlanarak aranıyordu; görsel küçültülünce dönem değişir, damga
+  bulunamıyordu (yarı boyutta güç 3,0, eşik 7). Paylaşılan görseller çoğu zaman küçültülür.
+- Karar: damganın kendisi değişmedi (eski çıktılar aynen bulunur); yalnızca denetleme genişledi. Özgün boyutta
+  bulunamazsa desenin görseldeki dönemi, ortadaki en çok 1024×1024'lük bölgenin ince ayrıntısının yatay ve dikey
+  öz-ilintisinden kestirilir (12–199 piksel arası tepe, parabolle ondalığa). Tepe dönemin bir katı olabileceğinden
+  1..8'de birleri, her birinin ±0,003 çevresi 0,001 adımla denenir (0,25–2 ölçek). Her denemede piksel merkezi
+  özgün koordinata ((x+0,5)/ölçek) taşınıp 64'lük ızgaraya katlanır; ilinti 64×64 FFT ile. En yüksek güç alınır.
+- Eşik aynı (7). Damgasız 8 görselde ve onların 0,5 ve 0,7 küçültmelerinde tüm ölçekler denenince en yüksek güç
+  4,4; damgalı görselde 0,33–1,5 arası her ölçekte 14–29.
+- Denetim ekranı ve beceri, damga küçültülmüş görselde bulunursa ölçeği de söyler.
+- Python aynı gücü ve ölçeği bulur (capraz: yarı boyutta 22,96 / 22,96, ölçek 0,501).
+- Sınır: döndürülmüş ya da perspektifli (ekrandan fotoğrafı çekilmiş) görsel denenmedi; damganın bilerek
+  sökülmesine karşı koruma iddia edilmez.
+
+## K-30 — Bağ yönü her harfin kendi mürekkebinden (23 Aralık 2026)
+
+- Sorun: 1.3'te (K-23) bağ yönü kesim noktasında, iki harfin ortak bağ çizgisinden ölçülüyordu; soldaki harfin
+  çıkışı ile sağdakinin girişi aynı yönü taşıyordu. Bağ eğrisi iki ucunda bu yöne teğet çizildiği için eğrilik
+  öğrenilmiyordu: uçlar arası dönüşün gerçeğe uzaklığı 29,2°, düz çizimde 30,6° (%4 iyileşme). 1.3'ün eğrilik
+  ölçütü ölçülmemişti.
+- Karar: harf kesildikten sonra bağ noktasının yönü o harfin kendi mürekkebinden (vuruş maskesi: en koyunun
+  2/5'i üstü) aynı izleme yöntemiyle yeniden ölçülür. Soldaki harfin çıkışı kendi çizgisinin bittiği yönü,
+  sağdakinin girişi kendi çizgisinin başladığı yönü taşır. Ölçülemezse (çok kısa çizgi) iki yanlı yön kalır.
+  Kesimler değişmez (bölme oranları aynı); `.klm` biçimi aynı (sürüm 4), yalnızca değer daha doğru. Eski profiller
+  aynen açılır ve eski yönle çizilir.
+- Ölçü (`KALEM_BAG=1 ./gradlew :core:bitisik`, 4 bitişik yazı tipi, denetim metni): dönüş farkı 30,6° (düz) →
+  **16,7°** (%45). Uçlardaki açı farkı yatay çizime göre %60 az. Hedef (%50) dönüşte tutmadı.
+- Python aynı yönleri verir (capraz: Dancing Script profili bayt bayt aynı).
+- `KALEM_IKI_YANLI=1` yalnızca ölçüm için eski davranışı açar.
+
+## K-31 — B2.1: taranmış PDF formunda çizgi ve hücre bulma (23 Aralık 2026)
+
+- Sorun: B2 (K-22) çizgi ve hücreleri yalnızca PDF'in çizim komutlarından buluyordu; taranmış (sayfa resmi olan)
+  formlarda liste boş geliyordu. Gerçek formların çoğu taranmış.
+- Karar: sayfada hiç çizim yoksa ve sayfanın en az yarısını kaplayan bir resim varsa çizgiler resmin
+  piksellerinden bulunur. Koyu: zeminden (90. yüzdelik) belirgin koyu (zeminin %12'si, en az 30 ton) her piksel;
+  böylece açık renkli defter satırları da sayılır. Eğiklik −2°..2° arasında 0,05° adımla, yatay izdüşümü en keskin
+  yapan açıdan bulunur, resim düzeltilir. Her satırda 0,5 mm'lik boşlukları kapatılmış koyu koşular, komşu
+  satırlarda üst üste binenler birleştirilerek (merdivenleşmiş hafif eğik çizgi dahil) parça olur; 1,5 mm'den ince
+  ve 5 mm'den uzun parçalar çizgidir. Dikey çizgiler aynı yöntemle devrik resimde. Sonra hücre ve yazı çizgisi
+  bulma B2'deki gibi (düzeltilmiş çerçevede); her çizgi ve hücre merkezinden özgün (eğik) yerine kaydırılır.
+- Taramada etiket okunamaz: `imza_alani` bilinmiyor (`null`) olarak döner; beceri yapay zekâya sayfanın
+  görüntüsüne bakıp imza yerine yazmamasını söyler. Yalnız bir isimden oluşan imza benzeri metin zaten reddedilir.
+- Ölçüm: B2'nin 10 formu 200 dpi resim olarak çizilip −0,5°/0,3°/0,6° eğildi, gürültü (σ 6) ve JPEG 75 eklendi, tam
+  sayfa resim PDF'i yapıldı: 48 hedefin **48'i** bulundu ve yazı 48'inde de yerine oturdu; fazladan bulunan 1
+  (`testler/test_pdf_duzen.py`). Sayfa başına ≈ 2 sn.
+- Sınır: 90° döndürülmüş resim, eğri ya da perspektifli (telefonla çekilmiş) sayfa, çok soluk çizgi denenmedi.
+
+## K-32 — Bağ yönü karşı ucun yüksekliğine göre (23 Aralık 2026)
+
+- Sorun: K-30'dan sonra bağın her ucu kendi yazılışının yönüyle çiziliyordu; aynı harfin girişi soldaki harfe
+  göre değişir ("o"dan sonra yüksekten, "a"dan sonra tabandan gelir). Dönüş farkı 16,7° (%45), hedef %50.
+- Karar: yazarken bağ kurulunca sağdaki harfin giriş yönü, o harfin (kullanılan) yazılışları arasından giriş
+  noktası soldaki harfin çıkış yüksekliğine en yakın 5 yazılışın yön ortancasıdır; soldakinin çıkış yönü de
+  simetrik olarak sağdakinin giriş yüksekliğine göre. Yükseklik taban çizgisinden, x yüksekliği cinsinden. Yön
+  bilinen yazılış yoksa yazılışın kendi yönü kalır. Seçilen yazılış ve bağ noktasının yeri değişmez.
+- Komşu sayısı denemesi (dönüş farkı): 1 → 17,9°, 3 → 15,2°, 5 → **14,0°**, 7 → 14,0°, 10 → 14,3°. 5 seçildi.
+- Sonuç: dönüş farkı 30,6° (düz) → 14,0° (%54); uçlardaki açı farkı değişmedi (%60). Bölme oranları ve Ekrem'in
+  sayfası (142/142) değişmedi. Python aynı çizer (capraz 18/18).
+
+## K-33 — Hız ölçümü ve hızlı hizalama (23 Aralık 2026)
+
+**Karar:** `:core:hiz` ölçüm görevi eklendi. V4 modelinin eğitimindeki esnek hizalama, bir düğümü oynatınca
+tüm 40×40 görüntüyü yeniden bükmek yerine yalnızca o düğümün etkilediği en çok 2×2 hücreyi (≤20×20 piksel)
+yeniden büküp enerji farkını orada hesaplar.
+
+**Neden:** ölçümde tek yavaş adım modelin eğitimiydi (≈4 sn bilgisayarda, telefonda daha uzun); ayrıştırma ve
+yazma birer saniyenin altında. Enerji tamsayı toplamı olduğundan bölgesel fark tam hesapla birebir aynıdır:
+model bit bit değişmez, eski profiller ve Python becerisi etkilenmez.
+
+**Sonuç:** eğitim 3977 ms → ≈0,7 sn (≈6 kat); diğer adımlar değişmedi.
+
+## K-34 — Büyük ekran düzeni (23 Aralık 2026)
+
+**Karar:** Tüm ekranların içeriği en çok 720 dp genişlikte ortalanır. 840 dp'den geniş ekranlarda (Galaxy Tab
+S10+, yatay telefon değil) "Yaz" ekranı iki sütundur: solda metin ve ayarlar, sağda üretilen yazı ve kaydetme
+düğmeleri; iki sütun ayrı kayar. Telefon düzeni değişmedi.
+
+**Neden:** tablette düğmeler ve metin kutusu ekran boyu uzuyor, çıktıyı görmek için her seferinde aşağı kaymak
+gerekiyordu. 840 dp, Android'in "geniş pencere" sınırı.
+
+**Sınama:** emülatörde `GenisEkranTest`: 1280×800 dp'de iki sütun var ve "Yaz" sonrası yazı sağ sütunda;
+400×800 dp'de tek sütun. Gerçek Tab S10+'ta denenmedi.
+
+## K-35 — V4'ün gerçek sayfada doğrulanması ve daha geniş bükme (23 Aralık 2026)
+
+**Karar:** yazılış modelinde komşu düğüm kayma sınırı düğüm aralığının %30'undan %60'ına, yazarken kullanılan
+kat 0,5'ten 1,0'a çıktı (Kotlin ve Python aynı). `:core:yazilisModeli`, `KALEM_FOTO` verilince gerçek sayfayı kendi
+içinde yarıya bölüp yenilik ve okunurluk ölçüyor (sayfa ve görseller depoya girmez).
+
+**Neden:** V4 yalnızca yazı tiplerinde ölçülmüştü. Gerçek sayfada gerçek iki yazılış arasındaki fark (yenilik
+0,816), modelin ürettiğinden (0,930) çok büyük çıktı; sınır %30'da kat ne olursa olsun 0,92'nin altına inilemiyordu.
+%60'ta ve kat 1,0'da yenilik 0,853, okunurluk %93 (gerçek %82); yazı tiplerinde ayırt etme %46 kaldı. %60'ta çizgi
+kendi üstüne katlanmıyor (katlanma, fark düğüm aralığını geçince başlar).
+
+**Sınır:** tek gerçek sayfayla öğrenilen bükmenin rastgele bükmeden üstün olduğu gösterilemedi; "Yeni yazılışlar"
+anahtarı varsayılan olarak kapalı kalıyor. Kesin karar ikinci gerçek sayfa ve kör testle (1.2).
+
+## K-36 — Satır başı oynaması doğal yazıdan (23 Aralık 2026)
+
+**Karar:** profilde en az üç kelimeli satır (doğal yazı sayfası) varsa satır başının oynaması yalnızca o
+satırlardan öğrenilir; yoksa eskisi gibi tüm satırlardan (Kotlin ve Python aynı).
+
+**Neden:** örnek sayfanın satırları a, ö, A, Ö, 0 ve "." ile başlıyor; ilk karakterin mürekkep başlangıcı
+karakterden karaktere değiştiği için satır başı olduğundan oynak ölçülüyordu (Kalam'da 0,307; gerçek 0,198).
+
+**Sonuç:** Kalam yazma davranışı farkı %15 → %9; Caveat %11 → %12 (ölçüm oynaması), Patrick Hand değişmedi.
+Kotlin–Python eşliği 18/18 (eşlik denetimi Python tarafında bir değişken çakışmasını yakaladı, düzeltildi).

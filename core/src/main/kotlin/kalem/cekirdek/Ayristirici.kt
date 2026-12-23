@@ -49,6 +49,8 @@ class HarfKesimi(val satir: Int, val sira: Int, val karakter: Char, val pikselle
 object Ayristirici {
     const val ISLEME_UZUN_KENAR = 2000
     /** Bitişik satırlarda harf genişliklerini sayfadan öğrenme turu sayısı. */
+    /** Bağ yönü harfin kendi mürekkebinden (K-30); kapatılırsa kesimdeki iki yanlı yön (1.3). Yalnızca ölçüm için. */
+    internal var TEK_YANLI_YON = System.getProperty("kalem.ikiYanli") == null
     internal var BITISIK_OGRENME_TURU = (System.getProperty("kalem.tur") ?: "1").toInt()
 
     private val TABAN_HARFLERI: Set<Char> =
@@ -682,8 +684,19 @@ object Ayristirici {
         }
         // Bağ koşusu bazen komşu harfin çizgisinden seçilir ve nokta bu harfin kutusunun dışına düşer: o zaman
         // bağ noktası yok sayılır (bağ çizgisi harften uzak bir yere çekilmesin).
-        fun yerel(b: BagNoktasi?) = b?.let { BagNoktasi(it.x - gx0, it.y - gy0, it.kalinlik, it.yon) }
-            ?.takeIf { it.x >= 0f && it.y >= 0f && it.x < gen && it.y < gboy }
+        // Bağ yönü bu harfin kendi mürekkebinden (tek yandan, vuruş maskesiyle) yeniden ölçülür (K-30): bağ eğrisi iki
+        // ucunda da kendi harfinin çizgisini sürdürsün. Ölçülemezse kesimdeki iki yanlı yön kalır.
+        val sutunlar by lazy {
+            val m = Vuruslar.maske(Glif(c, gen, gboy, alfa, taban - gy0, xy, 0))
+            val l = HashMap<Int, MutableList<Int>>()
+            for (y in 0 until gboy) for (x in 0 until gen) if (m[y * gen + x]) l.getOrPut(x) { ArrayList() }.add(y)
+            l as Map<Int, List<Int>>
+        }
+        fun yerel(b: BagNoktasi?) = b?.let {
+            val lx = it.x - gx0; val ly = it.y - gy0
+            val tek = if (TEK_YANLI_YON) Bitisik.bagYonu(sutunlar, lx, ly, xy, Bitisik.TEK_YAN_PENCERE) else Float.NaN
+            BagNoktasi(lx, ly, it.kalinlik, if (tek.isNaN()) it.yon else tek)
+        }?.takeIf { it.x >= 0f && it.y >= 0f && it.x < gen && it.y < gboy }
         return Glif(c, gen, gboy, alfa, taban - gy0, xy, 0, yerel(g.giris), yerel(g.cikis))
     }
 }

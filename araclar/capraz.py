@@ -173,13 +173,19 @@ if (dizin / "kotlin-model.txt").exists():
     karsilastir(kb, "kotlin-yeni.png", True, yeni_yazilislar=True)
 
 # --- V5: vuruşlar (sıra, noktalar, kalınlık) SVG üzerinden ---
+if (dizin / "kotlin-damga.txt").exists():
+    kg, kb_, ko = (dizin / "kotlin-damga.txt").read_text().split()
+    pg, pb, po = damga.denetle_olcekli(Image.open(dizin / "damga-yarim.png"))
+    print(f"damga yarı boyut: kotlin güç {kg} ölçek {ko}; python güç {pg:.4f} ölçek {po:.5f}")
+    kontrol("Damga, yarı boyuta küçültülmüş (K-29)", (kb_ == "true") == pb and pb and abs(float(kg) - pg) < 0.05 and abs(float(ko) - po) < 1e-3,
+            f"güç {pg:.2f} / {float(kg):.2f}, ölçek {po:.3f}")
 if (dizin / "kotlin-vurus.svg").exists():
     import re
 
     from kalem import vektor
 
     yv = yazici.yaz(kb, om.DENEME_METNI, YaziAyari(tohum=7, damga=False, vektor=True))
-    p_svg = vektor.svg(yv.vuruslar, yv.goruntu.width, yv.goruntu.height, True)
+    p_svg = vektor.svg(yv.vuruslar, yv.goruntu.width, yv.goruntu.height, True, yv.dolgular)
     k_svg = (dizin / "kotlin-vurus.svg").read_text(encoding="utf-8")
 
     kv = [[[float(c) for c in nk.split(",")] for nk in sat.split(" ")[1:]] for sat in
@@ -195,6 +201,29 @@ if (dizin / "kotlin-vurus.svg").exists():
                 en_buyuk = max(en_buyuk, abs(float(v.x[i]) - x), abs(float(v.y[i]) - y_), abs(float(v.kalinlik[i]) - w))
     print(f"vuruşlar: python {len(yv.vuruslar)}, kotlin {len(kv)}, aynı yapı {ayni_yapi}, en büyük fark {en_buyuk:.3f} px;"
           f" SVG metni aynı {p_svg == k_svg}")
+    if (dizin / "kotlin-dolgu.txt").exists():
+        kd = [s_ for s_ in (dizin / "kotlin-dolgu.txt").read_text().split("\n") if s_.strip()]
+        d_ayni = len(kd) == len(yv.dolgular)
+        d_en = 0.0
+        if d_ayni:
+            for dl, sat in zip(yv.dolgular, kd):
+                bas, govde = sat.split("|", 1)
+                harf, koy = bas.split(" ")
+                kk = [[[float(c) for c in nk.split(",")] for nk in k.split(" ")] for k in govde.split(";")] if govde else []
+                if int(harf) != dl.harf or len(kk) != len(dl.konturlar) or abs(float(koy) - float(dl.koyuluk)) > 1e-3:
+                    d_ayni = False
+                    break
+                for k, pk in zip(kk, dl.konturlar):
+                    if len(k) * 2 != pk.size:
+                        d_ayni = False
+                        break
+                    for i, (x, y_) in enumerate(k):
+                        d_en = max(d_en, abs(float(pk[2 * i]) - x), abs(float(pk[2 * i + 1]) - y_))
+                if not d_ayni:
+                    break
+        print(f"dolgular: python {len(yv.dolgular)}, kotlin {len(kd)}, aynı yapı {d_ayni}, en büyük fark {d_en:.3f} px")
+        kontrol("Harf dolguları (vektör, K-27)", d_ayni and d_en <= 0.05,
+                f"{len(kd)} katman, köşe köşe aynı, en büyük fark {d_en:.3f} px" if d_ayni else "farklı")
     kontrol("Vuruşlar ve çizim sırası (V5)", ayni_yapi and en_buyuk <= 0.05,
             f"{len(kv)} vuruş, nokta nokta aynı sıra, en büyük fark {en_buyuk:.3f} px" if ayni_yapi else "farklı")
 if (dizin / "python-profil-kotlin.png").exists():

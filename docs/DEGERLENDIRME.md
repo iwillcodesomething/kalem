@@ -214,17 +214,17 @@ yöntem K-24, kat 0,5).
 
 | Yazar | Çift | Bileşen | Eğitim | Gerçek yenilik | Kopya | Üretilmiş yenilik | Ayırt etme (kopya) | Ayırt etme (üretilmiş) | Ayırt etme (rastgele bükme) | Tanınan yazar |
 |---|---|---|---|---|---|---|---|---|---|---|
-| Caveat | 87 | 10 | 3225 ms | 0.975 | 1.000 | 0.975 | 60% | 48% | 45% | Caveat |
-| Kalam | 87 | 10 | 3400 ms | 0.982 | 1.000 | 0.981 | 55% | 49% | 46% | Kalam |
-| PatrickHand | 87 | 10 | 3032 ms | 0.979 | 1.000 | 0.984 | 60% | 47% | 45% | PatrickHand |
-| IndieFlower | 87 | 10 | 3035 ms | 0.971 | 1.000 | 0.973 | 58% | 45% | 52% | IndieFlower |
-| ArchitectsDaughter | 87 | 10 | 2673 ms | 0.974 | 1.000 | 0.977 | 60% | 41% | 48% | ArchitectsDaughter |
-| ShadowsIntoLight | 87 | 10 | 2495 ms | 0.977 | 1.000 | 0.977 | 58% | 44% | 51% | ShadowsIntoLight |
+| Caveat | 87 | 10 | 871 ms | 0.975 | 1.000 | 0.975 | 60% | 48% | 45% | Caveat |
+| Kalam | 87 | 10 | 602 ms | 0.982 | 1.000 | 0.981 | 55% | 49% | 46% | Kalam |
+| PatrickHand | 87 | 10 | 749 ms | 0.979 | 1.000 | 0.984 | 60% | 47% | 45% | PatrickHand |
+| IndieFlower | 87 | 10 | 796 ms | 0.971 | 1.000 | 0.973 | 58% | 45% | 52% | IndieFlower |
+| ArchitectsDaughter | 87 | 10 | 592 ms | 0.974 | 1.000 | 0.977 | 60% | 41% | 48% | ArchitectsDaughter |
+| ShadowsIntoLight | 87 | 10 | 656 ms | 0.977 | 1.000 | 0.977 | 58% | 44% | 51% | ShadowsIntoLight |
 | **Toplam** | | | | 0.976 | 1.000 | 0.978 | 59% | 46% | 48% | 6/6 |
 
 Bir satır (41 karakter, Caveat): modelle 15 ms, modelsiz 9 ms (model önbellekte).
 
-- Ekrem'in gerçek sayfasında (depoda değil) model kuruluyor: 142 harf, 83 çift, 10 bileşen, eğitim 2,8 sn.
+- Ekrem'in gerçek sayfasında (depoda değil) model kuruluyor: 142 harf, 83 çift, 10 bileşen, eğitim 2,8 sn (K-33 öncesi; hızlı hizalamayla yaklaşık 0,5 sn).
 - Rastgele bükme de ayırt edilemiyor (%48): deneme yazarlarının yazılışları arasındaki fark yapay olduğu için
   bu veri öğrenilen yapıyı sınamaya yetmiyor. Gerçek bir kişinin iki sayfasıyla ölçülmeli.
 
@@ -279,3 +279,25 @@ Fark: iki görüntü 1 piksel bulanıklaştırılıp mürekkep yoğunluğu fark�
   verisiyle ölçülmedi.
 
 ![Vuruşlar sırayla renkli; her vuruşun başı koyu, sonu açık](ornekler/v5-vurus-sirasi.png)
+
+## Hız (K-33)
+
+`./gradlew :core:hiz` (isteğe bağlı `-Pfoto=...`). Bilgisayarda (JVM, tek iş parçacığı) 3 tekrarın ortalaması;
+telefonda birkaç kat yavaş olması beklenir. Metin: deneme metninin 4 katı, 603 karakter.
+
+| Adım | Önce | Sonra |
+|---|---|---|
+| Ayrıştırma: gerçek fotoğraf (1932×2576, depoda değil) | 878 ms | 977 ms (değişmedi, ölçüm oynaması) |
+| Ayrıştırma: örnek sayfa (2400×1583) | 675 ms | 670 ms |
+| Ayrıştırma: bitişik sayfa (1900×1038) | 614 ms | 897 ms (değişmedi, ölçüm oynaması) |
+| Yazma: ayrık profil | 142 ms | 153 ms |
+| Yazma: bitişik profil | 133 ms | 132 ms |
+| Yazma: vektörlü (SVG/PDF) | 222 ms | 211 ms |
+| Yazma: yeni yazılışlar (model önbellekte) | 159 ms | 181 ms |
+| **Model eğitimi (V4)** | **3977 ms** | **638–798 ms** |
+| Damga denetimi (1600×3746) | 190 ms | 170 ms |
+
+Tek darboğaz modelin eğitimiydi (ayrıştırma ve yazma zaten bir saniyenin altında). Hizalama artık yalnızca oynayan
+düğümün bölgesini yeniden büküyor; çıkan model önceki ile bit bit aynı (`:core:capraz` "Yazılış modeli (V4)":
+177 çift, 10 bileşen, Kotlin = Python). Python'da aynı yöntem ≈1,5 kat hızlandırıyor (numpy küçük dilimlerde
+pahalı).

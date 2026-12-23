@@ -130,4 +130,14 @@ tasks.register<JavaExec>("bitisikTani") {
     mainClass.set("kalem.cekirdek.BitisikTaniKt")
     systemProperty("java.awt.headless", "true")
     maxHeapSize = "3g"
+
+// Hız ölçümü: ./gradlew :core:hiz [-Pfoto=...]
+tasks.register<JavaExec>("hiz") {
+    group = "kalem"
+    description = "Ayrıştırma, yazma, model ve damga sürelerini ölçer"
+    classpath = sourceSets["test"].runtimeClasspath
+    mainClass.set("kalem.cekirdek.HizOlcumKt")
+    systemProperty("java.awt.headless", "true")
+    maxHeapSize = "3g"
+    args(listOfNotNull((project.findProperty("foto") as String?)?.let { rootProject.file(it).path }))
 }

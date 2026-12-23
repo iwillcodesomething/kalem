@@ -168,6 +168,9 @@ _A00, _A01, _A10, _A11 = (_WX0 * _WY0).astype(np.int64), (_WX1 * _WY0).astype(np
     (_WX0 * _WY1).astype(np.int64), (_WX1 * _WY1).astype(np.int64)
 
 
+_A2 = None  # buk dizilerinin K×K biçimi; modül sonunda kurulur
+
+
 def buk(s: np.ndarray, d: np.ndarray) -> np.ndarray:
     """W(u) = S(u + d(u)); d çeyrek piksel düğüm kaymaları, tamsayı aritmetik."""
     d = np.asarray(d, np.int64)
@@ -209,25 +212,59 @@ def ncc(a, b) -> float:
     return kov / math.sqrt(va * vb)
 
 
+def _buk_bolge(s2, d, j0, j1, i0, i1):
+    """buk'un yalnızca [j0:j1, i0:i1] bölgesi (K×K dizilerle); tam bükmeyle aynı değerler."""
+    a00, a01, a10, a11 = (a[j0:j1, i0:i1] for a in _A2)
+    n00, n01, n10, n11 = (n[j0:j1, i0:i1] for n in _N2)
+    dx = a00 * d[2 * n00] + a01 * d[2 * n01] + a10 * d[2 * n10] + a11 * d[2 * n11]
+    dy = a00 * d[2 * n00 + 1] + a01 * d[2 * n01 + 1] + a10 * d[2 * n10 + 1] + a11 * d[2 * n11 + 1]
+    tx = _I2[j0:j1, i0:i1] * Q + dx
+    ty = _J2[j0:j1, i0:i1] * Q + dy
+    x0, fx = tx // Q, tx % Q
+    y0, fy = ty // Q, ty % Q
+
+    def p(x, y):
+        ic = (x >= 0) & (x < K) & (y >= 0) & (y < K)
+        return np.where(ic, s2[np.clip(y, -1, K) + 1, np.clip(x, -1, K) + 1], 0)
+
+    t = (p(x0, y0) * (Q - fx) * (Q - fy) + p(x0 + 1, y0) * fx * (Q - fy)
+         + p(x0, y0 + 1) * (Q - fx) * fy + p(x0 + 1, y0 + 1) * fx * fy)
+    return (t + Q * Q // 2) // (Q * Q)
+
+
 def hizala(kaynak, hedef):
+    """Kaynağı hedefe büken düğüm kaymaları; enerji farkı yalnızca oynayan düğümün bölgesinde hesaplanır
+    (Kotlin ile aynı; tam bükme + tam enerjiyle bit bit aynı sonuç)."""
     d = np.zeros(PARAM, np.int64)
-    w = buk(kaynak, d)
-    e = _enerji(w, hedef, d)
+    w = buk(kaynak, d).reshape(K, K).astype(np.int64)
+    h = np.asarray(hedef, np.int64).reshape(K, K)
+    s2 = np.zeros((K + 2, K + 2), np.int64)
+    s2[1:-1, 1:-1] = np.asarray(kaynak, np.int64).reshape(K, K)
     for adim in ADIMLAR:
         for _ in range(3):
             iyilesti = False
             for p in range(PARAM):
+                n = p // 2
+                nx, ny = n % G, n // G
+                i0, i1 = max(nx - 1, 0) * ARALIK, min(nx, G - 2) * ARALIK + ARALIK
+                j0, j1 = max(ny - 1, 0) * ARALIK, min(ny, G - 2) * ARALIK + ARALIK
+                hb = h[j0:j1, i0:i1]
+                eski_e = int(((w[j0:j1, i0:i1] - hb) ** 2).sum())
                 for yon in (1, -1):
+                    eski = int(d[p])
                     d[p] += yon * adim
-                    w2 = buk(kaynak, d)
-                    e2 = _enerji(w2, hedef, d)
-                    if e2 < e:
-                        e, w, iyilesti = e2, w2, True
+                    yeni = _buk_bolge(s2, d, j0, j1, i0, i1)
+                    yeni_e = int(((yeni - hb) ** 2).sum())
+                    fark = LAMBDA * (int(d[p]) * int(d[p]) - eski * eski) + yeni_e - eski_e
+                    if fark < 0:
+                        w[j0:j1, i0:i1] = yeni
+                        eski_e = yeni_e
+                        iyilesti = True
                     else:
-                        d[p] -= yon * adim
+                        d[p] = eski
             if not iyilesti:
                 break
-    return d if ncc(w, hedef) >= ESIK else None
+    return d if ncc(w.reshape(-1), hedef) >= ESIK else None
 
 
 def jacobi(m):
@@ -318,3 +355,9 @@ def egit(glifler: dict) -> YazilisModeli | None:
         var_.append(deger[k])
         birikim += deger[k]
     return YazilisModeli(bil, var_, len(vektorler))
+
+
+_A2 = tuple(np.asarray(a).reshape(K, K) for a in (_A00, _A01, _A10, _A11))
+_N2 = tuple(np.asarray(n).reshape(K, K) for n in (_N00, _N01, _N10, _N11))
+_I2 = np.asarray(_I).reshape(K, K)
+_J2 = np.asarray(_J).reshape(K, K)

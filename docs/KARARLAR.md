@@ -515,3 +515,14 @@ CI'da aynı durumun açık lisanslı benzeri ("kareli defter" testi) çalışır
   (`testler/test_pdf_duzen.py`). Sayfa başına ≈ 2 sn.
 - Sınır: 90° döndürülmüş resim, eğri ya da perspektifli (telefonla çekilmiş) sayfa, çok soluk çizgi denenmedi.
 
+## K-33 — Hız ölçümü ve hızlı hizalama (23 Aralık 2026)
+
+**Karar:** `:core:hiz` ölçüm görevi eklendi. V4 modelinin eğitimindeki esnek hizalama, bir düğümü oynatınca
+tüm 40×40 görüntüyü yeniden bükmek yerine yalnızca o düğümün etkilediği en çok 2×2 hücreyi (≤20×20 piksel)
+yeniden büküp enerji farkını orada hesaplar.
+
+**Neden:** ölçümde tek yavaş adım modelin eğitimiydi (≈4 sn bilgisayarda, telefonda daha uzun); ayrıştırma ve
+yazma birer saniyenin altında. Enerji tamsayı toplamı olduğundan bölgesel fark tam hesapla birebir aynıdır:
+model bit bit değişmez, eski profiller ve Python becerisi etkilenmez.
+
+**Sonuç:** eğitim 3977 ms → ≈0,7 sn (≈6 kat); diğer adımlar değişmedi.

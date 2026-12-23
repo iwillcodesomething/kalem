@@ -407,3 +407,15 @@ CI'da aynı durumun açık lisanslı benzeri ("kareli defter" testi) çalışır
 - Emülatörde yeni test (SurumIkiTest): bağ yönlü profilin kaydedilip açılması, modelin telefonda eğitilmesi
   (süre günlüğe yazılır), yeni yazılışlarla vektörlü yazım, SVG ve PDF.
 - 1.2 (gerçek bitişik sayfa ve doğal yazı sayfası fotoğrafları) 2.0.0'a girmedi; fotoğraflar gelince ayrı sürüm.
+
+## K-34 — Büyük ekran düzeni (23 Aralık 2026)
+
+**Karar:** Tüm ekranların içeriği en çok 720 dp genişlikte ortalanır. 840 dp'den geniş ekranlarda (Galaxy Tab
+S10+, yatay telefon değil) "Yaz" ekranı iki sütundur: solda metin ve ayarlar, sağda üretilen yazı ve kaydetme
+düğmeleri; iki sütun ayrı kayar. Telefon düzeni değişmedi.
+
+**Neden:** tablette düğmeler ve metin kutusu ekran boyu uzuyor, çıktıyı görmek için her seferinde aşağı kaymak
+gerekiyordu. 840 dp, Android'in "geniş pencere" sınırı.
+
+**Sınama:** emülatörde `GenisEkranTest`: 1280×800 dp'de iki sütun var ve "Yaz" sonrası yazı sağ sütunda;
+400×800 dp'de tek sütun. Gerçek Tab S10+'ta denenmedi.

@@ -250,7 +250,7 @@ def yaz(banka: HarfBankasi, metin: str, ayar: YaziAyari | None = None) -> YaziSo
             # çizgisiyle ulaşacak biçimde dizilir. Bağ noktası olmayan (ayrık yazılmış) profillerde hiçbir şey
             # değişmez.
             for i in range(len(y) - 1):
-                _baglanti_kur(y[i], y[i + 1], st is not None, xh)
+                _baglanti_kur(y[i], y[i + 1], st is not None, xh, glifler)
             if kelime_ogrenildi and y:
                 # Öğrenilmiş kelime aralığı mürekkepten mürekkebe ölçülür: son harften sonra harf aralığı eklenmez.
                 y[-1].ilerleme -= y[-1].bosluk
@@ -371,7 +371,25 @@ def yaz(banka: HarfBankasi, metin: str, ayar: YaziAyari | None = None) -> YaziSo
                       sayfa_dolgulari if sayfa_dolgulari is not None else [])
 
 
-def _baglanti_kur(a: _Yerlesim, b: _Yerlesim, koyu: bool, xh: float):
+YON_KOMSU = 5  # komşu bağ yüksekliğine göre yön seçiminde bakılan yazılış sayısı (K-32)
+
+
+def kosullu_yon(liste, giris: bool, h):
+    """Bağ ucunun yönü, karşı ucun yüksekliğine göre (K-32): bu harfin, o uçtaki bağ noktası karşı uca en yakın
+    yükseklikte olan YON_KOMSU yazılışının yön ortancası (Kotlin: kosulluYon)."""
+    v = []
+    for g in liste or []:
+        bn = g.giris if giris else g.cikis
+        if bn is None or np.isnan(bn.yon) or not _guvenilir(bn):
+            continue
+        v.append(((F32(g.taban_y) - bn.y) / F32(g.x_yukseklik), bn.yon))
+    if not v:
+        return None
+    s = sorted((t[1] for t in sorted(v, key=lambda t: abs(t[0] - F32(h)))[:YON_KOMSU]))
+    return s[len(s) // 2]
+
+
+def _baglanti_kur(a: _Yerlesim, b: _Yerlesim, koyu: bool, xh: float, glifler=None):
     """[a] ile [b] arasında bağ kurulacaksa ikisinin bağ noktalarını belirler ve [a]nın ilerlemesini, çıkışı
     girişe kısa bir köprüyle ulaşacak biçimde ayarlar. Bağ, en az bir tarafta öğrenilmiş bir bağ noktası
     varsa kurulur; öbür taraf (o harf kelime başında ya da sonunda kesilmişse) mürekkebinden tahmin edilir."""
@@ -400,8 +418,13 @@ def _baglanti_kur(a: _Yerlesim, b: _Yerlesim, koyu: bool, xh: float):
         return
     kopru = 0.06 * xh + 0.5 * abs(va - vb)
     a.ilerleme = float(pa.x - mka[0]) * a.olcek + kopru - float(pb.x - mkb[0]) * b.olcek
-    a.cikis_bag = pa
-    b.giris_bag = pb
+    ha = (F32(ga.taban_y) - pa.y) / F32(ga.x_yukseklik)
+    hb = (F32(gb.taban_y) - pb.y) / F32(gb.x_yukseklik)
+    glifler = glifler or {}
+    ya = kosullu_yon(glifler.get(ga.karakter), False, hb)
+    yb = kosullu_yon(glifler.get(gb.karakter), True, ha)
+    a.cikis_bag = pa if ya is None else BagNoktasi(pa.x, pa.y, pa.kalinlik, ya)
+    b.giris_bag = pb if yb is None else BagNoktasi(pb.x, pb.y, pb.kalinlik, yb)
 
 
 def _guvenilir(b: BagNoktasi) -> bool:

@@ -72,6 +72,9 @@ object Bitisik {
     private const val KUYRUK_SERBEST = "fzçş"
     internal var UZANTI_CEZASI = (System.getProperty("kalem.uzanti") ?: "2").toFloat()
     internal var UZANTI_PAYI = (System.getProperty("kalem.uzantiPayi") ?: "0.45").toFloat()
+
+    /** Tek yanlı (harfin kendi mürekkebinden) bağ yönü ölçümünün penceresi, x yüksekliği cinsinden (K-30). */
+    internal var TEK_YAN_PENCERE = (System.getProperty("kalem.tekYanPencere") ?: "0.3").toFloat()
     private const val SIGMA = 0.45f
     private const val SIGMA_BUYUK = 1.2f
 
@@ -498,9 +501,9 @@ object Bitisik {
      * Bağ çizgisinin yönü (1.3): kesim noktasının çevresindeki (0,3 x yüksekliği) mürekkebin ana ekseni, radyan;
      * sağa doğru yükselen bağ artı. Yazar bağlarını hangi açıyla çekiyorsa yazarken bağ çizgisi de öyle çizilir.
      */
-    internal fun bagYonu(sutunlar: Map<Int, List<Int>>, bx: Float, by: Float, xh: Float): Float {
+    internal fun bagYonu(sutunlar: Map<Int, List<Int>>, bx: Float, by: Float, xh: Float, pencere: Float = 0.3f): Float {
         // Bağ çizgisini kesim noktasından iki yana sütun sütun izler: her sütunda bir önceki ortaya en yakın koşu.
-        val w = max(3, (0.3f * xh).roundToInt())
+        val w = max(3, (pencere * xh).roundToInt())
         val x0 = bx.roundToInt()
         val noktaX = ArrayList<Int>(); val noktaY = ArrayList<Float>()
         for (yon in intArrayOf(-1, 1)) {

@@ -65,6 +65,8 @@ object Bitisik {
     /** Üstünde ayrı nokta/şapka olan harfler (ı, l gibi işaretsizlerden ayırmak için). */
     private const val UST_ISARETLI = "ijöüğİÖÜĞ"
     private const val ALT_ISARETLI = "çşÇŞ"
+    /** Tek yanlı (harfin kendi mürekkebinden) bağ yönü ölçümünün penceresi, x yüksekliği cinsinden (K-30). */
+    internal var TEK_YAN_PENCERE = (System.getProperty("kalem.tekYanPencere") ?: "0.3").toFloat()
     private const val SIGMA = 0.45f
     private const val SIGMA_BUYUK = 1.2f
 
@@ -454,9 +456,9 @@ object Bitisik {
      * Bağ çizgisinin yönü (1.3): kesim noktasının çevresindeki (0,3 x yüksekliği) mürekkebin ana ekseni, radyan;
      * sağa doğru yükselen bağ artı. Yazar bağlarını hangi açıyla çekiyorsa yazarken bağ çizgisi de öyle çizilir.
      */
-    internal fun bagYonu(sutunlar: Map<Int, List<Int>>, bx: Float, by: Float, xh: Float): Float {
+    internal fun bagYonu(sutunlar: Map<Int, List<Int>>, bx: Float, by: Float, xh: Float, pencere: Float = 0.3f): Float {
         // Bağ çizgisini kesim noktasından iki yana sütun sütun izler: her sütunda bir önceki ortaya en yakın koşu.
-        val w = max(3, (0.3f * xh).roundToInt())
+        val w = max(3, (pencere * xh).roundToInt())
         val x0 = bx.roundToInt()
         val noktaX = ArrayList<Int>(); val noktaY = ArrayList<Float>()
         for (yon in intArrayOf(-1, 1)) {

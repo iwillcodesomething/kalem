@@ -424,3 +424,15 @@ CI'da aynı durumun açık lisanslı benzeri ("kareli defter" testi) çalışır
 - Python aynı yönleri verir (capraz: Dancing Script profili bayt bayt aynı).
 - `KALEM_IKI_YANLI=1` yalnızca ölçüm için eski davranışı açar.
 
+## K-32 — Bağ yönü karşı ucun yüksekliğine göre (23 Aralık 2026)
+
+- Sorun: K-30'dan sonra bağın her ucu kendi yazılışının yönüyle çiziliyordu; aynı harfin girişi soldaki harfe
+  göre değişir ("o"dan sonra yüksekten, "a"dan sonra tabandan gelir). Dönüş farkı 16,7° (%45), hedef %50.
+- Karar: yazarken bağ kurulunca sağdaki harfin giriş yönü, o harfin (kullanılan) yazılışları arasından giriş
+  noktası soldaki harfin çıkış yüksekliğine en yakın 5 yazılışın yön ortancasıdır; soldakinin çıkış yönü de
+  simetrik olarak sağdakinin giriş yüksekliğine göre. Yükseklik taban çizgisinden, x yüksekliği cinsinden. Yön
+  bilinen yazılış yoksa yazılışın kendi yönü kalır. Seçilen yazılış ve bağ noktasının yeri değişmez.
+- Komşu sayısı denemesi (dönüş farkı): 1 → 17,9°, 3 → 15,2°, 5 → **14,0°**, 7 → 14,0°, 10 → 14,3°. 5 seçildi.
+- Sonuç: dönüş farkı 30,6° (düz) → 14,0° (%54); uçlardaki açı farkı değişmedi (%60). Bölme oranları ve Ekrem'in
+  sayfası (142/142) değişmedi. Python aynı çizer (capraz 18/18).
+

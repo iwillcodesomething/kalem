@@ -694,7 +694,7 @@ object Ayristirici {
         }
         fun yerel(b: BagNoktasi?) = b?.let {
             val lx = it.x - gx0; val ly = it.y - gy0
-            val tek = if (TEK_YANLI_YON) Bitisik.bagYonu(sutunlar, lx, ly, xy) else Float.NaN
+            val tek = if (TEK_YANLI_YON) Bitisik.bagYonu(sutunlar, lx, ly, xy, Bitisik.TEK_YAN_PENCERE) else Float.NaN
             BagNoktasi(lx, ly, it.kalinlik, if (tek.isNaN()) it.yon else tek)
         }?.takeIf { it.x >= 0f && it.y >= 0f && it.x < gen && it.y < gboy }
         return Glif(c, gen, gboy, alfa, taban - gy0, xy, 0, yerel(g.giris), yerel(g.cikis))

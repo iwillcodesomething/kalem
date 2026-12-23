@@ -225,7 +225,7 @@ object Yazici {
                 // Bitişik yazı (V3): bağ noktası olan harfler, öncekinin çıkışı sonrakinin girişine kısa bir bağ
                 // çizgisiyle ulaşacak biçimde dizilir. Bağ noktası olmayan (ayrık yazılmış) profillerde hiçbir şey
                 // değişmez.
-                for (i in 0 until y.size - 1) baglantiKur(y[i], y[i + 1], st != null, xh)
+                for (i in 0 until y.size - 1) baglantiKur(y[i], y[i + 1], st != null, xh, glifler)
                 // Öğrenilmiş kelime aralığı mürekkepten mürekkebe ölçülür: kelimenin son harfinden sonra harf
                 // aralığı eklenmez.
                 if (kelimeOgrenildi && y.isNotEmpty()) y.last().ilerleme -= y.last().bosluk
@@ -318,7 +318,27 @@ object Yazici {
      * girişe kısa bir köprüyle ulaşacak biçimde ayarlar. Bağ, en az bir tarafta öğrenilmiş bir bağ noktası
      * varsa kurulur; öbür taraf (o harf kelime başında ya da sonunda kesilmişse) mürekkebinden tahmin edilir.
      */
-    private fun baglantiKur(a: Yerlesim, b: Yerlesim, koyu: Boolean, xh: Float) {
+    /** Komşu bağ yüksekliğine göre yön seçiminde bakılan yazılış sayısı (K-32). */
+    const val YON_KOMSU = 5
+
+    /**
+     * Bağ ucunun yönü, karşı ucun yüksekliğine göre (K-32): bu harfin, o uçtaki bağ noktası karşı uca en yakın
+     * yükseklikte olan [YON_KOMSU] yazılışının yön ortancası. Yükseklik taban çizgisinden, x yüksekliği cinsinden.
+     * Ör. "o"dan sonra (yüksek çıkış) gelen harfin girişi, "a"dan sonrakinden farklı açıyla başlar.
+     */
+    internal fun kosulluYon(l: List<Glif>?, giris: Boolean, h: Float): Float? {
+        val v = ArrayList<Pair<Float, Float>>()
+        for (g in l.orEmpty()) {
+            val bn = (if (giris) g.giris else g.cikis) ?: continue
+            if (bn.yon.isNaN() || !guvenilir(bn)) continue
+            v.add(((g.tabanY - bn.y) / g.xYukseklik) to bn.yon)
+        }
+        if (v.isEmpty()) return null
+        val s = v.sortedBy { kotlin.math.abs(it.first - h) }.take(YON_KOMSU).map { it.second }.sorted()
+        return s[s.size / 2]
+    }
+
+    private fun baglantiKur(a: Yerlesim, b: Yerlesim, koyu: Boolean, xh: Float, glifler: Map<Char, List<Glif>>) {
         val ga = a.glif ?: return
         val gb = b.glif ?: return
         if (!a.c.isLetter() || !b.c.isLetter()) return
@@ -336,8 +356,10 @@ object Yazici {
         if (kotlin.math.abs(va - vb) > 0.45f * xh) return
         val kopru = 0.06f * xh + 0.5f * kotlin.math.abs(va - vb)
         a.ilerleme = (pa.x - mka.first) * a.olcek + kopru - (pb.x - mkb.first) * b.olcek
-        a.cikisBag = pa
-        b.girisBag = pb
+        val ha = (ga.tabanY - pa.y) / ga.xYukseklik
+        val hb = (gb.tabanY - pb.y) / gb.xYukseklik
+        a.cikisBag = kosulluYon(glifler[ga.karakter], false, hb)?.let { BagNoktasi(pa.x, pa.y, pa.kalinlik, it) } ?: pa
+        b.girisBag = kosulluYon(glifler[gb.karakter], true, ha)?.let { BagNoktasi(pb.x, pb.y, pb.kalinlik, it) } ?: pb
     }
 
     /** Tek piksellik koşular çoğunlukla bağ değil harfin ince bir yeridir (ör. kavis tepesi). */

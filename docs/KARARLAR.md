@@ -407,3 +407,30 @@ CI'da aynı durumun açık lisanslı benzeri ("kareli defter" testi) çalışır
 - Emülatörde yeni test (SurumIkiTest): bağ yönlü profilin kaydedilip açılması, modelin telefonda eğitilmesi
   (süre günlüğe yazılır), yeni yazılışlarla vektörlü yazım, SVG ve PDF.
 - 1.2 (gerçek bitişik sayfa ve doğal yazı sayfası fotoğrafları) 2.0.0'a girmedi; fotoğraflar gelince ayrı sürüm.
+
+## K-28 — Bitişik bölmede nokta/virgül ve uzantı uyumu (23 Aralık 2026)
+
+- Sorun: en zayıf bitişik yazı tipi Sacramento %84,8 (denetim %82,2), ç %85; hedef ≥ %88 (1.1 kabulü). Hataların
+  iki kaynağı: (1) satır sonundaki nokta hiç kesilmiyor ya da önceki harfin kuyruğu noktaya veriliyordu (Sacramento
+  6 noktanın 6'sı); (2) dar harf dizilerinde ("attı", "kitabımı") kesimler bir harf kayıyordu: çıkıntılı harfin
+  (t, l, b) ilmeği komşu çıkıntısız harfe (a, ı) gidiyordu.
+- Karar 1 — noktalama: nokta ve virgülün eni kalem kalınlığına bağlı, yazı tipine göre çok değişir; genişlik
+  cezası büyük harfler gibi gevşek (σ 1,2). Tabanda duran ayrı küçük parça noktalama için alt işaret cezası
+  doğurmaz.
+- Karar 2 — uzantı uyumu: her dilimde yazı bandının 0,45 x yüksekliğinden fazla üstüne çıkan (çıkıntı) ve altına
+  inen (kuyruk) mürekkep sayılır; ayrı küçük parçalar (nokta, şapka) sayılmaz. Küçük harflerde: b d f h k l t
+  diliminde çıkıntı yoksa, öteki harflerin diliminde çıkıntı varsa ceza (en çok 2); g ğ j p q y diliminde kuyruk
+  yoksa, öteki harflerde kuyruk varsa ceza (f, z, ç, ş serbest; bazı yazı tiplerinde iner). Büyük harf, rakam ve
+  noktalama bu cezayı almaz.
+- Ceza ve pay denemesi (ayar / denetim, Sacramento): ceza 1 → %87,5 / %84,4; 2 → %87,9 / %84,0; 3 → %88,3 / %82,7;
+  pay 0,3 → aynı Sacramento, toplamda biraz iyi ama denetimde aynı; 0,8 → zayıf. Ceza 2, pay 0,45 seçildi: 3 ayar
+  metninde hedefi geçiyor ama denetimde düşürüyor (ayara uydurma).
+- Denenip bırakılan: t'nin ayrı çizgisini üst işaret saymamak, geniş parçaları işaretten çıkarmak (etkisiz);
+  ç çengelini dik izdüşümle ç'ye vermek (+1 harf, değmedi).
+- Sonuç (6 yazı tipi): ayar %93,7 → **%95,0**, denetim %92,4 → **%93,2**; Sacramento %84,8 → %87,9 (denetim
+  %82,2 → %84,0); ç %85 → %88 (denetim %81, değişmedi); büyük harf %98 → %100. Ekrem'in ayrık sayfası 142/142.
+  Sacramento'nun kalan hataları: çok dar kelime aralığında iki kelimenin birleşmesi ("parkta top"), t çizgisinin
+  iki harfe yayılması, büyük harf süsünden başlayan kaymalar. Yazı tipiyle daha fazla ayar yerine 1.2'de gerçek
+  bitişik sayfayla ölçmek doğru olur.
+- Python aynı kesimleri verir (capraz: Dancing Script 209 kesim farklı 0, Sacramento profili bayt bayt aynı).
+

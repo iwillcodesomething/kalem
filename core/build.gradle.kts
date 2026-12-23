@@ -92,6 +92,8 @@ tasks.register<JavaExec>("bitisik") {
     System.getenv("KALEM_TUR")?.let { systemProperty("kalem.tur", it) }
     System.getenv("KALEM_UZANTI")?.let { systemProperty("kalem.uzanti", it) }
     System.getenv("KALEM_UZANTI_PAYI")?.let { systemProperty("kalem.uzantiPayi", it) }
+
+    System.getenv("KALEM_IKI_YANLI")?.let { systemProperty("kalem.ikiYanli", it) }
     maxHeapSize = "3g"
     args(layout.buildDirectory.dir("bitisik").get().asFile.path)
 }

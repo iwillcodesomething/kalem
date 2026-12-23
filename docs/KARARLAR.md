@@ -469,3 +469,19 @@ CI'da aynı durumun açık lisanslı benzeri ("kareli defter" testi) çalışır
 - Sınır: döndürülmüş ya da perspektifli (ekrandan fotoğrafı çekilmiş) görsel denenmedi; damganın bilerek
   sökülmesine karşı koruma iddia edilmez.
 
+## K-30 — Bağ yönü her harfin kendi mürekkebinden (23 Aralık 2026)
+
+- Sorun: 1.3'te (K-23) bağ yönü kesim noktasında, iki harfin ortak bağ çizgisinden ölçülüyordu; soldaki harfin
+  çıkışı ile sağdakinin girişi aynı yönü taşıyordu. Bağ eğrisi iki ucunda bu yöne teğet çizildiği için eğrilik
+  öğrenilmiyordu: uçlar arası dönüşün gerçeğe uzaklığı 29,2°, düz çizimde 30,6° (%4 iyileşme). 1.3'ün eğrilik
+  ölçütü ölçülmemişti.
+- Karar: harf kesildikten sonra bağ noktasının yönü o harfin kendi mürekkebinden (vuruş maskesi: en koyunun
+  2/5'i üstü) aynı izleme yöntemiyle yeniden ölçülür. Soldaki harfin çıkışı kendi çizgisinin bittiği yönü,
+  sağdakinin girişi kendi çizgisinin başladığı yönü taşır. Ölçülemezse (çok kısa çizgi) iki yanlı yön kalır.
+  Kesimler değişmez (bölme oranları aynı); `.klm` biçimi aynı (sürüm 4), yalnızca değer daha doğru. Eski profiller
+  aynen açılır ve eski yönle çizilir.
+- Ölçü (`KALEM_BAG=1 ./gradlew :core:bitisik`, 4 bitişik yazı tipi, denetim metni): dönüş farkı 30,6° (düz) →
+  **16,7°** (%45). Uçlardaki açı farkı yatay çizime göre %60 az. Hedef (%50) dönüşte tutmadı.
+- Python aynı yönleri verir (capraz: Dancing Script profili bayt bayt aynı).
+- `KALEM_IKI_YANLI=1` yalnızca ölçüm için eski davranışı açar.
+

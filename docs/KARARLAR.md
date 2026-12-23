@@ -407,3 +407,15 @@ CI'da aynı durumun açık lisanslı benzeri ("kareli defter" testi) çalışır
 - Emülatörde yeni test (SurumIkiTest): bağ yönlü profilin kaydedilip açılması, modelin telefonda eğitilmesi
   (süre günlüğe yazılır), yeni yazılışlarla vektörlü yazım, SVG ve PDF.
 - 1.2 (gerçek bitişik sayfa ve doğal yazı sayfası fotoğrafları) 2.0.0'a girmedi; fotoğraflar gelince ayrı sürüm.
+
+## K-33 — Hız ölçümü ve hızlı hizalama (23 Aralık 2026)
+
+**Karar:** `:core:hiz` ölçüm görevi eklendi. V4 modelinin eğitimindeki esnek hizalama, bir düğümü oynatınca
+tüm 40×40 görüntüyü yeniden bükmek yerine yalnızca o düğümün etkilediği en çok 2×2 hücreyi (≤20×20 piksel)
+yeniden büküp enerji farkını orada hesaplar.
+
+**Neden:** ölçümde tek yavaş adım modelin eğitimiydi (≈4 sn bilgisayarda, telefonda daha uzun); ayrıştırma ve
+yazma birer saniyenin altında. Enerji tamsayı toplamı olduğundan bölgesel fark tam hesapla birebir aynıdır:
+model bit bit değişmez, eski profiller ve Python becerisi etkilenmez.
+
+**Sonuç:** eğitim 3977 ms → ≈0,7 sn (≈6 kat); diğer adımlar değişmedi.

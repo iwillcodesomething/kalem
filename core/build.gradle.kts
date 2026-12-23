@@ -117,3 +117,14 @@ tasks.register<JavaExec>("vurus") {
     maxHeapSize = "3g"
     args(layout.buildDirectory.dir("vurus").get().asFile.path)
 }
+
+// Hız ölçümü: ./gradlew :core:hiz [-Pfoto=...]
+tasks.register<JavaExec>("hiz") {
+    group = "kalem"
+    description = "Ayrıştırma, yazma, model ve damga sürelerini ölçer"
+    classpath = sourceSets["test"].runtimeClasspath
+    mainClass.set("kalem.cekirdek.HizOlcumKt")
+    systemProperty("java.awt.headless", "true")
+    maxHeapSize = "3g"
+    args(listOfNotNull((project.findProperty("foto") as String?)?.let { rootProject.file(it).path }))
+}

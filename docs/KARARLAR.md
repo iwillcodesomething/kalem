@@ -485,18 +485,6 @@ CI'da aynı durumun açık lisanslı benzeri ("kareli defter" testi) çalışır
 - Python aynı yönleri verir (capraz: Dancing Script profili bayt bayt aynı).
 - `KALEM_IKI_YANLI=1` yalnızca ölçüm için eski davranışı açar.
 
-## K-32 — Bağ yönü karşı ucun yüksekliğine göre (23 Aralık 2026)
-
-- Sorun: K-30'dan sonra bağın her ucu kendi yazılışının yönüyle çiziliyordu; aynı harfin girişi soldaki harfe
-  göre değişir ("o"dan sonra yüksekten, "a"dan sonra tabandan gelir). Dönüş farkı 16,7° (%45), hedef %50.
-- Karar: yazarken bağ kurulunca sağdaki harfin giriş yönü, o harfin (kullanılan) yazılışları arasından giriş
-  noktası soldaki harfin çıkış yüksekliğine en yakın 5 yazılışın yön ortancasıdır; soldakinin çıkış yönü de
-  simetrik olarak sağdakinin giriş yüksekliğine göre. Yükseklik taban çizgisinden, x yüksekliği cinsinden. Yön
-  bilinen yazılış yoksa yazılışın kendi yönü kalır. Seçilen yazılış ve bağ noktasının yeri değişmez.
-- Komşu sayısı denemesi (dönüş farkı): 1 → 17,9°, 3 → 15,2°, 5 → **14,0°**, 7 → 14,0°, 10 → 14,3°. 5 seçildi.
-- Sonuç: dönüş farkı 30,6° (düz) → 14,0° (%54); uçlardaki açı farkı değişmedi (%60). Bölme oranları ve Ekrem'in
-  sayfası (142/142) değişmedi. Python aynı çizer (capraz 18/18).
-
 ## K-31 — B2.1: taranmış PDF formunda çizgi ve hücre bulma (23 Aralık 2026)
 
 - Sorun: B2 (K-22) çizgi ve hücreleri yalnızca PDF'in çizim komutlarından buluyordu; taranmış (sayfa resmi olan)
@@ -515,6 +503,18 @@ CI'da aynı durumun açık lisanslı benzeri ("kareli defter" testi) çalışır
   (`testler/test_pdf_duzen.py`). Sayfa başına ≈ 2 sn.
 - Sınır: 90° döndürülmüş resim, eğri ya da perspektifli (telefonla çekilmiş) sayfa, çok soluk çizgi denenmedi.
 
+## K-32 — Bağ yönü karşı ucun yüksekliğine göre (23 Aralık 2026)
+
+- Sorun: K-30'dan sonra bağın her ucu kendi yazılışının yönüyle çiziliyordu; aynı harfin girişi soldaki harfe
+  göre değişir ("o"dan sonra yüksekten, "a"dan sonra tabandan gelir). Dönüş farkı 16,7° (%45), hedef %50.
+- Karar: yazarken bağ kurulunca sağdaki harfin giriş yönü, o harfin (kullanılan) yazılışları arasından giriş
+  noktası soldaki harfin çıkış yüksekliğine en yakın 5 yazılışın yön ortancasıdır; soldakinin çıkış yönü de
+  simetrik olarak sağdakinin giriş yüksekliğine göre. Yükseklik taban çizgisinden, x yüksekliği cinsinden. Yön
+  bilinen yazılış yoksa yazılışın kendi yönü kalır. Seçilen yazılış ve bağ noktasının yeri değişmez.
+- Komşu sayısı denemesi (dönüş farkı): 1 → 17,9°, 3 → 15,2°, 5 → **14,0°**, 7 → 14,0°, 10 → 14,3°. 5 seçildi.
+- Sonuç: dönüş farkı 30,6° (düz) → 14,0° (%54); uçlardaki açı farkı değişmedi (%60). Bölme oranları ve Ekrem'in
+  sayfası (142/142) değişmedi. Python aynı çizer (capraz 18/18).
+
 ## K-33 — Hız ölçümü ve hızlı hizalama (23 Aralık 2026)
 
 **Karar:** `:core:hiz` ölçüm görevi eklendi. V4 modelinin eğitimindeki esnek hizalama, bir düğümü oynatınca
@@ -526,6 +526,18 @@ yazma birer saniyenin altında. Enerji tamsayı toplamı olduğundan bölgesel f
 model bit bit değişmez, eski profiller ve Python becerisi etkilenmez.
 
 **Sonuç:** eğitim 3977 ms → ≈0,7 sn (≈6 kat); diğer adımlar değişmedi.
+
+## K-34 — Büyük ekran düzeni (23 Aralık 2026)
+
+**Karar:** Tüm ekranların içeriği en çok 720 dp genişlikte ortalanır. 840 dp'den geniş ekranlarda (Galaxy Tab
+S10+, yatay telefon değil) "Yaz" ekranı iki sütundur: solda metin ve ayarlar, sağda üretilen yazı ve kaydetme
+düğmeleri; iki sütun ayrı kayar. Telefon düzeni değişmedi.
+
+**Neden:** tablette düğmeler ve metin kutusu ekran boyu uzuyor, çıktıyı görmek için her seferinde aşağı kaymak
+gerekiyordu. 840 dp, Android'in "geniş pencere" sınırı.
+
+**Sınama:** emülatörde `GenisEkranTest`: 1280×800 dp'de iki sütun var ve "Yaz" sonrası yazı sağ sütunda;
+400×800 dp'de tek sütun. Gerçek Tab S10+'ta denenmedi.
 
 ## K-35 — V4'ün gerçek sayfada doğrulanması ve daha geniş bükme (23 Aralık 2026)
 
@@ -540,18 +552,6 @@ kendi üstüne katlanmıyor (katlanma, fark düğüm aralığını geçince baş
 
 **Sınır:** tek gerçek sayfayla öğrenilen bükmenin rastgele bükmeden üstün olduğu gösterilemedi; "Yeni yazılışlar"
 anahtarı varsayılan olarak kapalı kalıyor. Kesin karar ikinci gerçek sayfa ve kör testle (1.2).
-
-## K-34 — Büyük ekran düzeni (23 Aralık 2026)
-
-**Karar:** Tüm ekranların içeriği en çok 720 dp genişlikte ortalanır. 840 dp'den geniş ekranlarda (Galaxy Tab
-S10+, yatay telefon değil) "Yaz" ekranı iki sütundur: solda metin ve ayarlar, sağda üretilen yazı ve kaydetme
-düğmeleri; iki sütun ayrı kayar. Telefon düzeni değişmedi.
-
-**Neden:** tablette düğmeler ve metin kutusu ekran boyu uzuyor, çıktıyı görmek için her seferinde aşağı kaymak
-gerekiyordu. 840 dp, Android'in "geniş pencere" sınırı.
-
-**Sınama:** emülatörde `GenisEkranTest`: 1280×800 dp'de iki sütun var ve "Yaz" sonrası yazı sağ sütunda;
-400×800 dp'de tek sütun. Gerçek Tab S10+'ta denenmedi.
 
 ## K-36 — Satır başı oynaması doğal yazıdan (23 Aralık 2026)
 

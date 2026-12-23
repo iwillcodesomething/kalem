@@ -131,6 +131,7 @@ tasks.register<JavaExec>("bitisikTani") {
     mainClass.set("kalem.cekirdek.BitisikTaniKt")
     systemProperty("java.awt.headless", "true")
     maxHeapSize = "3g"
+}
 
 // Hız ölçümü: ./gradlew :core:hiz [-Pfoto=...]
 tasks.register<JavaExec>("hiz") {

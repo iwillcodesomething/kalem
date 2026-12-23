@@ -109,6 +109,10 @@ Kötüye kullanım riskine karşı ([docs/ETIK.md](docs/ETIK.md)):
 - Damga ham PNG'de, JPEG (kalite 60–85) ve kırpmada bulundu; yarı boyuta küçültmede kayboldu.
 - Bitişik yazı (V3, 6 bitişik yazı tipi): harflerin %95'i doğru bölündü, ayarlarda hiç kullanılmamış metinde %93,2
   (V2.1'de %27). Gerçekten bitişik dört yazı tipinde ≈ %93 (denetimde ≈ %91).
+
+- Damga ham PNG'de, JPEG (kalite 60–85), kırpmada ve yeniden boyutlandırmada (üçte birden 1,5 kata) bulundu.
+- Bitişik yazı (V3, 6 bitişik yazı tipi): harflerin %93,7'si doğru bölündü, ayarlarda hiç kullanılmamış metinde %92,4
+  (V2.1'de %27). Gerçekten bitişik dört yazı tipinde ≈ %88–90.
 - Yeni yazılışlar (V4): üretilen ve gerçek yazılışlar karıştırıldığında en yakın komşu yöntemi %46 oranında
   doğru ayırdı (%50 = ayırt edilemez); üretilen yazılışlar 6 yazarın 6'sında doğru yazara atandı. Eğitim
   ≈ 3 sn, model ≈ 4 KB.

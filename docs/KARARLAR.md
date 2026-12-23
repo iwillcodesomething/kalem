@@ -453,3 +453,19 @@ CI'da aynı durumun açık lisanslı benzeri ("kareli defter" testi) çalışır
   bitişik sayfayla ölçmek doğru olur.
 - Python aynı kesimleri verir (capraz: Dancing Script 209 kesim farklı 0, Sacramento profili bayt bayt aynı).
 
+## K-29 — Görünmez damga küçültülmüş görselde de bulunur (23 Aralık 2026)
+
+- Sorun: damga desenin 64 piksellik dönemine katlanarak aranıyordu; görsel küçültülünce dönem değişir, damga
+  bulunamıyordu (yarı boyutta güç 3,0, eşik 7). Paylaşılan görseller çoğu zaman küçültülür.
+- Karar: damganın kendisi değişmedi (eski çıktılar aynen bulunur); yalnızca denetleme genişledi. Özgün boyutta
+  bulunamazsa desenin görseldeki dönemi, ortadaki en çok 1024×1024'lük bölgenin ince ayrıntısının yatay ve dikey
+  öz-ilintisinden kestirilir (12–199 piksel arası tepe, parabolle ondalığa). Tepe dönemin bir katı olabileceğinden
+  1..8'de birleri, her birinin ±0,003 çevresi 0,001 adımla denenir (0,25–2 ölçek). Her denemede piksel merkezi
+  özgün koordinata ((x+0,5)/ölçek) taşınıp 64'lük ızgaraya katlanır; ilinti 64×64 FFT ile. En yüksek güç alınır.
+- Eşik aynı (7). Damgasız 8 görselde ve onların 0,5 ve 0,7 küçültmelerinde tüm ölçekler denenince en yüksek güç
+  4,4; damgalı görselde 0,33–1,5 arası her ölçekte 14–29.
+- Denetim ekranı ve beceri, damga küçültülmüş görselde bulunursa ölçeği de söyler.
+- Python aynı gücü ve ölçeği bulur (capraz: yarı boyutta 22,96 / 22,96, ölçek 0,501).
+- Sınır: döndürülmüş ya da perspektifli (ekrandan fotoğrafı çekilmiş) görsel denenmedi; damganın bilerek
+  sökülmesine karşı koruma iddia edilmez.
+

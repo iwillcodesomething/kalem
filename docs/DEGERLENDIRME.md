@@ -38,8 +38,10 @@ Emülatörde aynı yol gerçek Android çözücüsüyle de sınanır (EXIF yön�
 
 Yazar tanıma: **6 / 6**. Ortalama benzerlik: kendi yazarıyla 0,969, en yakın başka yazarla 0,721.
 
-Görünmez damga (eşik 7): ham 31,8; JPEG 85 → 28,1; JPEG 60 → 25,5; kırpılmış 32,0 (hepsi bulundu).
-Yarı boyuta küçültülmüş 3,0 (bulunamadı). Damgasız görseller 3,0–3,4 (yanlış alarm yok).
+Görünmez damga (eşik 7): ham 31,9; JPEG 85 → 28,1; JPEG 60 → 25,4; kırpılmış 31,9 (hepsi bulundu).
+Yeniden boyutlandırma (K-29'dan sonra; önce yarı boyutta 3,0, bulunamıyordu): yarı boyut 22,0 (ölçek 0,500);
+0,7'ye küçültülüp JPEG 80 → 18,9; üçte biri 20,1; 1,5 kat büyütülmüş 29,2 (hepsi bulundu, ölçek doğru kestirildi).
+Damgasız görseller 3,7–4,2, damgasız yarı boyut 3,8 (yanlış alarm yok). `./gradlew :core:degerlendir`.
 
 ## Gerçek fotoğraf: Ekrem'in S25+ örnek sayfası (17 Aralık 2026)
 

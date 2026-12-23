@@ -189,7 +189,14 @@ def test_damga_bulunur_jpegde_kalir_damgasizda_yok():
     assert bulundu and guc >= 7, guc
     assert damga.denetle(sahte.jpeg(img, 80))[1]
     assert damga.denetle(img.crop((13, 29, img.width - 27, img.height - 21)))[1]
-    assert not damga.denetle(yazici.yaz(b, om.DENEME_METNI, YaziAyari(tohum=9, damga=False)).goruntu)[1]
+    # K-29: küçültülmüş (ve sonra sıkıştırılmış) görselde de bulunur, ölçeği kestirilir.
+    for o in (0.5, 0.7):
+        k = img.resize((int(img.width * o), int(img.height * o)), Image.BILINEAR)
+        guc_k, bulundu_k, olcek = damga.denetle_olcekli(sahte.jpeg(k, 80))
+        assert bulundu_k and abs(olcek - o) < 0.01, (o, guc_k, olcek)
+    damgasiz = yazici.yaz(b, om.DENEME_METNI, YaziAyari(tohum=9, damga=False)).goruntu
+    assert not damga.denetle(damgasiz)[1]
+    assert not damga.denetle(damgasiz.resize((damgasiz.width // 2, damgasiz.height // 2), Image.BILINEAR))[1]
     assert not damga.denetle(sahte.sayfa("Caveat", om.METIN, 4, sahte.HAFIF))[1]
 
 

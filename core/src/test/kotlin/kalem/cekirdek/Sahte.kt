@@ -243,6 +243,17 @@ object Sahte {
         return Glif(c, 200, 200, alfa, 130f, 30f, 0)
     }
 
+    /** Görüntüyü o oranında yeniden boyutlandırır (çift doğrusal). */
+    fun olcekle(img: BufferedImage, o: Double): BufferedImage {
+        val w = (img.width * o).toInt(); val h = (img.height * o).toInt()
+        val c = BufferedImage(w, h, BufferedImage.TYPE_INT_RGB)
+        val g = c.createGraphics()
+        g.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_BILINEAR)
+        g.drawImage(img, 0, 0, w, h, null)
+        g.dispose()
+        return c
+    }
+
     fun jpeg(img: BufferedImage, kalite: Float): BufferedImage {
         val w = ImageIO.getImageWritersByFormatName("jpg").next()
         val p = w.defaultWriteParam

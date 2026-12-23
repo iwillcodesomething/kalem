@@ -116,6 +116,15 @@ fun main(args: Array<String>) {
         ImageIO.write(Sahte.bufferedImage(y.goruntu), "png", File(dizin, "kotlin-yeni.png"))
         println("kotlin-model.txt: ${m.ciftSayisi} çift, ${m.bilesenler.size} bileşen; kotlin-yeni.png: ${y.goruntu.en}x${y.goruntu.boy}")
     }
+    // K-29: damgalı yazı yarı boyuta küçültülmüş; iki taraf aynı görselde aynı gücü ve ölçeği bulmalı.
+    run {
+        val y = Yazici.yaz(b, OrnekMetin.DENEME_METNI, YaziAyari(tohum = 7L))
+        val k = Sahte.olcekle(Sahte.bufferedImage(y.goruntu), 0.5)
+        ImageIO.write(k, "png", File(dizin, "damga-yarim.png"))
+        val d = Damga.denetle(k.width, k.height, Sahte.argb(k))
+        File(dizin, "kotlin-damga.txt").writeText("%.4f %s %.5f".format(java.util.Locale.ROOT, d.guc, d.bulundu, d.olcek))
+        println("damga-yarim.png: güç ${d.guc}, ölçek ${d.olcek}")
+    }
     // V5: aynı profille yazının vuruşları SVG olarak (çizim sırası ve kalınlıklar).
     run {
         val y = Yazici.yaz(b, OrnekMetin.DENEME_METNI, YaziAyari(tohum = 7L, damga = false, vektor = true))

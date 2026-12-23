@@ -19,8 +19,9 @@ kuralları kodda uygular. Bu kurallar kaldırılarak yapılan çatallar (fork) b
 ## 3. Çıktılar varsayılan olarak işaretli
 
 - **Görünmez damga:** sayfaya 64×64 piksellik, gözle görülmeyen (±4/255) bir desen eklenir. JPEG
-  sıkıştırma (kalite 60'a kadar ölçüldü) ve kırpmadan sonra da bulunur. Küçültülmüş görselde kaybolur;
-  bu bir sınırdır (DEGERLENDIRME.md).
+  sıkıştırma (kalite 60'a kadar ölçüldü), kırpma ve yeniden boyutlandırmadan (üçte birine küçültmeden 1,5 kat
+  büyütmeye kadar ölçüldü, K-29) sonra da bulunur. Daha çok küçültülmüş ya da çok sıkıştırılmış görselde
+  kaybolabilir; damganın bilerek sökülmesine karşı koruma iddia edilmez (DEGERLENDIRME.md).
 - **PNG kaydı:** dosyaya "Kalem ile yapay üretilmiştir" metin kaydı yazılır.
 - **Damga denetle** ekranı, herhangi bir görselin Kalem çıktısı olup olmadığını söyler.
 - Damga ve PNG kaydı varsayılan olarak açıktır. Ekrem'in kararıyla (KARARLAR K-14) bir ayardır: APK'da Yaz

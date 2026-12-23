@@ -627,7 +627,7 @@ private fun DamgaEkrani(model: KalemModel) {
         if (u != null) model.damgaDenetle(u)
     }
     Sayfa("Damga denetle", { model.geri() }) {
-        Text("Bir görselin Kalem ile üretilip üretilmediğine bakar. Kırpılmış ve sıkıştırılmış görsellerde de çalışır; küçültülmüş görsellerde damga kaybolabilir.", fontSize = 14.sp)
+        Text("Bir görselin Kalem ile üretilip üretilmediğine bakar. Kırpılmış, sıkıştırılmış ve küçültülmüş görsellerde de çalışır; çok küçültülmüş ya da çok sıkıştırılmış görselde damga kaybolabilir.", fontSize = 14.sp)
         Button(onClick = { galeri.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, modifier = Modifier.fillMaxWidth()) {
             Text("Görsel seç")
         }
@@ -642,6 +642,9 @@ private fun DamgaEkrani(model: KalemModel) {
                     Text("Görünmez damga gücü: ${"%.1f".format(r.guc)} (eşik 7, ${if (r.bulundu) "bulundu" else "bulunamadı"})", fontSize = 13.sp)
                     Text("PNG içindeki kayıt: ${r.pngKaydi ?: "yok"}", fontSize = 13.sp)
                     Text("Boyut: ${r.boyut}", fontSize = 13.sp)
+                    if (r.bulundu && kotlin.math.abs(r.olcek - 1.0) > 0.005) {
+                        Text("Görsel özgün boyutunun ≈ ${"%.2f".format(r.olcek)} katına yeniden boyutlandırılmış.", fontSize = 13.sp)
+                    }
                 }
             }
         }

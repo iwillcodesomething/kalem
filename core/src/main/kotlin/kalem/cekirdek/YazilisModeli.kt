@@ -43,6 +43,8 @@ class YazilisModeli(
         const val EN_COK_CIFT = 360
         /** Hizalama sonrası benzerlik bundan düşükse iki yazılış farklı biçim sayılır (ör. iki ayrı "a" yazılışı). */
         const val ESIK = 0.7
+        /** Komşu düğümlerin kayma farkı en çok düğüm aralığının bu oranı (katlanma olmasın; K-35'te 0,3 → 0,6). */
+        internal var KATLANMA_SINIRI = System.getProperty("kalem.katlanma")?.toDouble() ?: 0.6
         const val EN_COK_BILESEN = 10
         /** Kanonik görüntünün 3×3 bulanıklaştırılmış toplam ölçeği (0..[TAM]). */
         private const val TAM = 255 * 9 * 16
@@ -251,7 +253,7 @@ class YazilisModeli(
             val e = bilesenler[k]
             for (i in 0 until PARAM) d[i] += a * e[i]
         }
-        // Katlanma olmasın: komşu iki düğümün kayma farkı düğüm aralığının %30'unu geçerse bükülme küçültülür
+        // Katlanma olmasın: komşu iki düğümün kayma farkı düğüm aralığının %60'ını geçerse bükülme küçültülür
         // (yoksa çizgi kendi üstüne katlanıp ikizlenir).
         var enCok = 0.0
         for (j in 0 until G) for (i in 0 until G) for (k in 0..1) {
@@ -259,7 +261,7 @@ class YazilisModeli(
             if (i + 1 < G) enCok = max(enCok, abs(d[p + 2] - d[p]))
             if (j + 1 < G) enCok = max(enCok, abs(d[p + 2 * G] - d[p]))
         }
-        val sinir = 0.3 * ARALIK * 4
+        val sinir = KATLANMA_SINIRI * ARALIK * 4
         val oran = if (enCok > sinir) sinir / enCok else 1.0
         return FloatArray(PARAM) { (d[it] * oran / 4.0).toFloat() }
     }

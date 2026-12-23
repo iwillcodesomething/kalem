@@ -102,6 +102,7 @@ tasks.register<JavaExec>("yazilisModeli") {
     systemProperty("java.awt.headless", "true")
     System.getenv("KALEM_KAT")?.let { systemProperty("kalem.kat", it) }
     System.getenv("KALEM_FOTO")?.let { systemProperty("kalem.foto", rootProject.file(it).path) }
+    System.getenv("KALEM_KATLANMA")?.let { systemProperty("kalem.katlanma", it) }
     maxHeapSize = "3g"
     args(layout.buildDirectory.dir("model").get().asFile.path)
 }

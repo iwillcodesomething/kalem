@@ -113,7 +113,7 @@ class _Yerlesim:
         self.giris_bag: BagNoktasi | None = None
 
 
-YENI_YAZILIS_KATI = F32(0.5)  # üretilen yazılışın kaynaktan uzaklığı: iki yazılış arası farkın bu katı (K-24)
+YENI_YAZILIS_KATI = F32(1.0)  # üretilen yazılışın kaynaktan uzaklığı: iki yazılış arası farkın bu katı (K-24, K-35)
 _model_onbellegi: dict = {}
 
 

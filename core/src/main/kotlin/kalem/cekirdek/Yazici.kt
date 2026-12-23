@@ -100,7 +100,7 @@ object Yazici {
     }
 
     /** Üretilen yazılışın kaynak yazılıştan uzaklığı: kişinin iki yazılışı arasındaki farkın bu katı (K-24). */
-    const val YENI_YAZILIS_KATI = 0.5f
+    const val YENI_YAZILIS_KATI = 1.0f
 
     private val modelOnbellegi = object : LinkedHashMap<Long, Optional<YazilisModeli>>(8, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Long, Optional<YazilisModeli>>?) = size > 4

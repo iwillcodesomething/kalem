@@ -114,8 +114,28 @@ class _Yerlesim:
         self.giris_bag: BagNoktasi | None = None
 
 
-YENI_YAZILIS_KATI = F32(1.0)  # üretilen yazılışın kaynaktan uzaklığı: iki yazılış arası farkın bu katı (K-24, K-35)
+YENI_YAZILIS_KATI = F32(0.5)  # üretilen yazılışın kaynaktan uzaklığı: iki yazılış arası farkın bu katı (K-24, K-35, K-38)
 _model_onbellegi: dict = {}
+
+
+HALE_DUZELT = True  # K-38
+HALE_ESIGI = 27
+HALE_KENAR = F32(1.0)  # keskin kenarın kendi yumuşatması hale sayılmaz (K-41)
+_X_HARFLERI_HALE = "acemnorsuvwxz"
+
+
+def hale_orani(glifler: dict) -> float:
+    """Harfin kenar halesiyle görünen boyunun x yüksekliğine oranı (x harfleri, ortanca; K-38, Kotlin ile aynı)."""
+    oranlar = []
+    for c in _X_HARFLERI_HALE:
+        for g in glifler.get(c, []):
+            satirlar = np.nonzero((np.asarray(g.alfa) > HALE_ESIGI).any(axis=1))[0]
+            if satirlar.size and g.x_yukseklik > 0:
+                oranlar.append(float((F32(int(satirlar[-1]) - int(satirlar[0]) + 1) - HALE_KENAR) / F32(g.x_yukseklik)))
+    if len(oranlar) < 3:
+        return 1.0
+    oranlar.sort()
+    return min(1.15, max(1.0, oranlar[len(oranlar) // 2]))
 
 
 def model_al(banka: HarfBankasi, glifler=None):
@@ -153,6 +173,7 @@ def yaz(banka: HarfBankasi, metin: str, ayar: YaziAyari | None = None) -> YaziSo
     yedek: list[str] = []
     son_secim: dict[str, int] = {}
     model = model_al(banka, glifler) if ayar.yeni_yazilislar else None
+    hale = hale_orani(glifler) if HALE_DUZELT else 1.0
 
     def gauss() -> float:
         # Box–Muller; uçları kırpılmış.
@@ -220,7 +241,7 @@ def yaz(banka: HarfBankasi, metin: str, ayar: YaziAyari | None = None) -> YaziSo
             return _Yerlesim(None, c, 1.0, 0.0, 0.0, 1.0, 0.55 * xh, 0.0)
         # Stil varsa: harfin her yazılışı zaten kendi eğimini ve boyunu taşır, yapay oynama azaltılır;
         # taban oynaması ölçülen değerden gelir.
-        olcek = xh / g.x_yukseklik * ek * (1 + (0.02 if st is not None else 0.035) * d * gauss())
+        olcek = xh / (g.x_yukseklik * hale) * ek * (1 + (0.02 if st is not None else 0.035) * d * gauss())
         aci = (0.5 if st is not None else 1.3) * d * gauss()
         dy = (st.taban_sapma if st is not None else 0.05) * d * xh * gauss()
         baski = min(1.0, max(0.75, 0.93 + 0.05 * d * gauss()))
@@ -234,6 +255,7 @@ def yaz(banka: HarfBankasi, metin: str, ayar: YaziAyari | None = None) -> YaziSo
 
     # --- Satırlara böl ---
     satirlar: list[list[list[_Yerlesim]]] = []
+    satir_gen: list[float] = []  # her satırın doğal genişliği (px)
     for paragraf in metin.replace("\r", "").split("\n"):
         kelimeler = [k for k in paragraf.replace("\t", " ").split(" ") if k]
         satir: list[list[_Yerlesim]] = []
@@ -258,11 +280,13 @@ def yaz(banka: HarfBankasi, metin: str, ayar: YaziAyari | None = None) -> YaziSo
             ek = kg if not satir else kg + kelime_araligi * xh
             if satir and gen + ek > kullanilabilir:
                 satirlar.append(satir)
+                satir_gen.append(gen)
                 satir, gen = [y], kg
             else:
                 satir.append(y)
                 gen += ek
         satirlar.append(satir)
+        satir_gen.append(gen)
 
     # Kotlin Float hesabıyla (tavan sınırında double farklı sonuç vermesin).
     xh32 = F32(xh)
@@ -287,6 +311,10 @@ def yaz(banka: HarfBankasi, metin: str, ayar: YaziAyari | None = None) -> YaziSo
             x = kenar + min(2.0, max(-2.0, st.sol_kenar_sapma * d * gauss())) * xh
             # Satırdan satıra boyut değişimi (yalnızca stil varsa).
             satir_olcek = min(1.15, max(0.85, 1 + st.olcek_sapma * d * gauss()))
+            # Büyütülen satır sayfanın (ya da form kutusunun) sağından taşıp son kelimeleri kesmesin (Kotlin ile aynı).
+            sg = satir_gen[si]
+            if satir_olcek > 1 and sg > 0:
+                satir_olcek = min(satir_olcek, max(1.0, float(F32(kullanilabilir + F32(0.6) * kenar) / F32(sg))))
         else:
             x = kenar + min(0.3, max(-0.3, 0.15 * d * gauss())) * xh
             satir_olcek = 1.0

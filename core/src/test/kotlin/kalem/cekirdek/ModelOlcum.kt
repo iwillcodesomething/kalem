@@ -160,6 +160,7 @@ internal fun gercekSayfaDogrulama(glifler: Map<Char, List<Glif>>, bolme: Int = 2
     var yG = 0.0; var yK = 0.0
     val yU = DoubleArray(katlar.size); val yR = DoubleArray(katlar.size)
     var oG = 0; var oK = 0; val oU = IntArray(katlar.size); val oR = IntArray(katlar.size)
+    val bU = IntArray(katlar.size) // biçimi (parça ve delik sayısı) kaynağıyla aynı kalan üretilmiş harf
     for (t in 0 until bolme) {
         val rnd = Random(900L + t)
         val a = HashMap<Char, List<Glif>>(); val bb = HashMap<Char, List<Glif>>()
@@ -189,6 +190,7 @@ internal fun gercekSayfaDogrulama(glifler: Map<Char, List<Glif>>, bolme: Int = 2
                     val z = FloatArray(m.bilesenler.size) { rnd.nextGaussian().toFloat().coerceIn(-2.5f, 2.5f) }
                     val u = m.uret(tg, m.bukulme(z, kat))
                     yU[ki] += yen(c, u); oU[ki] += oku(c, u)
+                    if (bicim(u) == bicim(tg)) bU[ki]++
                     val sd = sqrt(iz * kat / YazilisModeli.PARAM).toFloat() / 4f
                     val r = m.uret(tg, FloatArray(YazilisModeli.PARAM) { rnd.nextGaussian().toFloat().coerceIn(-2.5f, 2.5f) * sd })
                     yR[ki] += yen(c, r); oR[ki] += oku(c, r)
@@ -200,14 +202,45 @@ internal fun gercekSayfaDogrulama(glifler: Map<Char, List<Glif>>, bolme: Int = 2
     val sb = StringBuilder()
     sb.append("\nYazı tipi dışı doğrulama, gerçek sayfa (K-35; $bolme rastgele yarı bölme, model $kurulan bölmede kuruldu, " +
         "ortalama ${cift / kurulan} çift, $nY karşılaştırma). Yenilik = A'daki en benzer yazılışa benzerlik:\n\n")
-    sb.append("| Aday | Yenilik | Gerçeğe fark | Okunurluk |\n|---|---|---|---|\n")
+    sb.append("| Aday | Yenilik | Gerçeğe fark | Okunurluk | Biçim korunur |\n|---|---|---|---|---|\n")
     val g = yG / nY
     fun o(x: Int) = "%.0f%%".format(100.0 * x / nY)
-    sb.append("| Gerçek B yazılışları | %.3f | | %s |\n".format(g, o(oG)))
-    sb.append("| Kopya | %.3f | %+.3f | %s |\n".format(yK / nY, yK / nY - g, o(oK)))
+    sb.append("| Gerçek B yazılışları | %.3f | | %s | |\n".format(g, o(oG)))
+    sb.append("| Kopya | %.3f | %+.3f | %s | 100%% |\n".format(yK / nY, yK / nY - g, o(oK)))
     for ((ki, kat) in katlar.withIndex()) {
-        sb.append("| Model, kat $kat | %.3f | %+.3f | %s |\n".format(yU[ki] / nY, yU[ki] / nY - g, o(oU[ki])))
-        sb.append("| Rastgele bükme, kat $kat | %.3f | %+.3f | %s |\n".format(yR[ki] / nY, yR[ki] / nY - g, o(oR[ki])))
+        sb.append("| Model, kat $kat | %.3f | %+.3f | %s | %s |\n".format(yU[ki] / nY, yU[ki] / nY - g, o(oU[ki]), o(bU[ki])))
+        sb.append("| Rastgele bükme, kat $kat | %.3f | %+.3f | %s | |\n".format(yR[ki] / nY, yR[ki] / nY - g, o(oR[ki])))
     }
     return sb.toString()
+}
+
+/** Harfin biçimi: koyu mürekkebin parça sayısı (8 komşu) ve delik sayısı (kenara değmeyen boşluk, 4 komşu). */
+internal fun bicim(g: Glif): Pair<Int, Int> {
+    var mx = 0; for (b in g.alfa) mx = maxOf(mx, b.toInt() and 255)
+    val esik = maxOf(21, mx * 2 / 5)
+    val w = g.en; val h = g.boy
+    val m = BooleanArray(w * h) { (g.alfa[it].toInt() and 255) >= esik }
+    fun say(hedef: Boolean, sekiz: Boolean, kenarHaric: Boolean): Int {
+        val gor = BooleanArray(w * h); var n = 0
+        val yigin = IntArray(w * h)
+        for (i in 0 until w * h) {
+            if (gor[i] || m[i] != hedef) continue
+            var sp = 0; yigin[sp++] = i; gor[i] = true; var kenar = false
+            while (sp > 0) {
+                val p = yigin[--sp]; val x = p % w; val y = p / w
+                if (x == 0 || y == 0 || x == w - 1 || y == h - 1) kenar = true
+                for (dy in -1..1) for (dx in -1..1) {
+                    if (dx == 0 && dy == 0) continue
+                    if (!sekiz && dx != 0 && dy != 0) continue
+                    val xx = x + dx; val yy = y + dy
+                    if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue
+                    val q = yy * w + xx
+                    if (!gor[q] && m[q] == hedef) { gor[q] = true; yigin[sp++] = q }
+                }
+            }
+            if (!(kenarHaric && kenar)) n++
+        }
+        return n
+    }
+    return say(true, true, false) to say(false, false, true)
 }

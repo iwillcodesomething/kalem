@@ -563,3 +563,96 @@ karakterden karaktere değiştiği için satır başı olduğundan oynak ölçü
 
 **Sonuç:** Kalam yazma davranışı farkı %15 → %9; Caveat %11 → %12 (ölçüm oynaması), Patrick Hand değişmedi.
 Kotlin–Python eşliği 18/18 (eşlik denetimi Python tarafında bir değişken çakışmasını yakaladı, düzeltildi).
+
+## K-37 — Yeni yazılışlarda bulanıklık ve fazla bükme; 2.2.0 benzerlik ölçümü (26 Aralık 2026)
+
+- Ölçüm: `./gradlew :core:benzerlik -Pfoto=...` Ekrem'in gerçek sayfasında yazma davranışını (20 tohum) ve harf
+  çeşitlemesini (K-35 yarı bölmesi) ölçer.
+- Sorun 1 — bulanıklık: bükülen harf iki kez ara değerleniyor (bükme, sonra çizim); kenarlar yumuşuyor, çizgi
+  kalınlaşıyor, harf sayfada "hayalet" gibi duruyordu. Karar: bükülmüş görüntünün tonları kaynak harfin ton
+  dağılımına sıra eşlemesiyle getirilir (en koyu piksel en koyu tona; kaynakta kaç piksel mürekkepse çıktıda da o
+  kadar). Yalnızca tamsayı sayım; Python aynı (`ton_esle`).
+- Sorun 2 — fazla bükme: K-35'teki ayar (sınır %60, kat 1,0) ölçüt tablosunda iyi görünüyordu (yenilik 0,853,
+  okunurluk %92) ama Ekrem'in sayfasıyla yazınca harfler gözle görülür biçimde büküldü (b kırıldı, d ve m eğrildi).
+  Yenilik ölçütü, gerçek iki yazılış arasındaki farkın bükme dışı (çizgi, harf biçimi) kısmını bükmeyle
+  "tutturmayı" ödüllendiriyordu. Karar: 2.0'daki ayara dönüldü (sınır %30, kat 0,5); "biçim korunumu" ölçütü
+  eklendi (koyu mürekkebin parça ve delik sayısı kaynağınkiyle aynı mı). Sonuç: biçim %94 → %98, okunurluk %90 →
+  %99; yazı tiplerinde ayırt etme %44 (%50 = ayırt edilemez). Yenilik 0,926 (gerçek 0,816): kalan fark bükmeyle
+  kapatılmamalı.
+- Ölçüt değişikliği: yazma davranışında tek gerçek sayfanın değeri de oynak (10 satır); göreli fark ortalaması
+  gürültüyü ölçüyordu. Asıl ölçüt gerçek değerin üretilen sayfaların dağılımındaki yeri (z). Ekrem'in sayfasında
+  yalnız harf boşluğu ayırt ediliyor (z = +2,7; üretilen %9 dar); öbürleri |z| ≤ 0,6.
+- Denendi, geri alındı: aralıkları bağlı mürekkep parçasının sınırı yerine harfin koyu mürekkebinden ölçmek
+  (yazıcının harfleri dizdiği temel). Ekrem'in sayfasında harf boşluğu z'si +2,0'a indi ama yazı tiplerinde Kalam
+  %9 → %15 kötüleşti. Kalan farkın büyük kısmı ölçümün kendisinden: temiz çizimde harf kutuları fotoğraftakinden
+  %5–7 yüksek ölçülüyor, aralık x yüksekliğine bölündüğü için dar görünüyor.
+
+## K-38 — Harf boyu kenar halesine göre (26 Aralık 2026)
+
+- Sorun: Ekrem'in sayfasıyla yazılan çıktıda yalnızca harf boşluğu istatistik olarak ayırt ediliyordu (z = +2,7;
+  üretilen %9 dar); taban ve satır aralığı da hep aynı yönde, daha küçük farklarla sapıyordu. Neden: x yüksekliği
+  fotoğrafta bağlı mürekkep parçasının boyundan ölçülüyor, kesilen harf ise kenar halesini de taşıyor (x harflerinin
+  halesiyle boyu x yüksekliğinin ≈ 1,10 katı). Harf x yüksekliğine göre büyütülünce hale de büyüyor; harfler
+  aralıklara ve satıra göre ≈ %7 iri çiziliyordu.
+- Karar: harfler, x harflerinin hale dahil boyunun (ayrıştırıcının temiz çizimde mürekkep saydığı en açık ton, alfa
+  > 27) x yüksekliğine oranının ortancasına bölünür (1–1,15 arası). Kotlin ve Python aynı.
+- Sonuç (Ekrem'in sayfası, 20 tohum): yazma davranışı farkı %7,0 → %4,8; harf boşluğu z +2,7 → −0,4, taban +0,5 →
+  −0,1; en büyük |z| satır aralığında 1,4; ortalama |z| 0,79 → 0,46 (2.2.0 ölçütü tuttu). Yazı tiplerinin keskin
+  sayfalarında hale küçük (1,03–1,05): Caveat %12 → %11, Patrick Hand %28 → %27, Kalam %14 → %17 (geriledi).
+- Bağ biçimi (aynı sürümde denendi): bağın iki ucunun yönünü küçültmek (λ) ya da başka komşu sayıları dönüş farkını
+  14,5°'nin altına indirmedi; ölçüt (≤ 11°) tutmadı. Gerçek bitişik sayfa gelince yeniden ölçülecek.
+
+## K-39 — Kör testte gerçek satırlar bir kez gösterilir (26 Aralık 2026)
+
+- 2.1 ve 2.2 kör test paketleri aynı sayfanın aynı gerçek satırlarını kullandı; iki PDF yan yana konunca aynı
+  görüntüler gerçek satırları ele veriyordu. Ekrem'e yalnız 2.2 paketine bakması söylendi.
+- Karar: bir kişiye gösterilmiş gerçek satır yeni bir kör testte yeniden kullanılmaz. Her yeni test yeni bir sayfa
+  fotoğrafından ya da o sayfanın hiç gösterilmemiş satırlarından kurulur (SKILL.md, kör test). Ekrem'in sayfası
+  için gösterilenler: 1, 7, 8, 9, 10. Bir sonraki kör test yeni fotoğraf sayfasıyla yapılır.
+
+## K-40 — Bağ dönüşünün gürültü tabanı (26 Aralık 2026)
+
+- Soru: 2.2.0'daki bağ ölçütü (dönüş farkı ≤ 11°) neden tutmadı? `KALEM_BAG=1 :core:bitisik` artık iki taban da
+  ölçüyor. (1) Aynı denetim sayfasının kendi yazılışlarından tahmin (bağın kendi harfleri dışarıda, karşı ucun
+  yüksekliğine göre): 14,2°. Bizim profilden tahminimiz 14,5°; harfe ve yüksekliğe bakan bir tahminle ulaşılabilecek
+  en iyinin 0,3° yakınındayız. 11°, bu tür tahminin gürültü tabanının altında; ölçüt yanlış konmuştu.
+- (2) Aynı harf çiftinin sayfadaki başka örneklerinin ortancası (çift ≥ 2 kez geçiyorsa): Great Vibes 18,6° → 12,7°,
+  Allura 18,9° → 11,0° iyileşiyor; Dancing Script 11,5° → 15,7°, Sacramento 10,4° → 16,3° kötüleşiyor. Çifte özgü
+  bağ belleği yalnız bağları tutarsız yazarlarda işe yarıyor ve profil biçimine komşu harfi eklemeyi gerektiriyor.
+- Karar: kod değişmedi. 2.2.0'ın 11° hedefi "tutmadı" olarak kalır (sonuç görüldükten sonra ölçüt değiştirilmez).
+  2.3 için aday ölçüt, Ekrem'in gerçek bitişik sayfası ölçülmeden önce sabitlendi: o sayfada bağ dönüş farkı, aynı
+  sayfanın harf + yükseklik tabanına en çok 1° uzak. Çifte özgü bellek Ekrem'in gerçek bitişik sayfası gelince onunla denenecek: gerçek
+  bir kişinin bağları hangi gruba benziyor, o sayfa gösterir.
+
+## K-41 — Hale ölçümünde keskin kenar payı (26 Aralık 2026)
+
+- Sorun: K-38'den sonra Kalam yazı tipinin yazma davranışı farkı %13,6 → %16,6'ya çıktı. Nedeni: yazı tiplerinin
+  keskin sayfalarında kenar yumuşatması (≈ 1 piksel) hale sayılıyor, oran 1,03–1,04 çıkıyordu. Harfler küçülünce
+  bütün aralıklar x yüksekliğine göre ≈ %3,5 açılıyordu (Kalam'da satır aralığı 3,63 → 3,76, gerçek 3,60). Ekrem'in
+  sayfasında da satır aralığı aynı nedenle 3,60'a çıkıp z = −1,4 olmuştu.
+- Karar: hale boyundan 1 piksel düşülür (keskin kenarın kendi yumuşatması). Yazı tiplerinde oran 1'e iner;
+  Ekrem'in fotoğraf halesi kalır. Kotlin ve Python aynı.
+- Sonuç: yazı tipleri 2.1 değerlerine döndü (Caveat %12,2, Kalam %13,6, Patrick Hand %28,3). Ekrem'in sayfası (20
+  tohum): ortalama |z| 0,46 → 0,42, en büyük |z| 1,4 → 1,2 (harf boşluğu); satır aralığı z −1,4 → −0,4. Göreli
+  farkların ortalaması %4,8 → %5,8 (harf boşluğu %1 → %4, satır başı %10 → %14; ikisi de sapma içinde). 2.2.0
+  ölçütleri tutmaya devam ediyor.
+
+## K-42 — Yazı tiplerinde satır başı oynaması ölçüm gürültüsü (26 Aralık 2026)
+
+- Soru: Patrick Hand'in yazma davranışı farkı neden %28 (öbürleri %12–14)? Farkın çoğu tek özellikten: satır başı
+  oynaması (gerçek 0,075, öğrenilen 0,35, üretilen 0,27).
+- Bulgu: sahte yazarların hepsinde satır başı aynı biçimde oynar (110 + U(0, 20) piksel, sapması ≈ 0,15–0,2 x
+  yüksekliği). Ölçülen değerler 6–12 satırdan çıktığı için 0,07 ile 0,37 arasında dağılıyor; Patrick'in doğal yazı
+  sayfasında 4. ve 5. satırlar rastlantıyla sağa düşmüş. Yazı tipinin sol boşluğunu düzeltmek de (denendi, geri
+  alındı) bu dağılımı değiştirmedi; ölçümleri yalnızca karıştırdı (Kalam %14 → %10, Patrick %28 → %41).
+- Karar: kodda değişiklik yok. Yazı tiplerinin V2 tablosundaki satır başı satırı tek sayfalık ve gürültülü; benzerlik
+  kararları Ekrem'in sayfasındaki 20 tohumlu z ölçümüyle verilir (orada satır başı z +0,4).
+
+## K-43 — Gerçek boş formlarda beceri (26 Aralık 2026)
+
+- Beceri ilk kez kurumların gerçek boş formlarında (Alman, İspanyol, Lüksemburg, Fransız; taranmış kopyalar dahil),
+  sıfırdan kurulup yalnız SKILL.md'yle denendi. Kabul ölçütleri denemeden önce yazıldı (docs/BECERI-GERCEK-FORMLAR.md).
+- Sekiz gerçek hata bulundu ve testleriyle düzeltildi: imza çizgisi (yazı altta ya da uzakta), kayık sayfa kutusunda
+  kayma, şifreli PDF, eksik karakterin bildirilmemesi, uzun metnin yeniden bölünmemesi, büyütülen satırın kesilmesi
+  (yazıcıda, Kotlin ve Python), silinen alan çerçevesi, karakter kutulu alanlar. Kurulum belgesine sanal ortam eklendi.
+- Kurallar gevşetilmedi: imza yerleri ve yalnız isimden oluşan metin yine reddedilir.

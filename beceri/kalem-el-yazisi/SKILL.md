@@ -14,7 +14,15 @@ Bütün komutlar bu klasördeki `betikler/kalem_cli.py` ile çalışır:
 python3 betikler/kalem_cli.py <komut> ...
 ```
 
-İlk kullanımda kütüphaneler eksikse: `python3 -m pip install -r gereksinimler.txt` (numpy, Pillow, pypdf, reportlab).
+İlk kullanımda kütüphaneler eksikse: `python3 -m pip install -r gereksinimler.txt` (numpy, Pillow, pypdf, reportlab,
+cryptography). Sistem Python'ı paket kurmaya izin vermiyorsa ("externally-managed-environment"; Ubuntu 24.04, Debian 12,
+macOS Homebrew) bu klasörde bir sanal ortam kur ve komutları onunla çalıştır:
+
+```
+python3 -m venv .ortam
+.ortam/bin/python -m pip install -r gereksinimler.txt
+.ortam/bin/python betikler/kalem_cli.py <komut> ...
+```
 
 ## Uyulması zorunlu kurallar
 
@@ -109,7 +117,16 @@ etiket varsa etiketin sağına ya da altına) oturur, koordinat hesaplamak gerek
 - `x_yukseklik`: küçük harf yüksekliği (mm); verilmezse 2,6 mm ya da kutu boyuna göre.
 - Bir etiketin ("Açıklama:" gibi) yanına yazmak için `incele` çıktısındaki metnin `x`'ine metnin genişliğini
   ekle; `y` olarak etiketin `y`'sinden yaklaşık 4 mm yukarısını ver (etiketin `y`'si taban çizgisidir).
-- Form alanına yazılınca alanın kutusu kaldırılır ve yazı sayfaya işlenir (alan artık doldurulabilir değil).
+- Form alanına yazılınca alanın kutusu kaldırılır ve yazı sayfaya işlenir (alan artık doldurulabilir değil); alanın
+  basılı çerçevesi ve arka planı korunur.
+- `karakter_kutusu: N` olan alan (tarak alan: kimlik numarası, tarih gibi her karakterin kendi kutusu olduğu alan)
+  en çok N karakter alır; her karakter kendi kutusuna yazılır, boşluk bir kutuyu boş bırakır ("01 01 2025").
+- Uzun metin kutuya sığmazsa daha küçük harfle yeniden satırlara bölünür; kutudan taşmaz.
+- Çıktıda "Profilde olmadığı için boş bırakılanlar" yazan karakterler (ör. Türkçe örnek sayfada olmayan é, í, ñ, @)
+  boş kalır: kullanıcıya söyle, gerekirse metni o karakterler olmadan yaz ya da o karakterleri de içeren bir sayfa
+  yazdır.
+- Şifreli PDF'ler (açma parolası boş, yalnız sahip parolalı; resmî formlarda sık) açılır. Açma parolası isteyen PDF'e
+  Kalem yazmaz.
 - Hangi çizginin ya da hücrenin hangi etikete ait olduğunu `metinler`deki konumlardan çıkar (etiket çizginin solunda
   ya da hücrenin içinde/üstündedir). Numaralar sayfa başına, yukarıdan aşağı ve soldan sağadır.
 - Taranmış (resim) PDF'te çizgi ve hücreler sayfa resminden bulunur (`sayfalar` kaydında `taranmis: true`). O zaman
@@ -117,7 +134,11 @@ etiket varsa etiketin sağına ya da altına) oturur, koordinat hesaplamak gerek
   olduğunu sayfanın görüntüsüne bakarak çıkar; imza, paraf ya da "imza" yazan bir yerin çizgisine veya hücresine
   **yazma** (Kalem bunu taramada kendisi anlayamaz). Eğri ya da 90° döndürülmüş taramalarda liste boş gelebilir;
   o zaman konum (`x`, `y`) kullan.
-- İmza alanları, imza çizgileri ve imza hücreleri (`imza_alani: true`) reddedilir.
+- İmza alanları, imza çizgileri ve imza hücreleri (`imza_alani: true`) reddedilir. İmza yazısı ("İmza", "Unterschrift",
+  "signature", "firma", "paraf") çizginin solunda, üstünde ya da altında olabilir. Yine de imza yerine benzeyen ama
+  `imza_alani: false` gelen bir yer görürsen oraya yazma.
+- "Ad Soyad" biçiminde yalnız isimden oluşan metin (ör. "Deniz Yılmaz") hiçbir alana yazılmaz (kural 2). Formdaki ad
+  alanını kullanıcının kendisinin doldurması gerektiğini söyle.
 
 ```
 python3 betikler/kalem_cli.py doldur --profil profil.klm --pdf form.pdf --yerlesim yerlesim.json --cikis dolu.pdf
@@ -163,6 +184,11 @@ python3 betikler/kalem_cli.py kor-test --profil profil.klm --foto sayfa.jpg --me
     --cikis kor-test.pdf --anahtar anahtar.json
 ```
 
+Profil aynı sayfadan çıkarılacaksa `--profil` yerine `--ayni-sayfa` ver: her satır, o satır dışarıda bırakılarak
+kurulan profille yazılır (üretilen satır gerçek satırdaki yazılışın kopyası olamaz). Bu durumda `--satirlar 1,7,8`
+ile yalnızca harfleri sayfanın başka yerinde de geçen satırları seç. Kareli ya da çizgili kâğıtta kâğıt çizgileri
+satır sayılmaz: gerçek satırlar Kalem'in kestiği harflerden, sayfadaki yerlerine konarak kurulur.
+
 PDF'te gerçek satırlar ve Kalem'in aynı satırları yazdığı çıktılar karışık sırayla ve aynı biçimde (beyaz zemin, aynı
 mürekkep tonu) durur. Cevap anahtarını kullanıcı testi bitirene kadar gösterme ve içeriğini okuma. Kullanıcı
 "üretilmiş" sandığı numaraları söyleyince:
@@ -172,6 +198,10 @@ python3 betikler/kalem_cli.py kor-test-puanla --anahtar anahtar.json --uretilmis
 ```
 
 Çıktı doğruluğu (%50 şans düzeyi) ve karışmayı (gerçek sanılan üretilmiş satır oranı) verir.
+
+Bir kullanıcıya daha önce gösterilmiş gerçek satırları yeni bir kör testte yeniden kullanma: iki PDF yan yana
+konunca aynı görüntüler gerçek satırları ele verir. Her yeni kör test için yeni bir sayfa fotoğrafı iste; yoksa
+o sayfanın daha önce gösterilmemiş satırlarını seç ve hangi satırların gösterildiğini not et.
 
 ### 4. Denetle
 

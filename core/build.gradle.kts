@@ -143,3 +143,15 @@ tasks.register<JavaExec>("hiz") {
     maxHeapSize = "3g"
     args(listOfNotNull((project.findProperty("foto") as String?)?.let { rootProject.file(it).path }))
 }
+
+// 2.2.0 benzerlik ölçümü (gerçek fotoğrafla): ./gradlew :core:benzerlik -Pfoto=gercek-ornekler/ekrem-1.jpg
+tasks.register<JavaExec>("benzerlik") {
+    group = "kalem"
+    description = "Üretilen yazının gerçek sayfaya benzerliğini ölçer (fotoğraf depoda değil)"
+    classpath = sourceSets["test"].runtimeClasspath
+    mainClass.set("kalem.cekirdek.BenzerlikOlcumKt")
+    systemProperty("java.awt.headless", "true")
+    System.getenv("KALEM_TOHUM")?.let { systemProperty("kalem.tohum", it) }
+    maxHeapSize = "3g"
+    args(listOfNotNull((project.findProperty("foto") as String?)?.let { rootProject.file(it).path }))
+}

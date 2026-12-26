@@ -561,3 +561,19 @@ def test_v5_vuruslar_svg_ve_vektor_pdf():
     assert abs(float(sayfa.mediabox.width) - 595.28) < 0.01
     r0 = yazici.yaz(b, "Kalem 2", YaziAyari(damga=False, tohum=3))
     assert not r0.vuruslar and not r0.dolgular and np.array_equal(np.asarray(r0.goruntu), np.asarray(r.goruntu))
+
+
+def test_kor_test_kareli_defterde_ve_ayni_sayfadan():
+    """Kareli kâğıtta kâğıt çizgileri satır sayılmaz; profil aynı fotoğraftan, satır dışarıda bırakılarak kurulur."""
+    from kalem import kor_test
+
+    foto = sahte.kareli_defter_fotografi(sahte.sayfa("Caveat", om.METIN, 5), 9)
+    secim = [0, 6, 8]
+    liste = kor_test.hazirla(None, foto, om.METIN, tohum=3, secim=secim)
+    assert len(liste) == 6 and sum(s.gercek for s in liste) == 3
+    assert sorted(s.metin for s in liste if s.gercek) == sorted(om.SATIRLAR[i] for i in secim)
+    try:
+        kor_test.hazirla(None, foto, om.METIN, secim=[1])  # q w x sayfada yalnızca 2. satırda
+        raise AssertionError("tek geçen harfli satır kabul edildi")
+    except kor_test.KorTestHatasi:
+        pass

@@ -62,7 +62,7 @@ class Glif:
     """
 
     __slots__ = ("karakter", "en", "boy", "alfa", "taban_y", "x_yukseklik", "sayfa", "giris", "cikis", "_aralik",
-                 "_koyu")
+                 "_koyu", "konum")
 
     def __init__(self, karakter: str, en: int, boy: int, alfa, taban_y: float, x_yukseklik: float, sayfa: int = 0,
                  giris: BagNoktasi | None = None, cikis: BagNoktasi | None = None):
@@ -78,6 +78,8 @@ class Glif:
         self.taban_y = float(np.float32(taban_y))
         self.x_yukseklik = float(np.float32(x_yukseklik))
         self.sayfa = int(sayfa)
+        # Yalnızca ayrıştırma sırasında: (satır no, sol, üst) işlenen sayfa görüntüsünde. Profile yazılmaz (kör test).
+        self.konum = None
         self.giris = giris
         self.cikis = cikis
         self._aralik = None

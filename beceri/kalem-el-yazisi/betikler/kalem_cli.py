@@ -365,10 +365,20 @@ def komut_kor_test(a):
 
     from kalem import kor_test
 
-    b = _profil_oku(a.profil)
+    if a.ayni_sayfa and a.profil:
+        _hata("--ayni-sayfa ile --profil birlikte verilmez: profil fotoğraftan kurulur.")
+    if not a.ayni_sayfa and not a.profil:
+        _hata("--profil ya da --ayni-sayfa gerekli.")
+    b = None if a.ayni_sayfa else _profil_oku(a.profil)
     metin = _metin(a)
+    secim = None
+    if a.satirlar:
+        try:
+            secim = [int(x) - 1 for x in a.satirlar.split(",") if x.strip()]
+        except ValueError:
+            _hata("--satirlar virgülle ayrılmış satır numaraları olmalı, ör. 1,2,7")
     try:
-        liste = kor_test.hazirla(b, Image.open(a.foto), metin, a.tohum)
+        liste = kor_test.hazirla(b, Image.open(a.foto), metin, a.tohum, secim)
         kor_test.pdf_yaz(liste, a.cikis, a.anahtar)
     except kor_test.KorTestHatasi as e:
         _hata(str(e))
@@ -462,7 +472,10 @@ def main(argv=None):
     ck.set_defaults(f=komut_cikar)
 
     kt = alt.add_parser("kor-test", help="gerçek ve üretilmiş satırları karışık bir PDF'e koyar; cevap anahtarı ayrı dosyada")
-    kt.add_argument("--profil", required=True)
+    kt.add_argument("--profil")
+    kt.add_argument("--ayni-sayfa", action="store_true",
+                    help="profili bu fotoğraftan kur; her satır, o satır dışarıda bırakılmış profille yazılır")
+    kt.add_argument("--satirlar", help="teste girecek satırlar (1'den başlar), ör. 1,2,7,8")
     kt.add_argument("--foto", required=True, help="kişinin gerçek el yazısı sayfasının fotoğrafı")
     kt.add_argument("--metin")
     kt.add_argument("--metin-dosyasi", help="fotoğrafta yazılı metin, satır satır (aynı satırlar Kalem'le de yazılır)")

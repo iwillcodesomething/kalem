@@ -104,6 +104,12 @@ def gercek_satirlar(foto: Image.Image, satirlar: list[str]) -> list[np.ndarray]:
         else:
             birlesik.append([a, b])
     if len(birlesik) != len(satirlar):
+        # Kareli ya da çizgili kâğıtta kâğıdın kendi çizgileri de satır sayılır: satırlar o zaman Kalem'in kestiği
+        # harflerden, sayfadaki yerlerine konarak kurulur (yalnızca yazının mürekkebi, kâğıt çizgisi yok).
+        try:
+            return harflerden_satirlar(foto, satirlar)
+        except KorTestHatasi:
+            pass
         raise KorTestHatasi(
             f"Fotoğrafta {len(birlesik)} satır bulundu ama metinde {len(satirlar)} satır var. Metni fotoğraftaki "
             "satır düzeniyle aynı yaz ya da yalnızca yazı alanını içeren bir fotoğraf kullan.")
@@ -114,6 +120,60 @@ def gercek_satirlar(foto: Image.Image, satirlar: list[str]) -> list[np.ndarray]:
         if parca is None:
             raise KorTestHatasi("Bir satır boş çıktı; fotoğrafı daha net çek.")
         cikis.append(parca)
+    return cikis
+
+
+def _ayristir(foto: Image.Image, satirlar: list[str]):
+    from . import ayristirici
+    g, rapor = fotograf.hazirla(foto)
+    if rapor.hata:
+        raise KorTestHatasi(rapor.hata)
+    s = ayristirici.ayristir(g, "\n".join(satirlar))
+    if s.bulunan_satir_sayisi is not None and s.bulunan_satir_sayisi != len(satirlar):
+        raise KorTestHatasi(f"Fotoğrafta {s.bulunan_satir_sayisi} yazı satırı bulundu ama metinde {len(satirlar)} satır var.")
+    if len(s.satirlar) != len(satirlar) or not all(r.basarili for r in s.satirlar):
+        eksik = [r.sira for r in s.satirlar if not r.basarili]
+        raise KorTestHatasi(f"Fotoğraftaki satırlar metinle eşlenemedi (eşlenemeyen satırlar: {eksik}).")
+    return s
+
+
+def harflerden_satirlar(foto: Image.Image, satirlar: list[str]) -> list[np.ndarray]:
+    """Her satırı, Kalem'in o satırdan kestiği harfleri sayfadaki yerlerine koyarak kurar (mürekkep yoğunluğu)."""
+    s = _ayristir(foto, satirlar)
+    cikis = []
+    for ji in range(len(satirlar)):
+        harfler = [g for g in s.glifler if g.konum is not None and g.konum[0] == ji]
+        if not harfler:
+            raise KorTestHatasi(f"{ji + 1}. satırda harf kesilemedi.")
+        x0 = min(g.konum[1] for g in harfler); y0 = min(g.konum[2] for g in harfler)
+        x1 = max(g.konum[1] + g.en for g in harfler); y1 = max(g.konum[2] + g.boy for g in harfler)
+        tuval = np.zeros((y1 - y0, x1 - x0), np.float64)
+        for g in harfler:
+            x, y = g.konum[1] - x0, g.konum[2] - y0
+            tuval[y:y + g.boy, x:x + g.en] = np.maximum(tuval[y:y + g.boy, x:x + g.en], g.alfa / 255.0)
+        parca = _kirp(tuval)
+        if parca is None:
+            raise KorTestHatasi(f"{ji + 1}. satır boş çıktı.")
+        cikis.append(parca)
+    return cikis
+
+
+def ayni_sayfa_profilleri(foto: Image.Image, satirlar: list[str], secim: list[int]) -> dict[int, HarfBankasi]:
+    """Profil aynı sayfadan çıkarılacaksa: her seçilen satır için o satır dışarıda bırakılarak kurulan profil.
+    Böylece üretilen satır, gerçek satırdaki yazılışın kopyası olamaz."""
+    from . import stil as stl
+    from .banka import Onay
+    s = _ayristir(foto, satirlar)
+    cikis = {}
+    for ji in secim:
+        b = HarfBankasi("kor-test", Onay("KENDI_YAZIM", "kor-test", 0))
+        b.ekle([g for g in s.glifler if g.konum is not None and g.konum[0] != ji])
+        if s.stil_olcumu.satirlar:
+            b.stil = stl.birlestir([s.stil_olcumu])
+        eksik = sorted({c for c in satirlar[ji].replace(" ", "") if c not in b.glifler})
+        if eksik:
+            raise KorTestHatasi(f"{ji + 1}. satırdaki {''.join(eksik)} sayfada başka yerde yok; bu satırı seçme.")
+        cikis[ji] = b
     return cikis
 
 
@@ -129,16 +189,23 @@ def uretilmis_satir(banka: HarfBankasi, metin: str, tohum: int) -> np.ndarray:
     return parca
 
 
-def hazirla(banka: HarfBankasi, foto: Image.Image, metin: str, tohum: int = 1) -> list[Satir]:
+def hazirla(banka: HarfBankasi | None, foto: Image.Image, metin: str, tohum: int = 1,
+            secim: list[int] | None = None) -> list[Satir]:
+    """banka None ise profil aynı fotoğraftan, her satır için o satır dışarıda bırakılarak kurulur.
+    secim: teste girecek satırların 0'dan başlayan sırası (yoksa hepsi)."""
     satirlar = [s.strip() for s in metin.replace("\r", "").split("\n") if s.strip()]
     for s in satirlar:
         hata = korumalar.metin_uygun_mu(s)
         if hata:
             raise KorTestHatasi(hata)
+    secim = list(range(len(satirlar))) if secim is None else secim
+    if any(not 0 <= i < len(satirlar) for i in secim):
+        raise KorTestHatasi(f"Satır numaraları 1–{len(satirlar)} arasında olmalı.")
     gercek = gercek_satirlar(foto, satirlar)
-    liste = [Satir(m, True, _ayni_boy(_alfadan(a))) for m, a in zip(satirlar, gercek)]
-    liste += [Satir(m, False, _ayni_boy(_alfadan(uretilmis_satir(banka, m, tohum + i))))
-              for i, m in enumerate(satirlar)]
+    profiller = ayni_sayfa_profilleri(foto, satirlar, secim) if banka is None else {i: banka for i in secim}
+    liste = [Satir(satirlar[i], True, _ayni_boy(_alfadan(gercek[i]))) for i in secim]
+    liste += [Satir(satirlar[i], False, _ayni_boy(_alfadan(uretilmis_satir(profiller[i], satirlar[i], tohum + k))))
+              for k, i in enumerate(secim)]
     random.Random(tohum).shuffle(liste)
     return liste
 

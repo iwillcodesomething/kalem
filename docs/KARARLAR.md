@@ -636,3 +636,14 @@ Kotlin–Python eşliği 18/18 (eşlik denetimi Python tarafında bir değişken
   tohum): ortalama |z| 0,46 → 0,42, en büyük |z| 1,4 → 1,2 (harf boşluğu); satır aralığı z −1,4 → −0,4. Göreli
   farkların ortalaması %4,8 → %5,8 (harf boşluğu %1 → %4, satır başı %10 → %14; ikisi de sapma içinde). 2.2.0
   ölçütleri tutmaya devam ediyor.
+
+## K-42 — Yazı tiplerinde satır başı oynaması ölçüm gürültüsü (26 Aralık 2026)
+
+- Soru: Patrick Hand'in yazma davranışı farkı neden %28 (öbürleri %12–14)? Farkın çoğu tek özellikten: satır başı
+  oynaması (gerçek 0,075, öğrenilen 0,35, üretilen 0,27).
+- Bulgu: sahte yazarların hepsinde satır başı aynı biçimde oynar (110 + U(0, 20) piksel, sapması ≈ 0,15–0,2 x
+  yüksekliği). Ölçülen değerler 6–12 satırdan çıktığı için 0,07 ile 0,37 arasında dağılıyor; Patrick'in doğal yazı
+  sayfasında 4. ve 5. satırlar rastlantıyla sağa düşmüş. Yazı tipinin sol boşluğunu düzeltmek de (denendi, geri
+  alındı) bu dağılımı değiştirmedi; ölçümleri yalnızca karıştırdı (Kalam %14 → %10, Patrick %28 → %41).
+- Karar: kodda değişiklik yok. Yazı tiplerinin V2 tablosundaki satır başı satırı tek sayfalık ve gürültülü; benzerlik
+  kararları Ekrem'in sayfasındaki 20 tohumlu z ölçümüyle verilir (orada satır başı z +0,4).

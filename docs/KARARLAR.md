@@ -623,3 +623,16 @@ Kotlin–Python eşliği 18/18 (eşlik denetimi Python tarafında bir değişken
   2.3 için aday ölçüt, Ekrem'in gerçek bitişik sayfası ölçülmeden önce sabitlendi: o sayfada bağ dönüş farkı, aynı
   sayfanın harf + yükseklik tabanına en çok 1° uzak. Çifte özgü bellek Ekrem'in gerçek bitişik sayfası gelince onunla denenecek: gerçek
   bir kişinin bağları hangi gruba benziyor, o sayfa gösterir.
+
+## K-41 — Hale ölçümünde keskin kenar payı (26 Aralık 2026)
+
+- Sorun: K-38'den sonra Kalam yazı tipinin yazma davranışı farkı %13,6 → %16,6'ya çıktı. Nedeni: yazı tiplerinin
+  keskin sayfalarında kenar yumuşatması (≈ 1 piksel) hale sayılıyor, oran 1,03–1,04 çıkıyordu. Harfler küçülünce
+  bütün aralıklar x yüksekliğine göre ≈ %3,5 açılıyordu (Kalam'da satır aralığı 3,63 → 3,76, gerçek 3,60). Ekrem'in
+  sayfasında da satır aralığı aynı nedenle 3,60'a çıkıp z = −1,4 olmuştu.
+- Karar: hale boyundan 1 piksel düşülür (keskin kenarın kendi yumuşatması). Yazı tiplerinde oran 1'e iner;
+  Ekrem'in fotoğraf halesi kalır. Kotlin ve Python aynı.
+- Sonuç: yazı tipleri 2.1 değerlerine döndü (Caveat %12,2, Kalam %13,6, Patrick Hand %28,3). Ekrem'in sayfası (20
+  tohum): ortalama |z| 0,46 → 0,42, en büyük |z| 1,4 → 1,2 (harf boşluğu); satır aralığı z −1,4 → −0,4. Göreli
+  farkların ortalaması %4,8 → %5,8 (harf boşluğu %1 → %4, satır başı %10 → %14; ikisi de sapma içinde). 2.2.0
+  ölçütleri tutmaya devam ediyor.

@@ -122,6 +122,8 @@ object Yazici {
     private const val X_HARFLERI_HALE = "acemnorsuvwxz"
     /** Temiz çizimde ayrıştırıcının mürekkep saydığı en açık ton (≈ %8 koyuluk farkı, mavi mürekkep). */
     internal const val HALE_ESIGI = 27
+    /** Keskin bir kenarın kendi yumuşatması (≈ 1 piksel) hale sayılmaz (K-41). */
+    internal const val HALE_KENAR = 1f
 
     internal fun haleOrani(glifler: Map<Char, List<Glif>>): Float {
         val oranlar = ArrayList<Float>()
@@ -132,7 +134,7 @@ object Yazici {
                 for (x in 0 until g.en) if ((g.alfa[y * g.en + x].toInt() and 255) > HALE_ESIGI) { dolu = true; break }
                 if (dolu) { if (ust < 0) ust = y; alt = y }
             }
-            if (ust >= 0 && g.xYukseklik > 0f) oranlar.add((alt - ust + 1) / g.xYukseklik)
+            if (ust >= 0 && g.xYukseklik > 0f) oranlar.add((alt - ust + 1 - HALE_KENAR) / g.xYukseklik)
         }
         if (oranlar.size < 3) return 1f
         oranlar.sort()

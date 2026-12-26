@@ -357,6 +357,10 @@ Harf çeşitlemesi ("Yeni yazılışlar", sayfa kendi içinde yarıya bölünere
 | 2.1 ayarı (sınır %60, kat 1,0) | 0.839 | 90% | 94% |
 | 2.2 ayarı (sınır %30, kat 0,5, ton eşleme) | 0.926 | 99% | 98% |
 
+K-41 (dal `surum-2-3`, hale ölçümünde 1 piksel kenar payı) ile aynı ölçüm: harf boşluğu 0,963 ± 0,032 (z +1,2),
+boşluk oynaması 0,285 (0,0), taban 0,136 (+0,3), eğim 0,850 (−0,2), satır aralığı 3,471 ± 0,180 (−0,4), satır başı
+0,958 (+0,4); ortalama |z| 0,42, göreli fark %5,8. Yazı tipleri 2.1 değerlerinde (Kalam %13,6).
+
 2.1 ayarı yenilikte gerçeğe yakın görünse de harfleri gözle görülür biçimde büküyordu; 2.2 ayarı harfin biçimini
 koruyor. Bağ dönüş farkı (bitişik yazı tipleri) 14,5°. Gözle ayırt edilip edilemediği Ekrem'in kör testiyle
 ölçülecek.

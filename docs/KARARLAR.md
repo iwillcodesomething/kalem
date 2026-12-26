@@ -586,3 +586,18 @@ Kotlin–Python eşliği 18/18 (eşlik denetimi Python tarafında bir değişken
   (yazıcının harfleri dizdiği temel). Ekrem'in sayfasında harf boşluğu z'si +2,0'a indi ama yazı tiplerinde Kalam
   %9 → %15 kötüleşti. Kalan farkın büyük kısmı ölçümün kendisinden: temiz çizimde harf kutuları fotoğraftakinden
   %5–7 yüksek ölçülüyor, aralık x yüksekliğine bölündüğü için dar görünüyor.
+
+## K-38 — Harf boyu kenar halesine göre (26 Aralık 2026)
+
+- Sorun: Ekrem'in sayfasıyla yazılan çıktıda yalnızca harf boşluğu istatistik olarak ayırt ediliyordu (z = +2,7;
+  üretilen %9 dar); taban ve satır aralığı da hep aynı yönde, daha küçük farklarla sapıyordu. Neden: x yüksekliği
+  fotoğrafta bağlı mürekkep parçasının boyundan ölçülüyor, kesilen harf ise kenar halesini de taşıyor (x harflerinin
+  halesiyle boyu x yüksekliğinin ≈ 1,10 katı). Harf x yüksekliğine göre büyütülünce hale de büyüyor; harfler
+  aralıklara ve satıra göre ≈ %7 iri çiziliyordu.
+- Karar: harfler, x harflerinin hale dahil boyunun (ayrıştırıcının temiz çizimde mürekkep saydığı en açık ton, alfa
+  > 27) x yüksekliğine oranının ortancasına bölünür (1–1,15 arası). Kotlin ve Python aynı.
+- Sonuç (Ekrem'in sayfası, 20 tohum): yazma davranışı farkı %7,0 → %4,8; harf boşluğu z +2,7 → −0,4, taban +0,5 →
+  −0,1; en büyük |z| satır aralığında 1,4; ortalama |z| 0,79 → 0,46 (2.2.0 ölçütü tuttu). Yazı tiplerinin keskin
+  sayfalarında hale küçük (1,03–1,05): Caveat %12 → %11, Patrick Hand %28 → %27, Kalam %14 → %17 (geriledi).
+- Bağ biçimi (aynı sürümde denendi): bağın iki ucunun yönünü küçültmek (λ) ya da başka komşu sayıları dönüş farkını
+  14,5°'nin altına indirmedi; ölçüt (≤ 11°) tutmadı. Gerçek bitişik sayfa gelince yeniden ölçülecek.

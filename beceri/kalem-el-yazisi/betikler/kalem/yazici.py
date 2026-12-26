@@ -118,6 +118,25 @@ YENI_YAZILIS_KATI = F32(0.5)  # üretilen yazılışın kaynaktan uzaklığı: i
 _model_onbellegi: dict = {}
 
 
+HALE_DUZELT = True  # K-38
+HALE_ESIGI = 27
+_X_HARFLERI_HALE = "acemnorsuvwxz"
+
+
+def hale_orani(glifler: dict) -> float:
+    """Harfin kenar halesiyle görünen boyunun x yüksekliğine oranı (x harfleri, ortanca; K-38, Kotlin ile aynı)."""
+    oranlar = []
+    for c in _X_HARFLERI_HALE:
+        for g in glifler.get(c, []):
+            satirlar = np.nonzero((np.asarray(g.alfa) > HALE_ESIGI).any(axis=1))[0]
+            if satirlar.size and g.x_yukseklik > 0:
+                oranlar.append(float(F32(int(satirlar[-1]) - int(satirlar[0]) + 1) / F32(g.x_yukseklik)))
+    if len(oranlar) < 3:
+        return 1.0
+    oranlar.sort()
+    return min(1.15, max(1.0, oranlar[len(oranlar) // 2]))
+
+
 def model_al(banka: HarfBankasi, glifler=None):
     """Profilin V4 modeli; profil değişmedikçe bir kez eğitilir."""
     from . import model as mdl
@@ -153,6 +172,7 @@ def yaz(banka: HarfBankasi, metin: str, ayar: YaziAyari | None = None) -> YaziSo
     yedek: list[str] = []
     son_secim: dict[str, int] = {}
     model = model_al(banka, glifler) if ayar.yeni_yazilislar else None
+    hale = hale_orani(glifler) if HALE_DUZELT else 1.0
 
     def gauss() -> float:
         # Box–Muller; uçları kırpılmış.
@@ -220,7 +240,7 @@ def yaz(banka: HarfBankasi, metin: str, ayar: YaziAyari | None = None) -> YaziSo
             return _Yerlesim(None, c, 1.0, 0.0, 0.0, 1.0, 0.55 * xh, 0.0)
         # Stil varsa: harfin her yazılışı zaten kendi eğimini ve boyunu taşır, yapay oynama azaltılır;
         # taban oynaması ölçülen değerden gelir.
-        olcek = xh / g.x_yukseklik * ek * (1 + (0.02 if st is not None else 0.035) * d * gauss())
+        olcek = xh / (g.x_yukseklik * hale) * ek * (1 + (0.02 if st is not None else 0.035) * d * gauss())
         aci = (0.5 if st is not None else 1.3) * d * gauss()
         dy = (st.taban_sapma if st is not None else 0.05) * d * xh * gauss()
         baski = min(1.0, max(0.75, 0.93 + 0.05 * d * gauss()))

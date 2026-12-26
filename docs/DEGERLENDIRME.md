@@ -332,19 +332,21 @@ düğümün bölgesini yeniden büküyor; çıkan model önceki ile bit bit ayn�
 177 çift, 10 bileşen, Kotlin = Python). Python'da aynı yöntem ≈1,5 kat hızlandırıyor (numpy küçük dilimlerde
 pahalı).
 
-## 2.2.0 benzerlik: Ekrem'in gerçek sayfası (K-37)
+## 2.2.0 benzerlik: Ekrem'in gerçek sayfası (K-37, K-38)
 
-`./gradlew :core:benzerlik -Pfoto=gercek-ornekler/ekrem-1.jpg` (fotoğraf depoda değil). Yazma davranışı, 20 tohum:
+`./gradlew :core:benzerlik -Pfoto=gercek-ornekler/ekrem-1.jpg` (fotoğraf depoda değil). Yazma davranışı, 20 tohum.
+z = (gerçek − üretilen ortalaması) / üretilen sayfalar arası sapma; |z| ≤ 1,5 gerçek değerin üretilenlerin
+dağılımında durduğunu gösterir.
 
-| Özellik (x yüksekliği cinsinden) | Gerçek | Üretilen (ortalama ± sapma) | Göreli fark | z |
-|---|---|---|---|---|
-| Kelime/harf boşluğu | 1.000 | 0.907 ± 0.035 | 9% | +2.7 |
-| Boşluk oynaması | 0.285 | 0.274 ± 0.019 | 4% | +0.5 |
-| Taban oynaması | 0.143 | 0.132 ± 0.023 | 8% | +0.5 |
-| Satır eğimi oynaması (°) | 0.776 | 0.776 ± 0.295 | 0% | +0.0 |
-| Satır aralığı | 3.402 | 3.313 ± 0.174 | 3% | +0.5 |
-| Satır başı oynaması | 1.115 | 0.909 ± 0.380 | 18% | +0.5 |
-| **Ortalama** | | | **7.0%** | **0.79** |
+| Özellik (x yüksekliği cinsinden) | Gerçek | 2.1 (z) | 2.2: ortalama ± sapma | Göreli fark | z |
+|---|---|---|---|---|---|
+| Kelime/harf boşluğu | 1.000 | 0.907 (+2.7) | 1.012 ± 0.032 | 1% | -0.4 |
+| Boşluk oynaması | 0.285 | 0.274 (+0.5) | 0.294 ± 0.023 | 3% | -0.4 |
+| Taban oynaması | 0.143 | 0.132 (+0.5) | 0.144 ± 0.017 | 1% | -0.1 |
+| Satır eğimi oynaması (°) | 0.776 | 0.776 (+0.0) | 0.838 ± 0.298 | 8% | -0.2 |
+| Satır aralığı | 3.402 | 3.313 (+0.5) | 3.597 ± 0.139 | 6% | -1.4 |
+| Satır başı oynaması | 1.115 | 0.909 (+0.5) | 1.008 ± 0.410 | 10% | +0.3 |
+| **Ortalama** | | %7,0 (0,79) | | **%4,8** | **0,46** |
 
 Harf çeşitlemesi ("Yeni yazılışlar", sayfa kendi içinde yarıya bölünerek, 580 karşılaştırma):
 
@@ -356,4 +358,5 @@ Harf çeşitlemesi ("Yeni yazılışlar", sayfa kendi içinde yarıya bölünere
 | 2.2 ayarı (sınır %30, kat 0,5, ton eşleme) | 0.926 | 99% | 98% |
 
 2.1 ayarı yenilikte gerçeğe yakın görünse de harfleri gözle görülür biçimde büküyordu; 2.2 ayarı harfin biçimini
-koruyor. Gözle ayırt edilip edilemediği Ekrem'in kör testiyle ölçülecek.
+koruyor. Bağ dönüş farkı (bitişik yazı tipleri) 14,5°. Gözle ayırt edilip edilemediği Ekrem'in kör testiyle
+ölçülecek.

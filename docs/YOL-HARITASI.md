@@ -31,9 +31,13 @@ göreli farkı gürültüyü ölçüyordu, yenilik ise harfleri bükerek "tuttur
 |---|---|---|---|
 | Yazma davranışı | Örnek sayfa metni 20 tohumla yazılır, yeniden ayrıştırılır; aralık, boşluk oynaması, taban, satır eğimi, satır aralığı, satır başı gerçek sayfayla karşılaştırılır. Gerçek değer tek sayfanın (10 satır) ölçümü olduğu için asıl ölçüt, gerçek değerin üretilen 20 sayfanın dağılımında nerede durduğu: z = (gerçek − ortalama) / sapma | göreli fark %7,0; harf boşluğu z = +2,7, öbürleri ≤ 0,6; ortalama \|z\| 0,79 | her özellikte \|z\| ≤ 1,5, ortalama \|z\| ≤ 1 |
 | Harf çeşitlemesi | Sayfa yarıya bölünür; "Yeni yazılışlar"ın ürettiği harfler, hiç görülmemiş gerçek yazılışlarla karşılaştırılır (K-35). Biçim korunumu: üretilen harfin koyu mürekkebinin parça ve delik sayısı kaynağınkiyle aynı mı; okunurluk: en benzer harf aynı harf mi; artı gözle denetim. Yenilik (görülmüş yazılışa benzerlik) yalnızca raporlanır (K-37) | biçim %94, okunurluk %90, harflerde gözle görülen bükülme ve bulanıklık | biçim ≥ %97, okunurluk ≥ %95, gözle bozulma yok |
-| Kişiye özgü bağ biçimi | Bitişik yazı tiplerinde bağ çizgisinin uçlar arası dönüş farkı (K-30, K-32); gerçek bitişik sayfa gelince onunla | 14,0° | ≤ 11° |
+| Kişiye özgü bağ biçimi | Bitişik yazı tiplerinde bağ çizgisinin uçlar arası dönüş farkı (K-30, K-32); gerçek bitişik sayfa gelince onunla | 14,5° | ≤ 11° |
 | Kör test | Ekrem'e gerçek ve üretilmiş satırlar karışık verilir (satır dışarıda bırakılarak üretilir); karışma = gerçek sanılan üretilmiş satır oranı | bekliyor (paket hazır) | ≥ %40 (yayın kararı Ekrem'in) |
 | Gerileme yok | Bitişik denetim metni, gerçek sayfa harf kesimi, Kotlin–Python eşliği, emülatör | %93,2; 142/142; 20/20 | aynı ya da daha iyi |
+
+Dal `surum-2-2` (26 Aralık): yazma davranışı ortalama |z| 0,46, en büyük 1,4 (tuttu, K-38); harf çeşitlemesi biçim
+%98, okunurluk %99, gözle bozulma yok (tuttu, K-37); bağ 14,5° (tutmadı); kör test bekliyor (paket hazır);
+gerileme yok (%93,2; 142/142; 20/20; emülatör CI'da).
 
 ## Yapay zekâ becerisi ve PDF (yan iz)
 

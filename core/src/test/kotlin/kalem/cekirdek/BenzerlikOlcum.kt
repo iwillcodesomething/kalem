@@ -24,10 +24,20 @@ fun main(args: Array<String>) {
     val tohum = (System.getProperty("kalem.tohum") ?: "20").toLong()
     val uretilen = StilKarsilastirma.uretilenStiller(b, OrnekMetin.METIN, true, 1L..tohum)
     val ort = StilKarsilastirma.ortalama(gercek, uretilen)
+    // Gerçek değer tek bir sayfanın ölçümü (10 satır): kendisi de oynak. Bu yüzden asıl ölçüt, gerçek değerin
+    // üretilen sayfaların dağılımında nerede durduğu: z = (gerçek − üretilen ortalaması) / üretilen sayfalar arası sapma.
+    val tek = uretilen.map { StilKarsilastirma.ozellikler(gercek, it) }
     val sb = StringBuilder("Gerçek sayfa: ${s.glifler.size} harf, ${s.basariliSatir} satır; $tohum tohum.\n\n")
-    sb.append("| Özellik (x yüksekliği cinsinden) | Gerçek | Üretilen | Fark |\n|---|---|---|---|\n")
-    for (o in ort) sb.append("| ${o.ad} | %.3f | %.3f | %.0f%% |\n".format(o.gercek, o.uretilen, 100 * o.fark))
-    sb.append("| **Ortalama göreli fark** | | | **%.1f%%** |\n".format(100 * StilKarsilastirma.ortalamaFark(ort)))
+    sb.append("| Özellik (x yüksekliği cinsinden) | Gerçek | Üretilen (ortalama ± sapma) | Göreli fark | z |\n|---|---|---|---|---|\n")
+    val zler = ArrayList<Double>()
+    for ((i, o) in ort.withIndex()) {
+        val v = tek.map { it[i].uretilen.toDouble() }
+        val sd = Stil.std(v.map { it.toFloat() }).toDouble().coerceAtLeast(1e-6)
+        val z = (o.gercek - v.average()) / sd
+        zler.add(kotlin.math.abs(z))
+        sb.append("| ${o.ad} | %.3f | %.3f ± %.3f | %.0f%% | %+.1f |\n".format(o.gercek, o.uretilen, sd, 100 * o.fark, z))
+    }
+    sb.append("| **Ortalama** | | | **%.1f%%** | **%.2f** |\n".format(100 * StilKarsilastirma.ortalamaFark(ort), zler.average()))
     sb.append(gercekSayfaDogrulama(Kalite.kullanilacaklar(b), katlar = listOf(Yazici.YENI_YAZILIS_KATI)))
     println(sb)
 }

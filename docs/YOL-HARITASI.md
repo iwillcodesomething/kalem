@@ -24,12 +24,13 @@ Her sürüm kendi dalında geliştirilir, taslak PR açılır; ana dala Ekrem'in
 Ana soru: üretilen yazı, kişinin gerçek sayfasıyla yan yana konunca ondan ayırt edilebiliyor mu? Küçük cila yerine
 bu benzerliği ölçülebilir biçimde artıran işler yapılır. Ölçüm Ekrem'in gerçek sayfasıyla (depoda değil) yapılır:
 `./gradlew :core:benzerlik -Pfoto=...` ve kör test (`kor-test --ayni-sayfa`). Ölçütler işe başlamadan yazıldı
-(26 Aralık 2026); başlangıç değerleri 2.1.0'da ölçüldü.
+(26 Aralık 2026); başlangıç değerleri 2.1.0'da ölçüldü. İlk iki satırın ölçütü ilk ölçümden sonra değişti: tek sayfanın
+göreli farkı gürültüyü ölçüyordu, yenilik ise harfleri bükerek "tutturulabiliyordu" (K-37).
 
 | Ölçüt | Nasıl ölçülür | 2.1.0 | Kabul |
 |---|---|---|---|
-| Yazma davranışı farkı | Örnek sayfa metni 20 tohumla yazılır, yeniden ayrıştırılır; aralık, boşluk oynaması, taban, satır eğimi, satır aralığı, satır başı gerçek sayfayla karşılaştırılır (göreli fark ortalaması) | %7,0 (satır başı %18, harf boşluğu %9, taban %8) | ≤ %4 ve hiçbir özellik > %10 |
-| Harf çeşitlemesi | Sayfa yarıya bölünür; "Yeni yazılışlar"ın ürettiği harflerin, görülmüş yazılışlara benzerliği (yenilik) hiç görülmemiş gerçek yazılışlarınkiyle karşılaştırılır; okunurluk = en benzer harf aynı harf mi (K-35) | yenilik 0,848 (gerçek 0,816), okunurluk %91 (gerçek %82) | yenilik gerçeğe ±0,015 içinde, okunurluk ≥ %85 |
+| Yazma davranışı | Örnek sayfa metni 20 tohumla yazılır, yeniden ayrıştırılır; aralık, boşluk oynaması, taban, satır eğimi, satır aralığı, satır başı gerçek sayfayla karşılaştırılır. Gerçek değer tek sayfanın (10 satır) ölçümü olduğu için asıl ölçüt, gerçek değerin üretilen 20 sayfanın dağılımında nerede durduğu: z = (gerçek − ortalama) / sapma | göreli fark %7,0; harf boşluğu z = +2,7, öbürleri ≤ 0,6; ortalama \|z\| 0,79 | her özellikte \|z\| ≤ 1,5, ortalama \|z\| ≤ 1 |
+| Harf çeşitlemesi | Sayfa yarıya bölünür; "Yeni yazılışlar"ın ürettiği harfler, hiç görülmemiş gerçek yazılışlarla karşılaştırılır (K-35). Biçim korunumu: üretilen harfin koyu mürekkebinin parça ve delik sayısı kaynağınkiyle aynı mı; okunurluk: en benzer harf aynı harf mi; artı gözle denetim. Yenilik (görülmüş yazılışa benzerlik) yalnızca raporlanır (K-37) | biçim %94, okunurluk %90, harflerde gözle görülen bükülme ve bulanıklık | biçim ≥ %97, okunurluk ≥ %95, gözle bozulma yok |
 | Kişiye özgü bağ biçimi | Bitişik yazı tiplerinde bağ çizgisinin uçlar arası dönüş farkı (K-30, K-32); gerçek bitişik sayfa gelince onunla | 14,0° | ≤ 11° |
 | Kör test | Ekrem'e gerçek ve üretilmiş satırlar karışık verilir (satır dışarıda bırakılarak üretilir); karışma = gerçek sanılan üretilmiş satır oranı | bekliyor (paket hazır) | ≥ %40 (yayın kararı Ekrem'in) |
 | Gerileme yok | Bitişik denetim metni, gerçek sayfa harf kesimi, Kotlin–Python eşliği, emülatör | %93,2; 142/142; 20/20 | aynı ya da daha iyi |

@@ -43,8 +43,10 @@ class YazilisModeli(
         const val EN_COK_CIFT = 360
         /** Hizalama sonrası benzerlik bundan düşükse iki yazılış farklı biçim sayılır (ör. iki ayrı "a" yazılışı). */
         const val ESIK = 0.7
-        /** Komşu düğümlerin kayma farkı en çok düğüm aralığının bu oranı (katlanma olmasın; K-35'te 0,3 → 0,6). */
-        internal var KATLANMA_SINIRI = System.getProperty("kalem.katlanma")?.toDouble() ?: 0.6
+        /** Komşu düğümlerin kayma farkı en çok düğüm aralığının bu oranı (katlanma olmasın; K-35'te 0,6 yapıldı, K-38'de 0,3'e döndü). */
+        /** K-38: bükülen harfin tonları kaynağınkine eşlenir. */
+        internal var TON_ESLE = System.getProperty("kalem.tonEslemesiz") == null
+        internal var KATLANMA_SINIRI = System.getProperty("kalem.katlanma")?.toDouble() ?: 0.3
         const val EN_COK_BILESEN = 10
         /** Kanonik görüntünün 3×3 bulanıklaştırılmış toplam ölçeği (0..[TAM]). */
         private const val TAM = 255 * 9 * 16
@@ -253,7 +255,7 @@ class YazilisModeli(
             val e = bilesenler[k]
             for (i in 0 until PARAM) d[i] += a * e[i]
         }
-        // Katlanma olmasın: komşu iki düğümün kayma farkı düğüm aralığının %60'ını geçerse bükülme küçültülür
+        // Katlanma olmasın: komşu iki düğümün kayma farkı düğüm aralığının %30'unu geçerse bükülme küçültülür
         // (yoksa çizgi kendi üstüne katlanıp ikizlenir).
         var enCok = 0.0
         for (j in 0 until G) for (i in 0 until G) for (k in 0..1) {
@@ -267,6 +269,32 @@ class YazilisModeli(
     }
 
     /** Glifi verilen bükülmeyle (kanonik piksel cinsinden düğüm kaymaları) yeni bir yazılışa çevirir. */
+    /**
+     * Bükülen harf iki kez ara değerlendiği (bükme, sonra çizim) için yumuşar: kenarları bulanıklaşır, çizgisi
+     * kalınlaşır ve sayfada "hayalet" gibi durur. Bükülmüş görüntünün tonları, kaynak harfin ton dağılımına sıra
+     * eşlemesiyle geri getirilir (K-38): en koyu piksel en koyu tona, ... ; kaynakta mürekkep kaç pikselse çıktıda da o
+     * kadar piksel mürekkep kalır. Yalnızca tamsayı sayımlar (Python ile bit bit aynı).
+     */
+    internal fun tonEsle(kaynak: ByteArray, hedef: ByteArray) {
+        val ck = IntArray(256); val ch = IntArray(256)
+        for (b in kaynak) ck[b.toInt() and 255]++
+        for (b in hedef) ch[b.toInt() and 255]++
+        val murekkep = kaynak.size - ck[0]
+        val harita = IntArray(256)
+        var r = 0 // hedefte bu değerden koyu piksel sayısı
+        var u = 255; var ustu = 0 // kaynakta u'dan koyu piksel sayısı
+        for (v in 255 downTo 1) {
+            if (ch[v] == 0) continue
+            val orta = r + ch[v] / 2
+            harita[v] = if (orta >= murekkep) 0 else {
+                while (ustu + ck[u] <= orta) { ustu += ck[u]; u-- }
+                u
+            }
+            r += ch[v]
+        }
+        for (i in hedef.indices) hedef[i] = harita[hedef[i].toInt() and 255].toByte()
+    }
+
     fun uret(g: Glif, d: FloatArray): Glif {
         val s = XH / g.xYukseklik
         val ar = g.murekkepAraligi
@@ -299,6 +327,7 @@ class YazilisModeli(
                 p(x0, y0 + 1) * (1f - fx) * fy + p(x0 + 1, y0 + 1) * fx * fy
             alfa[y * en + x] = floor(t + 0.5f).toInt().coerceIn(0, 255).toByte()
         }
+        if (TON_ESLE) tonEsle(g.alfa, alfa)
         // Bağ noktası çıktıda, kaynağı o nokta olan yere taşınır: p' ≈ p - d(p).
         fun tasi(b: BagNoktasi?): BagNoktasi? = b?.let {
             val k = kayma(it.x, it.y)

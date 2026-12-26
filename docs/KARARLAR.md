@@ -563,3 +563,26 @@ karakterden karaktere değiştiği için satır başı olduğundan oynak ölçü
 
 **Sonuç:** Kalam yazma davranışı farkı %15 → %9; Caveat %11 → %12 (ölçüm oynaması), Patrick Hand değişmedi.
 Kotlin–Python eşliği 18/18 (eşlik denetimi Python tarafında bir değişken çakışmasını yakaladı, düzeltildi).
+
+## K-37 — Yeni yazılışlarda bulanıklık ve fazla bükme; 2.2.0 benzerlik ölçümü (26 Aralık 2026)
+
+- Ölçüm: `./gradlew :core:benzerlik -Pfoto=...` Ekrem'in gerçek sayfasında yazma davranışını (20 tohum) ve harf
+  çeşitlemesini (K-35 yarı bölmesi) ölçer.
+- Sorun 1 — bulanıklık: bükülen harf iki kez ara değerleniyor (bükme, sonra çizim); kenarlar yumuşuyor, çizgi
+  kalınlaşıyor, harf sayfada "hayalet" gibi duruyordu. Karar: bükülmüş görüntünün tonları kaynak harfin ton
+  dağılımına sıra eşlemesiyle getirilir (en koyu piksel en koyu tona; kaynakta kaç piksel mürekkepse çıktıda da o
+  kadar). Yalnızca tamsayı sayım; Python aynı (`ton_esle`).
+- Sorun 2 — fazla bükme: K-35'teki ayar (sınır %60, kat 1,0) ölçüt tablosunda iyi görünüyordu (yenilik 0,853,
+  okunurluk %92) ama Ekrem'in sayfasıyla yazınca harfler gözle görülür biçimde büküldü (b kırıldı, d ve m eğrildi).
+  Yenilik ölçütü, gerçek iki yazılış arasındaki farkın bükme dışı (çizgi, harf biçimi) kısmını bükmeyle
+  "tutturmayı" ödüllendiriyordu. Karar: 2.0'daki ayara dönüldü (sınır %30, kat 0,5); "biçim korunumu" ölçütü
+  eklendi (koyu mürekkebin parça ve delik sayısı kaynağınkiyle aynı mı). Sonuç: biçim %94 → %98, okunurluk %90 →
+  %99; yazı tiplerinde ayırt etme %44 (%50 = ayırt edilemez). Yenilik 0,926 (gerçek 0,816): kalan fark bükmeyle
+  kapatılmamalı.
+- Ölçüt değişikliği: yazma davranışında tek gerçek sayfanın değeri de oynak (10 satır); göreli fark ortalaması
+  gürültüyü ölçüyordu. Asıl ölçüt gerçek değerin üretilen sayfaların dağılımındaki yeri (z). Ekrem'in sayfasında
+  yalnız harf boşluğu ayırt ediliyor (z = +2,7; üretilen %9 dar); öbürleri |z| ≤ 0,6.
+- Denendi, geri alındı: aralıkları bağlı mürekkep parçasının sınırı yerine harfin koyu mürekkebinden ölçmek
+  (yazıcının harfleri dizdiği temel). Ekrem'in sayfasında harf boşluğu z'si +2,0'a indi ama yazı tiplerinde Kalam
+  %9 → %15 kötüleşti. Kalan farkın büyük kısmı ölçümün kendisinden: temiz çizimde harf kutuları fotoğraftakinden
+  %5–7 yüksek ölçülüyor, aralık x yüksekliğine bölündüğü için dar görünüyor.

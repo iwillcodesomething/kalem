@@ -25,7 +25,8 @@ EN_AZ_CIFT = 8
 HARF_BASINA_CIFT = 6
 EN_COK_CIFT = 360
 ESIK = 0.7
-KATLANMA_SINIRI = 0.6  # komşu düğümlerin kayma farkı en çok düğüm aralığının bu oranı (K-35)
+TON_ESLE = True  # K-38
+KATLANMA_SINIRI = 0.3  # komşu düğümlerin kayma farkı en çok düğüm aralığının bu oranı (K-35, K-38)
 EN_COK_BILESEN = 10
 Q = 1600
 LAMBDA = 1_000_000
@@ -113,6 +114,8 @@ class YazilisModeli:
         t = (p(x0, y0) * (F32(1) - fx) * (F32(1) - fy) + p(x0 + 1, y0) * fx * (F32(1) - fy)
              + p(x0, y0 + 1) * (F32(1) - fx) * fy + p(x0 + 1, y0 + 1) * fx * fy)
         alfa = np.clip(np.floor(t + F32(0.5)).astype(np.int64), 0, 255).astype(np.uint8)
+        if TON_ESLE:
+            alfa = ton_esle(g.alfa, alfa)
 
         def tasi(b):
             if b is None:
@@ -121,6 +124,29 @@ class YazilisModeli:
             return BagNoktasi(b.x - kx_[0] + F32(pay), b.y - ky_[0] + F32(pay), b.kalinlik, b.yon)
 
         return Glif(g.karakter, en, boy, alfa, taban + F32(pay), F32(g.x_yukseklik), g.sayfa, tasi(g.giris), tasi(g.cikis))
+
+
+def ton_esle(kaynak: np.ndarray, hedef: np.ndarray) -> np.ndarray:
+    """Bükülen harfin tonlarını kaynağın ton dağılımına sıra eşlemesiyle geri getirir (K-38; Kotlin ile aynı)."""
+    ck = np.bincount(np.asarray(kaynak, np.uint8).reshape(-1), minlength=256)
+    ch = np.bincount(np.asarray(hedef, np.uint8).reshape(-1), minlength=256)
+    murekkep = int(ck.sum() - ck[0])
+    harita = np.zeros(256, np.uint8)
+    r = 0
+    u, ustu = 255, 0
+    for v in range(255, 0, -1):
+        if ch[v] == 0:
+            continue
+        orta = r + int(ch[v]) // 2
+        if orta >= murekkep:
+            harita[v] = 0
+        else:
+            while ustu + int(ck[u]) <= orta:
+                ustu += int(ck[u])
+                u -= 1
+            harita[v] = u
+        r += int(ch[v])
+    return harita[np.asarray(hedef, np.uint8)]
 
 
 def kanonik(g: Glif) -> np.ndarray:

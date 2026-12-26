@@ -112,8 +112,35 @@ object Yazici {
         var girisBag: BagNoktasi? = null
     }
 
+    /**
+     * K-38: harfin görünen boyu x yüksekliğinden büyüktür: x yüksekliği fotoğrafta bağlı mürekkep parçasının boyundan
+     * ölçülür, kesilen harf ise kenar halesini de taşır. Harf x yüksekliğine göre büyütülünce hale de büyür ve harf,
+     * aralıklara ve satıra göre olduğundan iri görünür (Ekrem'in sayfasında ≈ %7). Harfler, x harflerinin halesiyle
+     * birlikte ölçülen boyunun x yüksekliğine oranının ortancasına bölünür.
+     */
+    internal var HALE_DUZELT = System.getProperty("kalem.haleDuzeltmesiz") == null
+    private const val X_HARFLERI_HALE = "acemnorsuvwxz"
+    /** Temiz çizimde ayrıştırıcının mürekkep saydığı en açık ton (≈ %8 koyuluk farkı, mavi mürekkep). */
+    internal const val HALE_ESIGI = 27
+
+    internal fun haleOrani(glifler: Map<Char, List<Glif>>): Float {
+        val oranlar = ArrayList<Float>()
+        for (c in X_HARFLERI_HALE) for (g in glifler[c].orEmpty()) {
+            var ust = -1; var alt = -1
+            for (y in 0 until g.boy) {
+                var dolu = false
+                for (x in 0 until g.en) if ((g.alfa[y * g.en + x].toInt() and 255) > HALE_ESIGI) { dolu = true; break }
+                if (dolu) { if (ust < 0) ust = y; alt = y }
+            }
+            if (ust >= 0 && g.xYukseklik > 0f) oranlar.add((alt - ust + 1) / g.xYukseklik)
+        }
+        if (oranlar.size < 3) return 1f
+        oranlar.sort()
+        return oranlar[oranlar.size / 2].coerceIn(1f, 1.15f)
+    }
+
     /** Üretilen yazılışın kaynak yazılıştan uzaklığı: kişinin iki yazılışı arasındaki farkın bu katı (K-24). */
-    const val YENI_YAZILIS_KATI = 1.0f
+    const val YENI_YAZILIS_KATI = 0.5f
 
     private val modelOnbellegi = object : LinkedHashMap<Long, Optional<YazilisModeli>>(8, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Long, Optional<YazilisModeli>>?) = size > 4
@@ -153,6 +180,7 @@ object Yazici {
         val yedek = LinkedHashSet<Char>()
         val sonSecim = HashMap<Char, Int>()
         val model = if (ayar.yeniYazilislar) modelAl(banka, glifler) else null
+        val hale = if (HALE_DUZELT) haleOrani(glifler) else 1f
         val sayfaVuruslari: MutableList<SayfaVurusu>? = if (ayar.vektor) ArrayList() else null
         val vurusOnbellegi = java.util.IdentityHashMap<Glif, List<Vurus>>()
         val sayfaDolgulari: MutableList<SayfaDolgu>? = if (ayar.vektor) ArrayList() else null
@@ -211,7 +239,7 @@ object Yazici {
             if (g == null) return Yerlesim(null, c, 1f, 0f, 0f, 1f, 0.55f * xh, 0f)
             // Stil varsa: harfin her yazılışı zaten kendi eğimini ve boyunu taşır, yapay oynama azaltılır;
             // taban oynaması ölçülen değerden gelir.
-            val olcek = xh / g.xYukseklik * ek * (1f + (if (st != null) 0.02f else 0.035f) * d * gauss())
+            val olcek = xh / (g.xYukseklik * hale) * ek * (1f + (if (st != null) 0.02f else 0.035f) * d * gauss())
             val aci = (if (st != null) 0.5f else 1.3f) * d * gauss()
             val dy = (st?.tabanSapma ?: 0.05f) * d * xh * gauss()
             val baski = (0.93f + 0.05f * d * gauss()).coerceIn(0.75f, 1f)

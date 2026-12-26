@@ -163,6 +163,11 @@ python3 betikler/kalem_cli.py kor-test --profil profil.klm --foto sayfa.jpg --me
     --cikis kor-test.pdf --anahtar anahtar.json
 ```
 
+Profil aynı sayfadan çıkarılacaksa `--profil` yerine `--ayni-sayfa` ver: her satır, o satır dışarıda bırakılarak
+kurulan profille yazılır (üretilen satır gerçek satırdaki yazılışın kopyası olamaz). Bu durumda `--satirlar 1,7,8`
+ile yalnızca harfleri sayfanın başka yerinde de geçen satırları seç. Kareli ya da çizgili kâğıtta kâğıt çizgileri
+satır sayılmaz: gerçek satırlar Kalem'in kestiği harflerden, sayfadaki yerlerine konarak kurulur.
+
 PDF'te gerçek satırlar ve Kalem'in aynı satırları yazdığı çıktılar karışık sırayla ve aynı biçimde (beyaz zemin, aynı
 mürekkep tonu) durur. Cevap anahtarını kullanıcı testi bitirene kadar gösterme ve içeriğini okuma. Kullanıcı
 "üretilmiş" sandığı numaraları söyleyince:

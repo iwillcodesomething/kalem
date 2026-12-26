@@ -60,6 +60,8 @@ class AyristirmaSonucu:
         self.uyarilar = uyarilar
         # Yazma davranışı ölçümü (V2): aralıklar, taban oynaması, satır eğimi.
         self.stil_olcumu = stil_olcumu if stil_olcumu is not None else stl.Olcum([], [])
+        # Sayfada bulunan yazı satırı sayısı (metinle eşlenmeden önce); yalnızca Python, kör test kullanır.
+        self.bulunan_satir_sayisi: int | None = None
 
     @property
     def basarili_satir(self) -> int:
@@ -292,6 +294,7 @@ def ayristir(giris: GriGoruntu, metin: str) -> AyristirmaSonucu:
     # --- 3) Satırları metinle eşle (dinamik programlama) ---
     # Bitişik yazıda satırın parça sayısı harf sayısına değil kelime sayısına yakındır (V3).
     kelime_sayilari = [1 + sum(l) for l in kelime_baslari]
+    bulunan_satir_sayisi = len(satirlar)
     eslesme = satir_esle([len(s) for s in satirlar], [len(b) for b in beklenenler], kelime_sayilari)
 
     # Mürekkep koyuluğu: yalnızca yazı parçalarının piksellerinden 15. yüzdelik (kablo, gölge ölçüyü bozmasın).
@@ -364,6 +367,7 @@ def ayristir(giris: GriGoruntu, metin: str) -> AyristirmaSonucu:
             tb = float(g.y1) if beklenen[k] in TABAN_HARFLERI else taban(g.mx)
             glif = _kes(g, beklenen[k], n, harita, tb, xy, koyuluk)
             if glif is not None:
+                glif.konum = (ji, glif.konum[0], glif.konum[1])
                 glifler.append(glif)
         raporlar.append(SatirRaporu(ji + 1, beklenen, ilk_sayi, True,
                                     "Düzeltilerek eşlendi." if ilk_sayi != len(beklenen) else ""))
@@ -372,8 +376,10 @@ def ayristir(giris: GriGoruntu, metin: str) -> AyristirmaSonucu:
         uyarilar.append("Hiçbir satır eşlenemedi. Harfler arasında boşluk bırakıp satırları ayrı yazdığından emin ol.")
     if kalinlik >= 12:
         uyarilar.append("Kalem çok kalın görünüyor; tükenmez ya da ince uçlu kalem daha iyi sonuç verir.")
-    return AyristirmaSonucu(glifler, raporlar, egim, uyarilar,
+    sonuc = AyristirmaSonucu(glifler, raporlar, egim, uyarilar,
                             stl.Olcum([o for _, o in olcumler], _satir_araliklari(olcumler)))
+    sonuc.bulunan_satir_sayisi = bulunan_satir_sayisi  # yalnızca Python (kör test)
+    return sonuc
 
 
 def _leke(g: _Grup) -> bt.Leke:
@@ -770,4 +776,6 @@ def _kes(g: _Grup, c: str, n: GriGoruntu, harita: EtiketHaritasi, taban: float, 
         p = BagNoktasi(lx, ly, b.kalinlik, b.yon if np.isnan(tek) else tek)
         return p if 0 <= p.x < gen and 0 <= p.y < gboy else None
 
-    return Glif(c, gen, gboy, alfa, taban - gy0, xy, 0, yerel(g.giris), yerel(g.cikis))
+    gl = Glif(c, gen, gboy, alfa, taban - gy0, xy, 0, yerel(g.giris), yerel(g.cikis))
+    gl.konum = (gx0, gy0)
+    return gl

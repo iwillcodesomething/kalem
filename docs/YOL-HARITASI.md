@@ -17,6 +17,27 @@ Her sürüm kendi dalında geliştirilir, taslak PR açılır; ana dala Ekrem'in
 | **V5** (dal `v5-vurus`) | Vuruş sırası çıkarılır: SVG ve vektör PDF dışa aktarım, S Pen'le çiziliyormuş gibi animasyon | Harflerin ≥ %90'ında vuruş sırası doğru; vektör çıktı ile piksel çıktı arasında görsel fark < %5. Dalda: sıra %95,1 (sentetik); fark ≈ %23, hedef tutmuyor (K-25); sonra harf dolgularıyla %2,1, hedef tuttu (K-27, dal `vektor-kontur`) |
 | **2.0.0** (dal `surum-2-0-0`) | İkinci kararlı sürüm: 1.1–1.3, B2, B3 ve V4 birleşik | Tüm testler, emülatör testleri ve Kotlin–Python eşliği yeşil; ön sürüm olmayan Release. Dalda hazır: sürüm notları ve emülatör testi; birleştirme ve `v2.0.0` etiketi Ekrem'in onayıyla (K-26) |
 | **2.1** (dal `surum-2-1`) | 2.0.0 sonrası fotoğrafsız iyileştirmeler birleşik: dolu vektör harfler (K-27), bitişik nokta/uzantı (K-28), ölçek dayanıklı damga (K-29), bağ eğriliği (K-30, K-32), taranmış PDF (K-31), hız (K-33), büyük ekran (K-34), gerçek sayfada V4 (K-35), satır başı (K-36) | Tüm testler, emülatör testleri ve Kotlin–Python eşliği yeşil; birleştirme ve `v2.1.0` etiketi Ekrem'in onayıyla |
+| **2.2.0** (dal `surum-2-2`) | Çıktı gerçekten kişinin yazısına benzesin: yazma davranışı, harf çeşitlemesi, bağ biçimi (aşağıdaki tablo) | Aşağıdaki "2.2.0" ölçütleri |
+
+## 2.2.0: çıktı gerçekten kişinin yazısına benzesin
+
+Ana soru: üretilen yazı, kişinin gerçek sayfasıyla yan yana konunca ondan ayırt edilebiliyor mu? Küçük cila yerine
+bu benzerliği ölçülebilir biçimde artıran işler yapılır. Ölçüm Ekrem'in gerçek sayfasıyla (depoda değil) yapılır:
+`./gradlew :core:benzerlik -Pfoto=...` ve kör test (`kor-test --ayni-sayfa`). Ölçütler işe başlamadan yazıldı
+(26 Aralık 2026); başlangıç değerleri 2.1.0'da ölçüldü. İlk iki satırın ölçütü ilk ölçümden sonra değişti: tek sayfanın
+göreli farkı gürültüyü ölçüyordu, yenilik ise harfleri bükerek "tutturulabiliyordu" (K-37).
+
+| Ölçüt | Nasıl ölçülür | 2.1.0 | Kabul |
+|---|---|---|---|
+| Yazma davranışı | Örnek sayfa metni 20 tohumla yazılır, yeniden ayrıştırılır; aralık, boşluk oynaması, taban, satır eğimi, satır aralığı, satır başı gerçek sayfayla karşılaştırılır. Gerçek değer tek sayfanın (10 satır) ölçümü olduğu için asıl ölçüt, gerçek değerin üretilen 20 sayfanın dağılımında nerede durduğu: z = (gerçek − ortalama) / sapma | göreli fark %7,0; harf boşluğu z = +2,7, öbürleri ≤ 0,6; ortalama \|z\| 0,79 | her özellikte \|z\| ≤ 1,5, ortalama \|z\| ≤ 1 |
+| Harf çeşitlemesi | Sayfa yarıya bölünür; "Yeni yazılışlar"ın ürettiği harfler, hiç görülmemiş gerçek yazılışlarla karşılaştırılır (K-35). Biçim korunumu: üretilen harfin koyu mürekkebinin parça ve delik sayısı kaynağınkiyle aynı mı; okunurluk: en benzer harf aynı harf mi; artı gözle denetim. Yenilik (görülmüş yazılışa benzerlik) yalnızca raporlanır (K-37) | biçim %94, okunurluk %90, harflerde gözle görülen bükülme ve bulanıklık | biçim ≥ %97, okunurluk ≥ %95, gözle bozulma yok |
+| Kişiye özgü bağ biçimi | Bitişik yazı tiplerinde bağ çizgisinin uçlar arası dönüş farkı (K-30, K-32); gerçek bitişik sayfa gelince onunla | 14,5° | ≤ 11° |
+| Kör test | Ekrem'e gerçek ve üretilmiş satırlar karışık verilir (satır dışarıda bırakılarak üretilir); karışma = gerçek sanılan üretilmiş satır oranı | bekliyor (paket hazır) | ≥ %40 (yayın kararı Ekrem'in) |
+| Gerileme yok | Bitişik denetim metni, gerçek sayfa harf kesimi, Kotlin–Python eşliği, emülatör | %93,2; 142/142; 20/20 | aynı ya da daha iyi |
+
+Dal `surum-2-2` (26 Aralık): yazma davranışı ortalama |z| 0,46, en büyük 1,4 (tuttu, K-38); harf çeşitlemesi biçim
+%98, okunurluk %99, gözle bozulma yok (tuttu, K-37); bağ 14,5° (tutmadı); kör test bekliyor (paket hazır);
+gerileme yok (%93,2; 142/142; 20/20; emülatör CI'da).
 
 ## Yapay zekâ becerisi ve PDF (yan iz)
 

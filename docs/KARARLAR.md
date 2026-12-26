@@ -601,3 +601,11 @@ Kotlin–Python eşliği 18/18 (eşlik denetimi Python tarafında bir değişken
   sayfalarında hale küçük (1,03–1,05): Caveat %12 → %11, Patrick Hand %28 → %27, Kalam %14 → %17 (geriledi).
 - Bağ biçimi (aynı sürümde denendi): bağın iki ucunun yönünü küçültmek (λ) ya da başka komşu sayıları dönüş farkını
   14,5°'nin altına indirmedi; ölçüt (≤ 11°) tutmadı. Gerçek bitişik sayfa gelince yeniden ölçülecek.
+
+## K-39 — Kör testte gerçek satırlar bir kez gösterilir (26 Aralık 2026)
+
+- 2.1 ve 2.2 kör test paketleri aynı sayfanın aynı gerçek satırlarını kullandı; iki PDF yan yana konunca aynı
+  görüntüler gerçek satırları ele veriyordu. Ekrem'e yalnız 2.2 paketine bakması söylendi.
+- Karar: bir kişiye gösterilmiş gerçek satır yeni bir kör testte yeniden kullanılmaz. Her yeni test yeni bir sayfa
+  fotoğrafından ya da o sayfanın hiç gösterilmemiş satırlarından kurulur (SKILL.md, kör test). Ekrem'in sayfası
+  için gösterilenler: 1, 7, 8, 9, 10. Bir sonraki kör test yeni fotoğraf sayfasıyla yapılır.

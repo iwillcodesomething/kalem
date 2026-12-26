@@ -178,6 +178,10 @@ python3 betikler/kalem_cli.py kor-test-puanla --anahtar anahtar.json --uretilmis
 
 Çıktı doğruluğu (%50 şans düzeyi) ve karışmayı (gerçek sanılan üretilmiş satır oranı) verir.
 
+Bir kullanıcıya daha önce gösterilmiş gerçek satırları yeni bir kör testte yeniden kullanma: iki PDF yan yana
+konunca aynı görüntüler gerçek satırları ele verir. Her yeni kör test için yeni bir sayfa fotoğrafı iste; yoksa
+o sayfanın daha önce gösterilmemiş satırlarını seç ve hangi satırların gösterildiğini not et.
+
 ### 4. Denetle
 
 ```

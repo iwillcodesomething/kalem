@@ -25,7 +25,10 @@ Ana soru: üretilen yazı, kişinin gerçek sayfasıyla yan yana konunca ondan a
 bu benzerliği ölçülebilir biçimde artıran işler yapılır. Ölçüm Ekrem'in gerçek sayfasıyla (depoda değil) yapılır:
 `./gradlew :core:benzerlik -Pfoto=...` ve kör test (`kor-test --ayni-sayfa`). Ölçütler işe başlamadan yazıldı
 (26 Aralık 2026); başlangıç değerleri 2.1.0'da ölçüldü. İlk iki satırın ölçütü ilk ölçümden sonra değişti: tek sayfanın
-göreli farkı gürültüyü ölçüyordu, yenilik ise harfleri bükerek "tutturulabiliyordu" (K-37).
+göreli farkı gürültüyü ölçüyordu, yenilik ise harfleri bükerek "tutturulabiliyordu" (K-37). İşe başlamadan yazılan
+ilk ölçütler ve sonuçları: yazma davranışı farkı "≤ %4 ve hiçbir özellik > %10" **tutmadı** (2.2: %5,8; satır başı
+%14, satır eğimi %10); harf çeşitlemesi "yenilik gerçeğe ±0,015 içinde, okunurluk ≥ %85" **tutmadı** (yenilik 0,926,
+gerçek 0,816; okunurluk %99 tuttu). Aşağıdaki tablo değiştirilmiş ölçütleri gösterir.
 
 | Ölçüt | Nasıl ölçülür | 2.1.0 | Kabul |
 |---|---|---|---|
@@ -35,7 +38,8 @@ göreli farkı gürültüyü ölçüyordu, yenilik ise harfleri bükerek "tuttur
 | Kör test | Ekrem'e gerçek ve üretilmiş satırlar karışık verilir (satır dışarıda bırakılarak üretilir); karışma = gerçek sanılan üretilmiş satır oranı | bekliyor (paket hazır) | ≥ %40 (yayın kararı Ekrem'in) |
 | Gerileme yok | Bitişik denetim metni, gerçek sayfa harf kesimi, Kotlin–Python eşliği, emülatör | %93,2; 142/142; 20/20 | aynı ya da daha iyi |
 
-Dal `surum-2-2` (26 Aralık): yazma davranışı ortalama |z| 0,46, en büyük 1,4 (tuttu, K-38); harf çeşitlemesi biçim
+2.2 (K-38 ve K-41 sonrası, 26 Aralık): yazma davranışı ortalama |z| 0,42, en büyük 1,2 (tuttu; göreli fark %5,8, K-38
+sonrası %4,8 idi, K-41 bu değeri değiştirdi); harf çeşitlemesi biçim
 %98, okunurluk %99, gözle bozulma yok (tuttu, K-37); bağ 14,5° (tutmadı); kör test bekliyor (paket hazır);
 gerileme yok (%93,2; 142/142; 20/20; emülatör CI'da).
 

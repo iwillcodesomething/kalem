@@ -7,14 +7,22 @@ profiller yeni sürümde açılır.
 ## 2.2'de yeni: çıktı senin yazına daha çok benziyor
 
 - **Harf boyu ve aralıklar:** fotoğraftan kesilen harflerin kenar halesi artık harfi büyütmüyor. Senin sayfanla
-  yazılan çıktının boşluk, taban ve satır düzeni gerçek sayfandan istatistik olarak ayırt edilmiyor (fark %7,0 →
-  yaklaşık %5).
+  yazılan çıktının boşluk, taban ve satır düzeni gerçek sayfandan istatistik olarak ayırt edilmiyor (ortalama fark
+  %7,0 → %5,8).
 - **Yeni yazılışlar:** harfler artık bulanıklaşmıyor ve bükülmüyor; harfin biçimi %98 korunuyor, okunurluk %99.
 - **Uzun satırlar:** bir satır biraz büyük çizildiğinde son kelimeleri kesilebiliyordu; düzeltildi.
 - **Yapay zekâ becerisi, gerçek formlar:** gerçek kurum formlarında denendi ve düzeltildi. İmza yazısı çizginin
   altında olsa da imza yerine yazmıyor; şifreli formları açıyor; her harfin ayrı kutuda olduğu alanlara (tarih,
   numara) harf harf yazıyor; uzun metni kutuya yeniden bölüyor; alan çerçevesini koruyor; profilde olmayan
   karakterleri bildiriyor. Kör test aracı kareli kâğıdı ve aynı sayfadan profili destekliyor.
+
+**2.2 ölçütleri üstüne açık not.** İşe başlamadan yazılan iki ölçüt tutmadı ve ilk ölçümden sonra değiştirildi
+(K-37): (1) yazma düzeninde "ortalama fark en çok %4, hiçbir özellik %10'u geçmesin" tutmadı (%5,8; satır başı %14,
+satır eğimi %10); tek sayfanın (10 satır) ölçümü gürültülü olduğu için yerine "gerçek değer üretilen 20 sayfanın
+dağılımında kalsın" (her özellikte |z| ≤ 1,5) kondu; bu tuttu (en büyük 1,2). (2) Yeni yazılışlarda "yenilik gerçeğe
+±0,015 yakın" hedefi bırakıldı (2.2: 0,926, gerçek yazılışlar 0,816), çünkü harfleri bükerek tutturulabiliyordu;
+yerine biçim korunumu (%98) ve okunurluk (%99) ölçüldü. Bağ biçimi hedefi (≤ 11°) de tutmadı (14,5°). 2.3'te ölçütler
+ölçümden önce sabitlenir ve sonra değiştirilmez.
 
 ## 2.1'de yeni
 

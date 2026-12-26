@@ -255,6 +255,7 @@ object Yazici {
 
         // --- Satırlara böl ---
         val satirlar = ArrayList<List<List<Yerlesim>>>() // satır -> kelimeler -> harfler
+        val satirGen = ArrayList<Float>() // her satırın doğal genişliği (px)
         for (paragraf in metin.replace("\r", "").split('\n')) {
             val kelimeler = paragraf.split(' ', '\t').filter { it.isNotEmpty() }
             var satir = ArrayList<List<Yerlesim>>()
@@ -278,13 +279,13 @@ object Yazici {
                 val kg = y.sumOf { it.ilerleme.toDouble() }.toFloat()
                 val ek = if (satir.isEmpty()) kg else kg + kelimeAraligi * xh
                 if (satir.isNotEmpty() && gen + ek > kullanilabilir) {
-                    satirlar.add(satir); satir = ArrayList(); gen = 0f
+                    satirlar.add(satir); satirGen.add(gen); satir = ArrayList(); gen = 0f
                     satir.add(y); gen = kg
                 } else {
                     satir.add(y); gen += ek
                 }
             }
-            satirlar.add(satir)
+            satirlar.add(satir); satirGen.add(gen)
         }
 
         val boy = ceil(3.2f * xh + satirlar.size * satirYuk + 1.5f * xh).toInt().coerceAtLeast((4 * xh).toInt())
@@ -301,7 +302,10 @@ object Yazici {
             var x = kenar + if (st != null) (st.solKenarSapma * d * gauss()).coerceIn(-2f, 2f) * xh
             else (0.15f * d * gauss()).coerceIn(-0.3f, 0.3f) * xh
             // Satırdan satıra boyut değişimi (yalnızca stil varsa).
-            val satirOlcek = if (st != null) (1f + st.olcekSapma * d * gauss()).coerceIn(0.85f, 1.15f) else 1f
+            var satirOlcek = if (st != null) (1f + st.olcekSapma * d * gauss()).coerceIn(0.85f, 1.15f) else 1f
+            // Büyütülen satır sayfanın (ya da form kutusunun) sağından taşıp son kelimeleri kesmesin.
+            val sg = satirGen[si]
+            if (satirOlcek > 1f && sg > 0f) satirOlcek = min(satirOlcek, max(1f, (kullanilabilir + 0.6f * kenar) / sg))
             for ((ki, kelime) in satir.withIndex()) {
                 // Kelimeler birbirine yapışmasın: öğrenilen aralığın yarısından biraz fazlası en az boşluktur.
                 if (ki > 0) x += if (kelimeOgrenildi) max(0.55f * kelimeAraligi, kelimeAraligi + st!!.kelimeAraligiSapma * d * gauss()) * xh * satirOlcek

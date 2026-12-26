@@ -636,3 +636,12 @@ Kotlin–Python eşliği 18/18 (eşlik denetimi Python tarafında bir değişken
   tohum): ortalama |z| 0,46 → 0,42, en büyük |z| 1,4 → 1,2 (harf boşluğu); satır aralığı z −1,4 → −0,4. Göreli
   farkların ortalaması %4,8 → %5,8 (harf boşluğu %1 → %4, satır başı %10 → %14; ikisi de sapma içinde). 2.2.0
   ölçütleri tutmaya devam ediyor.
+
+## K-43 — Gerçek boş formlarda beceri (26 Aralık 2026)
+
+- Beceri ilk kez kurumların gerçek boş formlarında (Alman, İspanyol, Lüksemburg, Fransız; taranmış kopyalar dahil),
+  sıfırdan kurulup yalnız SKILL.md'yle denendi. Kabul ölçütleri denemeden önce yazıldı (docs/BECERI-GERCEK-FORMLAR.md).
+- Sekiz gerçek hata bulundu ve testleriyle düzeltildi: imza çizgisi (yazı altta ya da uzakta), kayık sayfa kutusunda
+  kayma, şifreli PDF, eksik karakterin bildirilmemesi, uzun metnin yeniden bölünmemesi, büyütülen satırın kesilmesi
+  (yazıcıda, Kotlin ve Python), silinen alan çerçevesi, karakter kutulu alanlar. Kurulum belgesine sanal ortam eklendi.
+- Kurallar gevşetilmedi: imza yerleri ve yalnız isimden oluşan metin yine reddedilir.

@@ -3,3 +3,4 @@ numpy>=1.26
 Pillow>=10.0
 pypdf>=4.0
 reportlab>=4.0
+cryptography>=3.1  # resmî formların çoğu AES ile şifreli (açma parolası boş); pypdf bunu açmak için ister

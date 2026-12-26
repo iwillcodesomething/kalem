@@ -154,7 +154,11 @@ def komut_yaz(a):
 
 
 def komut_incele(a):
-    print(json.dumps(kpdf.incele(a.pdf), ensure_ascii=False, indent=1))
+    try:
+        veri = kpdf.incele(a.pdf)
+    except kpdf.KalemHatasi as e:
+        _hata(str(e))
+    print(json.dumps(veri, ensure_ascii=False, indent=1))
 
 
 def komut_doldur(a):
@@ -175,6 +179,10 @@ def komut_doldur(a):
     except kpdf.KalemHatasi as e:
         _hata(str(e))
     print(f"PDF yazıldı: {a.cikis} ({len(r['yazilan'])} yazı)")
+    if r.get("eksikler"):
+        print("Profilde olmadığı için boş bırakılanlar: " + " ".join(sorted(set(r["eksikler"]))))
+    if r.get("yedekler"):
+        print("Benzeriyle yazılanlar: " + " ".join(sorted(set(r["yedekler"]))))
     print("Üretim kaydı (PDF bilgisi): " + ("KAPALI" if a.damgasiz else "açık"))
 
 

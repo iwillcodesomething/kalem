@@ -7,7 +7,8 @@ Koordinatlar içeride PDF puntosudur (sol alt köşe); dışarıya sol üst kö�
 - **Yazı çizgisi:** üstüne yazılacak yatay çizgi (ör. "Ad: ________"). Tablo kenarı olan çizgiler sayılmaz.
 - **Hücre:** dört kenarı da çizili en küçük dikdörtgen (tablo hücresi ya da çerçeveli kutu).
 
-Bir çizginin hemen solunda ya da bir hücrenin içinde "İmza", "Paraf" gibi bir etiket varsa o yer imza alanı sayılır;
+Bir çizginin hemen solunda, üstünde ya da altında ya da bir hücrenin içinde "İmza", "Paraf" gibi bir etiket varsa o
+yer imza alanı sayılır;
 Kalem oraya yazmaz.
 """
 from __future__ import annotations
@@ -361,6 +362,72 @@ def _imza_mi(metin: str) -> bool:
     return any(s in t for s in IMZA_SOZCUKLERI)
 
 
+def imza_etiketleri(etiketler, yalniz_bastaki: bool = False) -> list[tuple[float, float]]:
+    """İmza sözcüğü geçen etiketlerde sözcüğün yaklaşık konumu (x, y) punto. pypdf aynı satırdaki uzak metinleri
+    tek parça verebilir ("28 G) ... CIM signature de l'employeur"): sözcüğün yeri parçadaki sırasından kestirilir
+    (kaba bir kestirim). yalniz_bastaki: yalnız sözcükle başlayan etiketler ("Unterschrift", "(Firma)"); yeri kesin
+    bilinir, form alanı ve hücre için bunlar kullanılır ki kestirim yüzünden yanlış alan kilitlenmesin."""
+    out = []
+    for x, y, metin, gen in etiketler:
+        t = metin.lower().replace("İ".lower(), "i")
+        for s in IMZA_SOZCUKLERI:
+            k = t.find(s)
+            if k >= 0:
+                if k <= 3:
+                    out.append((x, y))
+                elif not yalniz_bastaki:
+                    out.append((x + gen * k / max(1, len(t)), y))
+                break
+    return out
+
+
+def islem_parcalari(sayfa) -> list[tuple[float, float, str, float]]:
+    """Her metin gösterme işleminin (Tj, TJ) kendi başlangıç konumuyla metni. pypdf aynı satırdaki parçaları
+    birleştirdiğinde bir imza yazısının gerçek yeri buradan bilinir. Metin yalnız basit kodlamalarda okunur."""
+    out = []
+
+    def once(op, args, cm, tm):
+        if op not in (b"Tj", b"TJ", b"'", b'"') or not args:
+            return
+        def metin(e):
+            if isinstance(e, bytes):
+                return e.decode("latin-1")
+            return e if isinstance(e, str) else ""
+        a = args[-1]
+        parca = "".join(metin(e) for e in a) if isinstance(a, list) else metin(a)
+        parca = parca.strip()
+        if not parca:
+            return
+        x = cm[0] * tm[4] + cm[2] * tm[5] + cm[4]
+        y = cm[1] * tm[4] + cm[3] * tm[5] + cm[5]
+        olcek = (tm[0] ** 2 + tm[1] ** 2) ** 0.5 * (cm[0] ** 2 + cm[1] ** 2) ** 0.5
+        out.append((x, y, parca, len(parca) * 10 * olcek * 0.52))
+    try:
+        sayfa.extract_text(visitor_operand_before=once)
+    except Exception:  # noqa: BLE001
+        pass
+    return out
+
+
+def imza_konumlari(sayfa, etiketler=None, yalniz_bastaki: bool = False) -> list[tuple[float, float]]:
+    """Sayfadaki imza yazılarının konumları: birleşik metin parçalarından ve tek tek metin işlemlerinden."""
+    if etiketler is None:
+        etiketler = sayfa_etiketleri(sayfa)
+    return imza_etiketleri(list(etiketler) + islem_parcalari(sayfa), yalniz_bastaki)
+
+
+def alan_imza_mi(rect, imzalar) -> bool:
+    """Form alanının (x0, y0, x1, y1 punto) hemen solunda, üstünde ya da altında imza etiketi var mı?"""
+    x0, y0, x1, y1 = rect
+    orta = (y0 + y1) / 2
+    for ex, ey in imzalar:
+        if x0 - 60 * MM <= ex <= x0 + 2 and abs(ey - orta) <= 6 * MM:
+            return True
+        if x0 - 2 <= ex <= x1 and y0 - 5 * MM <= ey <= y1 + 8 * MM:
+            return True
+    return False
+
+
 def yapi_bul(sayfa, okuyucu=None, etiketler=None) -> Yapi:
     """Sayfanın yazı çizgilerini ve hücrelerini bulur. etiketler: [(x_pt, y_pt, metin, genişlik_pt)] sayfadaki
     metinler (etiket ve imza alanı tespiti için)."""
@@ -381,11 +448,14 @@ def yapi_bul(sayfa, okuyucu=None, etiketler=None) -> Yapi:
     dikey = _birlestir(dikey)
     hucreler = [Hucre(*c) for c in _hucreler(yatay, dikey, kutular)]
     etiketler = etiketler or []
+    parcalar = islem_parcalari(sayfa) if etiketler else []
+    imzalar = imza_etiketleri(etiketler + parcalar)
+    kesin = imza_etiketleri(etiketler + parcalar, yalniz_bastaki=True)
     for h in hucreler:
         icerde = [e for e in etiketler if h.x0 - 1 <= e[0] <= h.x1 and h.y0 - 1 <= e[1] <= h.y1]
         if icerde:
             h.etiket_bitis = max(e[0] + e[3] for e in icerde)
-            h.imza = any(_imza_mi(e[2]) for e in icerde)
+        h.imza = any(h.x0 - 1 <= ex <= h.x1 and h.y0 - 1 <= ey <= h.y1 for ex, ey in kesin)
 
     def hucre_kenari(c):
         for h in hucreler:
@@ -412,11 +482,12 @@ def yapi_bul(sayfa, okuyucu=None, etiketler=None) -> Yapi:
         ust = [d.y for d in yapi.cizgiler if d.y > c.y + ESIT and d.x0 < c.x1 and d.x1 > c.x0]
         bosluk = (min(ust) - c.y) if ust else 12 * MM
         yapi.cizgi_boy.append(max(4 * MM, min(9 * MM, bosluk - 1 * MM)))
-        # Çizginin hemen solunda ya da hemen üstünde (aynı hizada) "İmza" etiketi var mı?
-        yakin = [e for e in etiketler
-                 if (c.x0 - 60 * MM <= e[0] <= c.x0 + 2 and abs(e[1] - c.y) <= 6 * MM)
-                 or (c.x0 - 2 <= e[0] <= c.x1 and 0 <= e[1] - c.y <= 8 * MM)]
-        yapi.cizgi_imza.append(any(_imza_mi(e[2]) for e in yakin))
+        # Çizginin hemen solunda, hemen üstünde ya da hemen altında (çizginin altındaki "İmza / Unterschrift"
+        # yazısı) imza etiketi var mı?
+        yapi.cizgi_imza.append(any(
+            (c.x0 - 60 * MM <= ex <= c.x0 + 2 and -2 * MM <= ey - c.y <= 6 * MM)
+            or (c.x0 - 2 <= ex <= c.x1 and -5 * MM <= ey - c.y <= 8 * MM)
+            for ex, ey in imzalar))
     return yapi
 
 

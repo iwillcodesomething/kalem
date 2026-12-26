@@ -619,6 +619,7 @@ Kotlin–Python eşliği 18/18 (eşlik denetimi Python tarafında bir değişken
 - (2) Aynı harf çiftinin sayfadaki başka örneklerinin ortancası (çift ≥ 2 kez geçiyorsa): Great Vibes 18,6° → 12,7°,
   Allura 18,9° → 11,0° iyileşiyor; Dancing Script 11,5° → 15,7°, Sacramento 10,4° → 16,3° kötüleşiyor. Çifte özgü
   bağ belleği yalnız bağları tutarsız yazarlarda işe yarıyor ve profil biçimine komşu harfi eklemeyi gerektiriyor.
-- Karar: şimdilik değişiklik yok. Ölçüt "harf + yükseklik tabanına en çok 1° uzak" olarak önerildi (14,5° / 14,2°,
-  tutuyor); kesin karar Ekrem'in. Çifte özgü bellek Ekrem'in gerçek bitişik sayfası gelince onunla denenecek: gerçek
+- Karar: kod değişmedi. 2.2.0'ın 11° hedefi "tutmadı" olarak kalır (sonuç görüldükten sonra ölçüt değiştirilmez).
+  2.3 için aday ölçüt, Ekrem'in gerçek bitişik sayfası ölçülmeden önce sabitlendi: o sayfada bağ dönüş farkı, aynı
+  sayfanın harf + yükseklik tabanına en çok 1° uzak. Çifte özgü bellek Ekrem'in gerçek bitişik sayfası gelince onunla denenecek: gerçek
   bir kişinin bağları hangi gruba benziyor, o sayfa gösterir.

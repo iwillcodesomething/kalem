@@ -11,7 +11,8 @@ from dataclasses import dataclass, replace
 
 import numpy as np
 from PIL import Image
-from pypdf import PdfReader, PdfWriter
+from pypdf import PdfReader, PdfWriter, Transformation
+from pypdf.errors import DependencyError, FileNotDecryptedError
 from pypdf.generic import NameObject, TextStringObject
 from reportlab.lib.utils import ImageReader
 from reportlab.pdfgen import canvas
@@ -28,6 +29,23 @@ IMZA_ALAN_SOZCUKLERI = ("imza", "signature", "sign", "paraf", "unterschrift", "f
 
 class KalemHatasi(Exception):
     """Kullanıcıya olduğu gibi gösterilecek Türkçe hata."""
+
+
+def _oku(pdf) -> PdfReader:
+    """PDF'i açar. Resmî kurumların boş formları çoğu zaman yalnız sahip parolasıyla (açma parolası boş) AES ile
+    şifrelidir: boş parolayla açılır. Açma parolası isteyen PDF'e Kalem yazmaz."""
+    r = PdfReader(pdf)
+    if r.is_encrypted:
+        try:
+            if not r.decrypt(""):
+                raise KalemHatasi("Bu PDF açma parolasıyla korunuyor; Kalem parolalı PDF'e yazmaz.")
+            r.pages[0].get_contents()  # şifre çözücü burada gerekir
+        except (DependencyError, NotImplementedError) as e:
+            raise KalemHatasi("Bu PDF şifreli (AES). Açmak için şu kütüphane gerekir: "
+                              "python3 -m pip install -r gereksinimler.txt (cryptography).") from e
+        except FileNotDecryptedError as e:
+            raise KalemHatasi("Bu PDF açma parolasıyla korunuyor; Kalem parolalı PDF'e yazmaz.") from e
+    return r
 
 
 # ------------------------------------------------------------------ ortak
@@ -137,19 +155,20 @@ class Yerlesim:
 def incele(pdf) -> dict:
     """Sayfa boyutlarını (mm), form alanlarını ve metin parçalarının konumlarını döker; yapay zekâ
     nereye yazacağını buna bakarak seçer."""
-    r = PdfReader(pdf)
+    r = _oku(pdf)
     sayfalar, alanlar, metinler, cizgiler, hucreler = [], [], [], [], []
     for i, p in enumerate(r.pages):
         mb = p.mediabox
         en, boy = float(mb.width) / MM, float(mb.height) / MM
         sayfalar.append({"sayfa": i + 1, "en_mm": round(en, 1), "boy_mm": round(boy, 1), "dondurme": int(p.get("/Rotate", 0) or 0)})
-        for a in _alanlar(p):
+        for a in _alanlar(p, imzalar=pdf_duzen.imza_konumlari(p, yalniz_bastaki=True)):
             x0, y0, x1, y1 = a["rect"]
             alanlar.append({
                 "alan": a["ad"], "sayfa": i + 1, "tur": a["tur"],
                 "x": round((x0 - float(mb.left)) / MM, 1), "y": round((float(mb.top) - y1) / MM, 1),
                 "en": round((x1 - x0) / MM, 1), "boy": round((y1 - y0) / MM, 1),
                 "imza_alani": a["imza"],
+                **({"karakter_kutusu": a["tarak"]} if a["tarak"] else {}),
             })
         parcalar = []
 
@@ -220,7 +239,7 @@ def _yapi_kutusu(sayfa, okuyucu, y: "Yerlesim"):
     return (x0 - sol, ust - ust_kenar, en, boy)
 
 
-def _alanlar(sayfa):
+def _alanlar(sayfa, imzalar=None):
     for ann in sayfa.get("/Annots", []) or []:
         a = ann.get_object()
         if a.get("/Subtype") != "/Widget":
@@ -234,8 +253,14 @@ def _alanlar(sayfa):
         x0, x1 = sorted((rect[0], rect[2]))
         y0, y1 = sorted((rect[1], rect[3]))
         ad = str(ad or "")
-        imza = str(tur) == "/Sig" or any(s in ad.lower() for s in IMZA_ALAN_SOZCUKLERI)
-        yield {"ad": ad, "tur": str(tur or ""), "rect": (x0, y0, x1, y1), "imza": imza, "nesne": a}
+        ust_n = ust.get_object() if ust is not None else {}
+        ff = int(a.get("/Ff", ust_n.get("/Ff", 0)) or 0)
+        en_cok = a.get("/MaxLen", ust_n.get("/MaxLen"))
+        # Tarak alan (her karakter kendi kutusunda: kimlik numarası, tarih): bayrak 25 ve en çok karakter sayısı.
+        tarak = int(en_cok) if (ff >> 24) & 1 and en_cok else None
+        imza = (str(tur) == "/Sig" or any(s in ad.lower() for s in IMZA_ALAN_SOZCUKLERI)
+                or (imzalar is not None and str(tur) == "/Tx" and pdf_duzen.alan_imza_mi((x0, y0, x1, y1), imzalar)))
+        yield {"ad": ad, "tur": str(tur or ""), "rect": (x0, y0, x1, y1), "imza": imza, "nesne": a, "tarak": tarak}
 
 
 def pdfe_yaz(banka: HarfBankasi, pdf, yerlesimler: list[Yerlesim], cikis,
@@ -245,12 +270,14 @@ def pdfe_yaz(banka: HarfBankasi, pdf, yerlesimler: list[Yerlesim], cikis,
     ayar = ayar or yz.YaziAyari()
     for y in yerlesimler:
         _denetle(y.metin)
-    okuyucu = PdfReader(pdf)
+    okuyucu = _oku(pdf)
     yazar = PdfWriter(clone_from=okuyucu)
     alan_sozlugu = {}
     for i, p in enumerate(yazar.pages):
-        for a in _alanlar(p):
+        for a in _alanlar(p, imzalar=pdf_duzen.imza_konumlari(p, yalniz_bastaki=True)):
             alan_sozlugu.setdefault(a["ad"], (i, a))
+    eksikler, yedekler = [], []
+    cerceveler: dict[int, list] = {}  # doldurulan alanların basılı çerçevesi (kutu kaldırılınca kaybolmasın)
     katmanlar: dict[int, list] = {}
     kaldirilacak = []  # el yazısıyla doldurulan form alanları: kutuları yazıyı örtmesin diye kaldırılır
     rapor = []
@@ -265,6 +292,27 @@ def pdfe_yaz(banka: HarfBankasi, pdf, yerlesimler: list[Yerlesim], cikis,
             x0, y0, x1, y1 = a["rect"]
             kutu = ((x0 - float(mb.left)), (float(mb.top) - y1), x1 - x0, y1 - y0)  # punto, sol üstten
             kaldirilacak.append((si, a["nesne"]))
+            cerceveler.setdefault(si, []).append((a["rect"], a["nesne"]))
+            if a["tarak"]:
+                # Her karakter kendi kutusuna, kutunun ortasına (boşluk da bir kutu sayılır, PDF'teki gibi).
+                if len(y.metin) > a["tarak"]:
+                    raise KalemHatasi(f"\"{y.alan}\" alanı en çok {a['tarak']} karakter alır ({len(y.metin)} verildi).")
+                ke = (x1 - x0) / a["tarak"]
+                for j, ch in enumerate(y.metin):
+                    if not ch.strip():
+                        continue
+                    hk = (kutu[0] + j * ke, kutu[1], ke, kutu[3])
+                    tek = replace(y, metin=ch, x_yukseklik=y.x_yukseklik or min(3.2, (y1 - y0) / MM * 0.42, ke / MM * 0.62))
+                    img, ob, s_eksik, s_yedek = _kutuya_yazi(banka, tek, hk, replace(ayar, tohum=ayar.tohum + k * 31 + j))
+                    eksikler += s_eksik
+                    yedekler += s_yedek
+                    if img is not None:
+                        w_pt, h_pt, ust_pt = ob
+                        orta = (hk[0] + (ke - w_pt) / 2, hk[1], ke, hk[3])  # kutuda yatayda ortala
+                        katmanlar.setdefault(si, []).append((img, orta, ob))
+                rapor.append({"metin": y.metin[:40], "sayfa": si + 1, "x": round(kutu[0] / MM, 2),
+                              "y": round(kutu[1] / MM, 2), "en": round(kutu[2] / MM, 2), "boy": round(kutu[3] / MM, 2)})
+                continue
         elif y.cizgi is not None or y.hucre is not None:
             si = y.sayfa - 1
             if not 0 <= si < len(okuyucu.pages):
@@ -280,7 +328,9 @@ def pdfe_yaz(banka: HarfBankasi, pdf, yerlesimler: list[Yerlesim], cikis,
             sayfa_en = float(mb.width)
             en = y.en * MM if y.en else max(20 * MM, sayfa_en - y.x * MM - 15 * MM)
             kutu = (y.x * MM, y.y * MM, en, y.boy * MM if y.boy else None)
-        img, olcek_bilgisi = _kutuya_yazi(banka, y, kutu, replace(ayar, tohum=ayar.tohum + k))
+        img, olcek_bilgisi, s_eksik, s_yedek = _kutuya_yazi(banka, y, kutu, replace(ayar, tohum=ayar.tohum + k))
+        eksikler += s_eksik
+        yedekler += s_yedek
         if img is None:
             continue
         katmanlar.setdefault(si, []).append((img, kutu, olcek_bilgisi))
@@ -288,11 +338,14 @@ def pdfe_yaz(banka: HarfBankasi, pdf, yerlesimler: list[Yerlesim], cikis,
         # Yazının sayfadaki kutusu (mm, sol üstten): denetim ve ölçüm için.
         rapor.append({"metin": y.metin[:40], "sayfa": si + 1, "x": round(kutu[0] / MM, 2),
                       "y": round((kutu[1] + ust_pt) / MM, 2), "en": round(w_pt / MM, 2), "boy": round(h_pt / MM, 2)})
-    for si, liste in katmanlar.items():
+    for si in sorted(set(katmanlar) | set(cerceveler)):
+        liste = katmanlar.get(si, [])
         sayfa = yazar.pages[si]
         mb = sayfa.mediabox
         tampon = io.BytesIO()
         c = canvas.Canvas(tampon, pagesize=(float(mb.width), float(mb.height)))
+        for rect, nesne in cerceveler.get(si, []):
+            _cerceve_ciz(c, rect, nesne, float(mb.left), float(mb.bottom))
         for img, (kx, ky, _ke, _kb), (w_pt, h_pt, ust_pt) in liste:
             b = io.BytesIO()
             img.save(b, "PNG")
@@ -302,11 +355,49 @@ def pdfe_yaz(banka: HarfBankasi, pdf, yerlesimler: list[Yerlesim], cikis,
             c.drawImage(ImageReader(b), x - float(mb.left), yy - float(mb.bottom), w_pt, h_pt, mask="auto")
         c.save()
         tampon.seek(0)
-        sayfa.merge_page(PdfReader(tampon).pages[0])
+        # Katman (0, 0)'dan başlar; sayfanın kutusu başka bir noktadan başlıyorsa (ör. -12, 12) oraya taşınır.
+        sayfa.merge_transformed_page(PdfReader(tampon).pages[0],
+                                     Transformation().translate(float(mb.left), float(mb.bottom)))
     _alanlari_kaldir(yazar, kaldirilacak)
     _meta(yazar, ayar.damga)
     _kaydet(yazar, cikis)
-    return {"yazilan": rapor}
+    return {"yazilan": rapor, "eksikler": eksikler, "yedekler": yedekler}
+
+
+def _renk(dizi):
+    """/MK renk dizisi (gri, RGB ya da CMYK, 0–1) → reportlab rengi; boşsa None."""
+    from reportlab.lib.colors import CMYKColor, Color
+    v = [float(x) for x in (dizi or [])]
+    if len(v) == 1:
+        return Color(v[0], v[0], v[0])
+    if len(v) == 3:
+        return Color(*v)
+    if len(v) == 4:
+        return CMYKColor(*v)
+    return None
+
+
+def _cerceve_ciz(c, rect, nesne, sol, alt):
+    """Doldurulan alanın kutusu kaldırılınca formun basılı görünümü (arka plan ve çerçeve) kaybolmasın: /MK'deki
+    renklerle el yazısının altına çizilir."""
+    mk = nesne.get("/MK")
+    mk = mk.get_object() if mk is not None else {}
+    arka, kenar = _renk(mk.get("/BG")), _renk(mk.get("/BC"))
+    if arka is None and kenar is None:
+        return
+    bs = nesne.get("/BS")
+    kalinlik = float((bs.get_object().get("/W", 1)) if bs is not None else 1)
+    x0, y0, x1, y1 = rect
+    c.saveState()
+    if arka is not None:
+        c.setFillColor(arka)
+    if kenar is not None and kalinlik > 0:
+        c.setStrokeColor(kenar)
+        c.setLineWidth(kalinlik)
+    yari = kalinlik / 2 if kenar is not None else 0
+    c.rect(x0 - sol + yari, y0 - alt + yari, x1 - x0 - 2 * yari, y1 - y0 - 2 * yari,
+           stroke=1 if (kenar is not None and kalinlik > 0) else 0, fill=1 if arka is not None else 0)
+    c.restoreState()
 
 
 def _alanlari_kaldir(yazar: PdfWriter, liste):
@@ -338,8 +429,9 @@ def _alanlari_kaldir(yazar: PdfWriter, liste):
 
 
 def _kutuya_yazi(banka, y: Yerlesim, kutu, ayar: yz.YaziAyari):
-    """Yazıyı kutunun enine göre satırlara bölerek çizer, mürekkebi kırpar ve kutuya oturtur.
-    Döner: (RGBA görüntü, (genişlik pt, yükseklik pt, kutunun üstünden boşluk pt))."""
+    """Yazıyı kutunun enine göre satırlara bölerek çizer, mürekkebi kırpar ve kutuya oturtur. Kutunun boyu
+    yetmezse yazı yalnız küçültülmez, daha küçük harfle yeniden satırlara bölünür (kutunun eni boşa gitmesin).
+    Döner: (RGBA görüntü, (genişlik pt, yükseklik pt, kutunun üstünden boşluk pt), eksikler, yedekler)."""
     kx, ky, ken, kboy = kutu
     # İstenen x yüksekliği (pt). Form alanında, verilmemişse, kutu boyunun ~%38'i.
     if y.x_yukseklik:
@@ -348,18 +440,27 @@ def _kutuya_yazi(banka, y: Yerlesim, kutu, ayar: yz.YaziAyari):
         xy_pt = max(1.6 * MM, min(3.2 * MM, kboy * 0.38))
     else:
         xy_pt = 2.6 * MM
-    px_per_pt = ayar.x_yukseklik / xy_pt  # yazıcıdaki x yüksekliği (px) karşılığı
-    sayfa_eni = int(ken * px_per_pt) + 2 * int(ayar.x_yukseklik * 2)
-    s = yz.yaz(banka, y.metin, replace(ayar, sayfa_eni=max(200, sayfa_eni), kagit="DUZ"))
-    img = _kirp(s.murekkep_katmani)
-    if img is None:
-        return None, None
-    w_pt, h_pt = img.width / px_per_pt, img.height / px_per_pt
-    # Kutuya sığmıyorsa küçült (oranı koruyarak).
-    olcek = min(1.0, ken / w_pt, (kboy / h_pt) if kboy else 1.0)
-    w_pt, h_pt = w_pt * olcek, h_pt * olcek
+    en_iyi = None
+    for _ in range(5):
+        px_per_pt = ayar.x_yukseklik / xy_pt  # yazıcıdaki x yüksekliği (px) karşılığı
+        sayfa_eni = int(ken * px_per_pt) + 2 * int(ayar.x_yukseklik * 2)
+        s = yz.yaz(banka, y.metin, replace(ayar, sayfa_eni=max(200, sayfa_eni), kagit="DUZ"))
+        img = _kirp(s.murekkep_katmani)
+        if img is None:
+            return None, None, s.eksikler, s.yedekler
+        w_pt, h_pt = img.width / px_per_pt, img.height / px_per_pt
+        # Kutuya sığmıyorsa küçült (oranı koruyarak).
+        olcek = min(1.0, ken / w_pt, (kboy / h_pt) if kboy else 1.0)
+        aday = (xy_pt * olcek, img, w_pt * olcek, h_pt * olcek, s)
+        if en_iyi is None or aday[0] > en_iyi[0] * 1.01:
+            en_iyi = aday
+        # Boy yetmiyor ve en boşa gidiyorsa harfi küçültüp yeniden böl.
+        if not kboy or olcek >= 0.97 or w_pt * olcek >= 0.85 * ken or y.x_yukseklik:
+            break
+        xy_pt *= max(0.6, olcek ** 0.5)
+    _, img, w_pt, h_pt, s = en_iyi
     ust_pt = ((kboy - h_pt) / 2) if kboy else 0.0  # kutuda dikeyde ortala
-    return img, (w_pt, h_pt, ust_pt)
+    return img, (w_pt, h_pt, ust_pt), s.eksikler, s.yedekler
 
 
 def _kaydet(yazar: PdfWriter, cikis):

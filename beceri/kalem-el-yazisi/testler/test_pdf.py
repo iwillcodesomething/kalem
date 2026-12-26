@@ -98,7 +98,7 @@ def test_imza_alanina_ve_isim_metnine_yazmaz():
 
 
 def test_yazi_kutuya_sigar():
-    img, (w, h, ust) = kpdf._kutuya_yazi(profil(), kpdf.Yerlesim(metin="uzun bir cümle " * 6), (0, 0, 60 * kpdf.MM, 12 * kpdf.MM), YaziAyari(tohum=2))
+    img, (w, h, ust), *_ = kpdf._kutuya_yazi(profil(), kpdf.Yerlesim(metin="uzun bir cümle " * 6), (0, 0, 60 * kpdf.MM, 12 * kpdf.MM), YaziAyari(tohum=2))
     assert w <= 60 * kpdf.MM + 0.01 and h <= 12 * kpdf.MM + 0.01 and ust >= 0
     assert np.asarray(img)[:, :, 3].max() > 200
 

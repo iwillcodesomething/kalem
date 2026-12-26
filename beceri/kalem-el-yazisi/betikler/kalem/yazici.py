@@ -255,6 +255,7 @@ def yaz(banka: HarfBankasi, metin: str, ayar: YaziAyari | None = None) -> YaziSo
 
     # --- Satırlara böl ---
     satirlar: list[list[list[_Yerlesim]]] = []
+    satir_gen: list[float] = []  # her satırın doğal genişliği (px)
     for paragraf in metin.replace("\r", "").split("\n"):
         kelimeler = [k for k in paragraf.replace("\t", " ").split(" ") if k]
         satir: list[list[_Yerlesim]] = []
@@ -279,11 +280,13 @@ def yaz(banka: HarfBankasi, metin: str, ayar: YaziAyari | None = None) -> YaziSo
             ek = kg if not satir else kg + kelime_araligi * xh
             if satir and gen + ek > kullanilabilir:
                 satirlar.append(satir)
+                satir_gen.append(gen)
                 satir, gen = [y], kg
             else:
                 satir.append(y)
                 gen += ek
         satirlar.append(satir)
+        satir_gen.append(gen)
 
     # Kotlin Float hesabıyla (tavan sınırında double farklı sonuç vermesin).
     xh32 = F32(xh)
@@ -308,6 +311,10 @@ def yaz(banka: HarfBankasi, metin: str, ayar: YaziAyari | None = None) -> YaziSo
             x = kenar + min(2.0, max(-2.0, st.sol_kenar_sapma * d * gauss())) * xh
             # Satırdan satıra boyut değişimi (yalnızca stil varsa).
             satir_olcek = min(1.15, max(0.85, 1 + st.olcek_sapma * d * gauss()))
+            # Büyütülen satır sayfanın (ya da form kutusunun) sağından taşıp son kelimeleri kesmesin (Kotlin ile aynı).
+            sg = satir_gen[si]
+            if satir_olcek > 1 and sg > 0:
+                satir_olcek = min(satir_olcek, max(1.0, float(F32(kullanilabilir + F32(0.6) * kenar) / F32(sg))))
         else:
             x = kenar + min(0.3, max(-0.3, 0.15 * d * gauss())) * xh
             satir_olcek = 1.0

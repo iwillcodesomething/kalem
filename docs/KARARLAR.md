@@ -647,3 +647,12 @@ Kotlin–Python eşliği 18/18 (eşlik denetimi Python tarafında bir değişken
   alındı) bu dağılımı değiştirmedi; ölçümleri yalnızca karıştırdı (Kalam %14 → %10, Patrick %28 → %41).
 - Karar: kodda değişiklik yok. Yazı tiplerinin V2 tablosundaki satır başı satırı tek sayfalık ve gürültülü; benzerlik
   kararları Ekrem'in sayfasındaki 20 tohumlu z ölçümüyle verilir (orada satır başı z +0,4).
+
+## K-43 — Gerçek boş formlarda beceri (26 Aralık 2026)
+
+- Beceri ilk kez kurumların gerçek boş formlarında (Alman, İspanyol, Lüksemburg, Fransız; taranmış kopyalar dahil),
+  sıfırdan kurulup yalnız SKILL.md'yle denendi. Kabul ölçütleri denemeden önce yazıldı (docs/BECERI-GERCEK-FORMLAR.md).
+- Sekiz gerçek hata bulundu ve testleriyle düzeltildi: imza çizgisi (yazı altta ya da uzakta), kayık sayfa kutusunda
+  kayma, şifreli PDF, eksik karakterin bildirilmemesi, uzun metnin yeniden bölünmemesi, büyütülen satırın kesilmesi
+  (yazıcıda, Kotlin ve Python), silinen alan çerçevesi, karakter kutulu alanlar. Kurulum belgesine sanal ortam eklendi.
+- Kurallar gevşetilmedi: imza yerleri ve yalnız isimden oluşan metin yine reddedilir.

@@ -120,6 +120,7 @@ _model_onbellegi: dict = {}
 
 HALE_DUZELT = True  # K-38
 HALE_ESIGI = 27
+HALE_KENAR = F32(1.0)  # keskin kenarın kendi yumuşatması hale sayılmaz (K-41)
 _X_HARFLERI_HALE = "acemnorsuvwxz"
 
 
@@ -130,7 +131,7 @@ def hale_orani(glifler: dict) -> float:
         for g in glifler.get(c, []):
             satirlar = np.nonzero((np.asarray(g.alfa) > HALE_ESIGI).any(axis=1))[0]
             if satirlar.size and g.x_yukseklik > 0:
-                oranlar.append(float(F32(int(satirlar[-1]) - int(satirlar[0]) + 1) / F32(g.x_yukseklik)))
+                oranlar.append(float((F32(int(satirlar[-1]) - int(satirlar[0]) + 1) - HALE_KENAR) / F32(g.x_yukseklik)))
     if len(oranlar) < 3:
         return 1.0
     oranlar.sort()

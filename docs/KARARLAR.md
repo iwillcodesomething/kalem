@@ -601,3 +601,38 @@ Kotlin–Python eşliği 18/18 (eşlik denetimi Python tarafında bir değişken
   sayfalarında hale küçük (1,03–1,05): Caveat %12 → %11, Patrick Hand %28 → %27, Kalam %14 → %17 (geriledi).
 - Bağ biçimi (aynı sürümde denendi): bağın iki ucunun yönünü küçültmek (λ) ya da başka komşu sayıları dönüş farkını
   14,5°'nin altına indirmedi; ölçüt (≤ 11°) tutmadı. Gerçek bitişik sayfa gelince yeniden ölçülecek.
+
+## K-39 — Kör testte gerçek satırlar bir kez gösterilir (26 Aralık 2026)
+
+- 2.1 ve 2.2 kör test paketleri aynı sayfanın aynı gerçek satırlarını kullandı; iki PDF yan yana konunca aynı
+  görüntüler gerçek satırları ele veriyordu. Ekrem'e yalnız 2.2 paketine bakması söylendi.
+- Karar: bir kişiye gösterilmiş gerçek satır yeni bir kör testte yeniden kullanılmaz. Her yeni test yeni bir sayfa
+  fotoğrafından ya da o sayfanın hiç gösterilmemiş satırlarından kurulur (SKILL.md, kör test). Ekrem'in sayfası
+  için gösterilenler: 1, 7, 8, 9, 10. Bir sonraki kör test yeni fotoğraf sayfasıyla yapılır.
+
+## K-40 — Bağ dönüşünün gürültü tabanı (26 Aralık 2026)
+
+- Soru: 2.2.0'daki bağ ölçütü (dönüş farkı ≤ 11°) neden tutmadı? `KALEM_BAG=1 :core:bitisik` artık iki taban da
+  ölçüyor. (1) Aynı denetim sayfasının kendi yazılışlarından tahmin (bağın kendi harfleri dışarıda, karşı ucun
+  yüksekliğine göre): 14,2°. Bizim profilden tahminimiz 14,5°; harfe ve yüksekliğe bakan bir tahminle ulaşılabilecek
+  en iyinin 0,3° yakınındayız. 11°, bu tür tahminin gürültü tabanının altında; ölçüt yanlış konmuştu.
+- (2) Aynı harf çiftinin sayfadaki başka örneklerinin ortancası (çift ≥ 2 kez geçiyorsa): Great Vibes 18,6° → 12,7°,
+  Allura 18,9° → 11,0° iyileşiyor; Dancing Script 11,5° → 15,7°, Sacramento 10,4° → 16,3° kötüleşiyor. Çifte özgü
+  bağ belleği yalnız bağları tutarsız yazarlarda işe yarıyor ve profil biçimine komşu harfi eklemeyi gerektiriyor.
+- Karar: kod değişmedi. 2.2.0'ın 11° hedefi "tutmadı" olarak kalır (sonuç görüldükten sonra ölçüt değiştirilmez).
+  2.3 için aday ölçüt, Ekrem'in gerçek bitişik sayfası ölçülmeden önce sabitlendi: o sayfada bağ dönüş farkı, aynı
+  sayfanın harf + yükseklik tabanına en çok 1° uzak. Çifte özgü bellek Ekrem'in gerçek bitişik sayfası gelince onunla denenecek: gerçek
+  bir kişinin bağları hangi gruba benziyor, o sayfa gösterir.
+
+## K-41 — Hale ölçümünde keskin kenar payı (26 Aralık 2026)
+
+- Sorun: K-38'den sonra Kalam yazı tipinin yazma davranışı farkı %13,6 → %16,6'ya çıktı. Nedeni: yazı tiplerinin
+  keskin sayfalarında kenar yumuşatması (≈ 1 piksel) hale sayılıyor, oran 1,03–1,04 çıkıyordu. Harfler küçülünce
+  bütün aralıklar x yüksekliğine göre ≈ %3,5 açılıyordu (Kalam'da satır aralığı 3,63 → 3,76, gerçek 3,60). Ekrem'in
+  sayfasında da satır aralığı aynı nedenle 3,60'a çıkıp z = −1,4 olmuştu.
+- Karar: hale boyundan 1 piksel düşülür (keskin kenarın kendi yumuşatması). Yazı tiplerinde oran 1'e iner;
+  Ekrem'in fotoğraf halesi kalır. Kotlin ve Python aynı.
+- Sonuç: yazı tipleri 2.1 değerlerine döndü (Caveat %12,2, Kalam %13,6, Patrick Hand %28,3). Ekrem'in sayfası (20
+  tohum): ortalama |z| 0,46 → 0,42, en büyük |z| 1,4 → 1,2 (harf boşluğu); satır aralığı z −1,4 → −0,4. Göreli
+  farkların ortalaması %4,8 → %5,8 (harf boşluğu %1 → %4, satır başı %10 → %14; ikisi de sapma içinde). 2.2.0
+  ölçütleri tutmaya devam ediyor.

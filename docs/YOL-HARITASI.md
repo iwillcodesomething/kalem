@@ -39,6 +39,11 @@ Dal `surum-2-2` (26 Aralık): yazma davranışı ortalama |z| 0,46, en büyük 1
 %98, okunurluk %99, gözle bozulma yok (tuttu, K-37); bağ 14,5° (tutmadı); kör test bekliyor (paket hazır);
 gerileme yok (%93,2; 142/142; 20/20; emülatör CI'da).
 
+Bağ ölçütü üstüne (K-40, dal `surum-2-3`): aynı sayfanın kendi yazılışlarıyla bile harf ve yüksekliğe bakan tahmin
+14,2°'nin altına inmiyor; 11° bu yöntemin gürültü tabanının altındaydı. 2.2.0 için bağ ölçütü tutmadı olarak kalır.
+2.3 aday ölçütü (gerçek bitişik sayfa ölçülmeden önce sabitlendi): o sayfada tabana en çok 1° uzak. Çifte özgü bağ
+belleği gerçek bitişik sayfayla denenecek (1.2).
+
 ## Yapay zekâ becerisi ve PDF (yan iz)
 
 Ekrem'in isteği: Kalem yalnızca APK değil, GitHub'dan alınıp yapay zekâ ajanlarında kullanılabilen bir beceri

@@ -374,7 +374,7 @@ fun bagOlcumu(dizin: java.io.File) {
     val secili = System.getenv("KALEM_YAZAR")
     val satirlar = StringBuilder("| Yazı tipi | Bağ sayısı | Yatay çizimde ortalama açı farkı | Öğrenilmiş yönle | İyileşme |\n|---|---|---|---|---|\n")
     var topN = 0; var topEski = 0.0; var topYeni = 0.0
-    var topDn = 0; var topDs = 0.0; var topDy = 0.0; var topDk = 0.0
+    var topDn = 0; var topDs = 0.0; var topDy = 0.0; var topDk = 0.0; var topDt = 0.0
     val donusSatirlari = StringBuilder("| Yazı tipi | Bağ | Düz çizimde dönüş farkı | Harf ortancası yönüyle | Karşı uca göre yönle (K-32) | İyileşme |\n|---|---|---|---|---|---|\n")
     // Glifleri satırlara ve beklenen harflere eşler (kesilemeyen harf null; sıra kaymasın diye karakterle denetlenir).
     fun gliflerSatirSatir(a: AyristirmaSonucu): List<List<Glif?>?> {
@@ -407,7 +407,10 @@ fun bagOlcumu(dizin: java.io.File) {
         var n = 0; var eski = 0.0; var yeni = 0.0
         // Dönüş (eğrilik, K-30): bağın sağ ucundaki yön − sol ucundaki yön. Düz çizimde 0, öğrenilmişte
         // sağ harfin giriş yönü ortancası − sol harfin çıkış yönü ortancası.
-        var dn = 0; var dSifir = 0.0; var dYeni = 0.0; var dYuk = 0.0
+        var dn = 0; var dSifir = 0.0; var dYeni = 0.0; var dYuk = 0.0; var dTaban = 0.0
+        // Taban (gürültü tabanı): aynı denetim sayfasının kendi yazılışlarından, bağın kendi harfleri dışarıda.
+        val sayfaGlif = a.glifler.groupBy { it.karakter }
+        val ciftler = HashMap<String, MutableList<Triple<Float, Float, Float>>>()
         // Gerçek dönüş her iki modda da harfin kendi mürekkebinden (vuruş maskesi) tek yanlı ölçülür.
         fun tekYan(g: Glif, bn: BagNoktasi?): Float {
             if (bn == null) return Float.NaN
@@ -441,6 +444,10 @@ fun bagOlcumu(dizin: java.io.File) {
                 val tg2 = Yazici.kosulluYon(kullanilan[g1.karakter], true, h0) ?: tg ?: 0f
                 val te2 = Yazici.kosulluYon(kullanilan[g0.karakter], false, h1) ?: te ?: 0f
                 dYuk += Math.toDegrees(kotlin.math.abs(donus - (tg2 - te2)).toDouble())
+                val tg3 = Yazici.kosulluYon(sayfaGlif[g1.karakter]?.filter { it !== g1 && it !== g0 }, true, h0) ?: tg2
+                val te3 = Yazici.kosulluYon(sayfaGlif[g0.karakter]?.filter { it !== g1 && it !== g0 }, false, h1) ?: te2
+                dTaban += Math.toDegrees(kotlin.math.abs(donus - (tg3 - te3)).toDouble())
+                ciftler.getOrPut("${g0.karakter}${g1.karakter}") { ArrayList() }.add(Triple(donus, tg2 - te2, tg3 - te3))
             }
         }
         if (n == 0) continue
@@ -449,11 +456,22 @@ fun bagOlcumu(dizin: java.io.File) {
         println("$y: bağ ${n / 2}, yatay %.1f°, öğrenilmiş %.1f°".format(eski / n, yeni / n))
         topDn += dn; topDs += dSifir; topDy += dYeni; topDk += dYuk
         donusSatirlari.append(String.format("| %s | %d | %.1f° | %.1f° | %.1f° | %%%.0f |\n", y, dn, dSifir / dn, dYeni / dn, dYuk / dn, 100 * (1 - dYuk / dSifir)))
+        println("  taban (aynı sayfadan): %.1f°".format(dTaban / dn)); topDt += dTaban
+        run {
+            var cn = 0; var cHata = 0.0; var cBiz = 0.0
+            for ((_, l) in ciftler) if (l.size >= 2) for (i in l.indices) {
+                val digerleri = l.filterIndexed { j, _ -> j != i }.map { it.first }.sorted()
+                cn++; cHata += Math.toDegrees(kotlin.math.abs(l[i].first - digerleri[digerleri.size / 2]).toDouble())
+                cBiz += Math.toDegrees(kotlin.math.abs(l[i].first - l[i].second).toDouble())
+            }
+            println("  aynı çift (sayfada ≥2 kez, $cn bağ): çift ortancası %.1f°, bizim %.1f°".format(cHata / cn, cBiz / cn))
+        }
         println("  dönüş ($dn bağ): düz %.1f°, harf ortancası %.1f°, karşı uca göre %.1f°".format(dSifir / dn, dYeni / dn, dYuk / dn))
     }
     satirlar.append(String.format("| **Toplam** | %d | %.1f° | %.1f° | %%%.0f |\n", topN / 2, topEski / topN, topYeni / topN, 100 * (1 - topYeni / topEski)))
     println("TOPLAM: yatay %.1f°, öğrenilmiş %.1f°, iyileşme %%%.0f".format(topEski / topN, topYeni / topN, 100 * (1 - topYeni / topEski)))
     donusSatirlari.append(String.format("| **Toplam** | %d | %.1f° | %.1f° | %.1f° | %%%.0f |\n", topDn, topDs / topDn, topDy / topDn, topDk / topDn, 100 * (1 - topDk / topDs)))
+    println("TABAN (aynı sayfadan): %.1f°".format(topDt / topDn))
     println("DÖNÜŞ: düz %.1f°, harf ortancası %.1f°, karşı uca göre %.1f°, iyileşme %%%.0f".format(topDs / topDn, topDy / topDn, topDk / topDn, 100 * (1 - topDk / topDs)))
     java.io.File(dizin, "bag.md").writeText(satirlar.toString() + "\nDönüş (eğrilik):\n\n" + donusSatirlari)
 }

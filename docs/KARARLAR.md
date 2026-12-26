@@ -609,3 +609,16 @@ Kotlin–Python eşliği 18/18 (eşlik denetimi Python tarafında bir değişken
 - Karar: bir kişiye gösterilmiş gerçek satır yeni bir kör testte yeniden kullanılmaz. Her yeni test yeni bir sayfa
   fotoğrafından ya da o sayfanın hiç gösterilmemiş satırlarından kurulur (SKILL.md, kör test). Ekrem'in sayfası
   için gösterilenler: 1, 7, 8, 9, 10. Bir sonraki kör test yeni fotoğraf sayfasıyla yapılır.
+
+## K-40 — Bağ dönüşünün gürültü tabanı (26 Aralık 2026)
+
+- Soru: 2.2.0'daki bağ ölçütü (dönüş farkı ≤ 11°) neden tutmadı? `KALEM_BAG=1 :core:bitisik` artık iki taban da
+  ölçüyor. (1) Aynı denetim sayfasının kendi yazılışlarından tahmin (bağın kendi harfleri dışarıda, karşı ucun
+  yüksekliğine göre): 14,2°. Bizim profilden tahminimiz 14,5°; harfe ve yüksekliğe bakan bir tahminle ulaşılabilecek
+  en iyinin 0,3° yakınındayız. 11°, bu tür tahminin gürültü tabanının altında; ölçüt yanlış konmuştu.
+- (2) Aynı harf çiftinin sayfadaki başka örneklerinin ortancası (çift ≥ 2 kez geçiyorsa): Great Vibes 18,6° → 12,7°,
+  Allura 18,9° → 11,0° iyileşiyor; Dancing Script 11,5° → 15,7°, Sacramento 10,4° → 16,3° kötüleşiyor. Çifte özgü
+  bağ belleği yalnız bağları tutarsız yazarlarda işe yarıyor ve profil biçimine komşu harfi eklemeyi gerektiriyor.
+- Karar: şimdilik değişiklik yok. Ölçüt "harf + yükseklik tabanına en çok 1° uzak" olarak önerildi (14,5° / 14,2°,
+  tutuyor); kesin karar Ekrem'in. Çifte özgü bellek Ekrem'in gerçek bitişik sayfası gelince onunla denenecek: gerçek
+  bir kişinin bağları hangi gruba benziyor, o sayfa gösterir.
